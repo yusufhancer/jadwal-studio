@@ -1,3 +1,6 @@
+import java.util.Properties
+import java.io.FileInputStream
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -8,6 +11,14 @@ android {
     namespace = "com.jadwalstudio.app"
     compileSdk = 34
 
+    val secretKey: String = rootProject.file("local.properties").let { file ->
+        if (file.exists()) {
+            val props = Properties()
+            file.inputStream().use { stream -> props.load(stream) }
+            props.getProperty("studioSecretKey", "")
+        } else ""
+    }
+
     defaultConfig {
         applicationId = "com.jadwalstudio.app"
         minSdk = 24
@@ -16,6 +27,7 @@ android {
         versionName = "1.0"
         buildConfigField("String", "SUPABASE_URL", "\"https://ppdsgwcdbdhplokzzkxu.supabase.co\"")
         buildConfigField("String", "SUPABASE_KEY", "\"sb_publishable_VWQYA3ijvPGTv2HOnpWUbA_vbOQdWbi\"")
+        buildConfigField("String", "SUPABASE_SECRET_KEY", "\"$secretKey\"")
         buildConfigField("String", "API_BASE_URL", "\"${providers.gradleProperty("studioApiUrl").getOrElse("https://ppdsgwcdbdhplokzzkxu.supabase.co")}\"")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

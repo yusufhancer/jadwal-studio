@@ -211,12 +211,13 @@ class StudioRepository(private val context: Context) {
                 }
                 path == "/auth/register" -> {
                     targetMethod = "POST"
-                    targetPath = "/auth/v1/signup"
+                    targetPath = "/auth/v1/admin/users"
                     if (body != null) {
                         outBody = json(
                             "email" to body.optString("email"),
                             "password" to body.optString("password"),
-                            "data" to json("name" to body.optString("name"))
+                            "email_confirm" to true,
+                            "user_metadata" to json("name" to body.optString("name"))
                         )
                     }
                 }
@@ -321,12 +322,19 @@ class StudioRepository(private val context: Context) {
             connection.instanceFollowRedirects = false
             connection.setRequestProperty("Accept", "application/json")
             if (isSupabase) {
-                connection.setRequestProperty("apikey", BuildConfig.SUPABASE_KEY)
-                if (targetMethod == "POST" && !targetPath.contains("/auth/") && !targetPath.contains("/rpc/")) {
-                    connection.setRequestProperty("Prefer", "return=representation")
+                if (targetPath.startsWith("/auth/v1/admin/")) {
+                    connection.setRequestProperty("apikey", BuildConfig.SUPABASE_SECRET_KEY)
+                    connection.setRequestProperty("Authorization", "Bearer ${BuildConfig.SUPABASE_SECRET_KEY}")
+                } else {
+                    connection.setRequestProperty("apikey", BuildConfig.SUPABASE_KEY)
+                    if (targetMethod == "POST" && !targetPath.contains("/auth/") && !targetPath.contains("/rpc/")) {
+                        connection.setRequestProperty("Prefer", "return=representation")
+                    }
+                    if (token.isNotEmpty()) connection.setRequestProperty("Authorization", "Bearer $token")
                 }
+            } else if (token.isNotEmpty()) {
+                connection.setRequestProperty("Authorization", "Bearer $token")
             }
-            if (token.isNotEmpty()) connection.setRequestProperty("Authorization", "Bearer $token")
             if (outBody != null && (targetMethod == "POST" || targetMethod == "PUT" || targetMethod == "PATCH")) {
                 connection.doOutput = true
                 connection.setRequestProperty("Content-Type", "application/json; charset=utf-8")
@@ -363,6 +371,26 @@ class StudioRepository(private val context: Context) {
                     )
                 } else JSONObject()
                 return@withContext json("token" to accessToken, "user" to userMapped)
+            }
+            if (isSupabase && path == "/auth/register") {
+                val createdId = parsedResult.optString("id")
+                val regName = body?.optString("name") ?: ""
+                val regEmail = body?.optString("email") ?: ""
+                if (createdId.isNotBlank()) {
+                    try {
+                        val profileConn = URL("$baseUrl/rest/v1/profiles").openConnection() as HttpURLConnection
+                        profileConn.requestMethod = "POST"
+                        profileConn.setRequestProperty("apikey", BuildConfig.SUPABASE_SECRET_KEY)
+                        profileConn.setRequestProperty("Authorization", "Bearer ${BuildConfig.SUPABASE_SECRET_KEY}")
+                        profileConn.setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                        profileConn.doOutput = true
+                        val pBytes = json("id" to createdId, "name" to regName, "email" to regEmail).toString().toByteArray()
+                        profileConn.setFixedLengthStreamingMode(pBytes.size)
+                        profileConn.outputStream.use { it.write(pBytes) }
+                        profileConn.responseCode
+                        profileConn.disconnect()
+                    } catch (_: Exception) {}
+                }
             }
             parsedResult
         } catch (error: ApiException) { throw error }
