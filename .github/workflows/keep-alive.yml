@@ -1,0 +1,27 @@
+name: Supabase Keep Alive
+
+on:
+  schedule:
+    # Berjalan setiap 3 hari sekali pada pukul 00:00 UTC (07:00 WIB)
+    - cron: '0 0 */3 * *'
+  workflow_dispatch: # Memungkinkan tombol "Run workflow" manual dari tab Actions di GitHub
+
+jobs:
+  keep-alive:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping Supabase Database & API
+        run: |
+          echo "Memulai ping otomatis ke Supabase project (ppdsgwcdbdhplokzzkxu)..."
+          STATUS=$(curl -s -o /dev/null -w "%{http_code}" \
+            -X GET "https://ppdsgwcdbdhplokzzkxu.supabase.co/rest/v1/profiles?select=id&limit=1" \
+            -H "apikey: sb_publishable_VWQYA3ijvPGTv2HOnpWUbA_vbOQdWbi")
+          
+          echo "HTTP Response: $STATUS"
+          if [ "$STATUS" -ge 200 ] && [ "$STATUS" -lt 400 ]; then
+            echo "✅ Supabase project berhasil di-ping dan tetap aktif (anti-pause)!"
+          else
+            echo "⚠️ Response status $STATUS. Mengirim fallback ping..."
+            curl -s "https://ppdsgwcdbdhplokzzkxu.supabase.co/auth/v1/health" \
+              -H "apikey: sb_publishable_VWQYA3ijvPGTv2HOnpWUbA_vbOQdWbi"
+          fi
