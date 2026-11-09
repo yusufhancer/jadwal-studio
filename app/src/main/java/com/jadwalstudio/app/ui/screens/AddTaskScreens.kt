@@ -53,6 +53,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -757,6 +759,8 @@ fun AddIndividualTaskScreen(
     var subject by rememberSaveable { mutableStateOf(availableSubjects.firstOrNull() ?: "") }
     var deadline by rememberSaveable { mutableStateOf("Besok") }
     var isUrgent by rememberSaveable { mutableStateOf(true) }
+    var difficulty by rememberSaveable { mutableStateOf("Sedang") }
+    var showInCalendar by rememberSaveable { mutableStateOf(false) }
     var attachedImageUri by rememberSaveable { mutableStateOf<String?>(null) }
     var attachedImageName by rememberSaveable { mutableStateOf<String?>(null) }
     var checkingAttachment by remember { mutableStateOf(false) }
@@ -888,6 +892,79 @@ fun AddIndividualTaskScreen(
                     }
                 }
 
+                // Tingkat Kesulitan (Opsional: Mudah, Sedang, Sulit - PRD 1.5 Bagian 6)
+                Column {
+                    Text(text = "Tingkat Kesulitan (Opsional)", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color(0xFF2D312E))
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        listOf("Mudah", "Sedang", "Sulit").forEach { level ->
+                            val isSelected = difficulty == level
+                            Surface(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(40.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .clickable { difficulty = level },
+                                color = if (isSelected) Color(0xFF2D463E) else Color.White,
+                                border = androidx.compose.foundation.BorderStroke(1.dp, if (isSelected) Color(0xFF2D463E) else Color(0xFFE5E0D3))
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Text(
+                                        text = level,
+                                        color = if (isSelected) Color.White else Color(0xFF333333),
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                        fontSize = 13.sp
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Tampilkan di Kalender (PRD 1.5 Bagian 6)
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp),
+                    color = Color.White,
+                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFE5E0D3))
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Tampilkan di Kalender",
+                                fontSize = 13.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFF2D312E)
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = "Tampilkan pada tanggal deadline di kalender",
+                                fontSize = 11.5.sp,
+                                color = Color(0xFF7A8680)
+                            )
+                        }
+                        Switch(
+                            checked = showInCalendar,
+                            onCheckedChange = { showInCalendar = it },
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = Color.White,
+                                checkedTrackColor = Color(0xFF4F7366),
+                                uncheckedThumbColor = Color.White,
+                                uncheckedTrackColor = Color(0xFFDCE0D4)
+                            )
+                        )
+                    }
+                }
+
                 OutlinedTextField(value = description, onValueChange = { description = it },
                     label = { Text("Deskripsi tugas") }, modifier = Modifier.fillMaxWidth(), minLines = 3)
                 OutlinedTextField(value = notes, onValueChange = { notes = it },
@@ -944,6 +1021,8 @@ fun AddGroupTaskScreen(
     var subject by rememberSaveable { mutableStateOf(availableSubjects.firstOrNull() ?: "Projek PPLG") }
     var deadline by rememberSaveable { mutableStateOf("3 hari") }
     var isUrgent by rememberSaveable { mutableStateOf(true) }
+    var difficulty by rememberSaveable { mutableStateOf("Sedang") }
+    var showInCalendar by rememberSaveable { mutableStateOf(false) }
     var attachedImageUri by rememberSaveable { mutableStateOf<String?>(null) }
     var attachedImageName by rememberSaveable { mutableStateOf<String?>(null) }
     var checkingAttachment by remember { mutableStateOf(false) }
@@ -1072,6 +1151,82 @@ fun AddGroupTaskScreen(
                                 )
                             }
                         }
+                    }
+                }
+
+                // Tingkat Kesulitan (Opsional: Mudah, Sedang, Sulit - PRD 1.5 Bagian 7)
+                Column {
+                    Text(text = "Tingkat Kesulitan (Opsional)", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color(0xFF2D312E))
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        listOf("Mudah", "Sedang", "Sulit").forEach { level ->
+                            val isSelected = difficulty == level
+                            Surface(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(40.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .clickable { difficulty = level },
+                                color = if (isSelected) Color(0xFF2D463E) else Color.White,
+                                border = androidx.compose.foundation.BorderStroke(
+                                    1.dp,
+                                    if (isSelected) Color(0xFF2D463E) else Color(0xFFE5E0D3)
+                                )
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Text(
+                                        text = level,
+                                        color = if (isSelected) Color.White else Color(0xFF333333),
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                        fontSize = 13.sp
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Tampilkan di Kalender (PRD 1.5 Bagian 7)
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp),
+                    color = Color.White,
+                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFE5E0D3))
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Tampilkan di Kalender",
+                                fontSize = 13.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFF2D312E)
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = "Tampilkan pada tanggal deadline di kalender anggota",
+                                fontSize = 11.5.sp,
+                                color = Color(0xFF7A8680)
+                            )
+                        }
+                        Switch(
+                            checked = showInCalendar,
+                            onCheckedChange = { showInCalendar = it },
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = Color.White,
+                                checkedTrackColor = Color(0xFF4F7366),
+                                uncheckedThumbColor = Color.White,
+                                uncheckedTrackColor = Color(0xFFDCE0D4)
+                            )
+                        )
                     }
                 }
 

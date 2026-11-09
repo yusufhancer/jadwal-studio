@@ -80,6 +80,7 @@ data class GroupLogItem(
 @Composable
 fun GroupLogScreen(
     groupName: String = "Projek PPLG",
+    subjectName: String = "PPLG",
     logs: List<GroupLogItem> = emptyList(),
     onAddLog: (GroupLogItem, () -> Unit) -> Unit = { _, _ -> },
     onDeleteLog: (String) -> Unit = {},
@@ -94,7 +95,7 @@ fun GroupLogScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFFF5F3ED))
+            .background(Color(0xFFF4F2EC))
     ) {
         Column(
             modifier = Modifier
@@ -102,7 +103,7 @@ fun GroupLogScreen(
                 .verticalScroll(rememberScrollState())
                 .padding(bottom = 100.dp)
         ) {
-            // Header Sub-Page: Back Button + Judul "Catatan Meeting"
+            // Header Sub-Page: Back Button + Judul "Log Kelompok" (FigCraft Node 1212-1216)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -121,17 +122,44 @@ fun GroupLogScreen(
                 Spacer(modifier = Modifier.width(6.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Catatan Meeting",
+                        text = "Log Kelompok",
                         fontSize = 20.sp,
                         fontWeight = FontWeight.Bold,
                         fontFamily = FontFamily.Serif,
                         color = Color(0xFF2E4841)
                     )
                     Text(
-                        text = groupName,
+                        text = "$groupName • Mata Pelajaran ${subjectName.ifBlank { "Kelompok" }}",
                         fontSize = 12.sp,
-                        color = Color(0xFF7A8680)
+                        color = Color(0xFF4E7266),
+                        fontWeight = FontWeight.Medium
                     )
+                }
+            }
+
+            // Top Action Button: "+ Catat Notulensi / Meeting Baru" (FigCraft Node 1217)
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 8.dp)
+            ) {
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(44.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .clickable { showAddDialog = true },
+                    color = Color(0xFFDBE0D4),
+                    shape = RoundedCornerShape(14.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text(
+                            text = "+ Catat Notulensi / Meeting Baru",
+                            fontSize = 13.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFF4E7266)
+                        )
+                    }
                 }
             }
 
@@ -424,31 +452,49 @@ private fun MeetingLogCard(
                 Spacer(modifier = Modifier.height(10.dp))
             }
 
-            // Next Meeting Date
+            // Next Meeting Date (FigCraft Node 1228-1230: #EDF4FF BG + #498EE2 Text + #4E7266 Badge)
             if (log.nextMeetingDate.isNotBlank()) {
                 Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = Color(0xFFF8F6F0),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFE5E0D3)),
+                    shape = RoundedCornerShape(14.dp),
+                    color = Color(0xFFEDF4FF),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFD4E3FC)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.Schedule,
-                            contentDescription = "Next Meeting",
-                            tint = Color(0xFF4F7366),
-                            modifier = Modifier.size(15.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = "Pertemuan Berikutnya: ${log.nextMeetingDate}",
-                            fontSize = 11.5.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = Color(0xFF4F7366)
-                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = Icons.Default.Schedule,
+                                contentDescription = "Next Meeting",
+                                tint = Color(0xFF498EE2),
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = "Next: ${log.nextMeetingDate}",
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFF498EE2)
+                            )
+                        }
+
+                        Surface(
+                            color = Color(0xFFDBE0D4),
+                            shape = RoundedCornerShape(8.dp)
+                        ) {
+                            Text(
+                                text = "✓ Di Kalender Grup",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFF4E7266),
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                            )
+                        }
                     }
                 }
             }

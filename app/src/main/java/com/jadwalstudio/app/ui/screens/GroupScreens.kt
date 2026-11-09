@@ -40,6 +40,7 @@ import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Timer
+import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -92,6 +93,7 @@ fun GroupDetailScreen(
     onNavigateToMembers: () -> Unit = {},
     onNavigateToInviteLink: () -> Unit = {},
     onNavigateToLogs: () -> Unit = {},
+    onNavigateToTransferOwnership: () -> Unit = {},
     onNavigateToDashboard: () -> Unit = {},
     onNavigateToTasks: () -> Unit = {},
     onNavigateToSchedule: () -> Unit = {},
@@ -413,7 +415,7 @@ fun GroupDetailScreen(
                             Icon(
                                 imageVector = Icons.Default.Link,
                                 contentDescription = "Invite Link",
-                                tint = Color(0xFF1F2925),
+                                tint = if (isOwner) Color(0xFF1F2925) else Color(0xFFAAAAAA),
                                 modifier = Modifier.size(24.dp)
                             )
                             Spacer(modifier = Modifier.height(4.dp))
@@ -421,7 +423,7 @@ fun GroupDetailScreen(
                                 text = "Invite Link",
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = Color(0xFF1F2925)
+                                color = if (isOwner) Color(0xFF1F2925) else Color(0xFFAAAAAA)
                             )
                         }
                     }
@@ -452,6 +454,42 @@ fun GroupDetailScreen(
                                 text = "Catatan Rapat",
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.SemiBold,
+                                color = Color(0xFF4F7366)
+                            )
+                        }
+                    }
+                }
+
+                // Tombol Kelola Kepemilikan (Transfer Ownership) jika Owner (PRD 1.5 & FigCraft Node 1256)
+                if (isOwner) {
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                            .clip(RoundedCornerShape(16.dp))
+                            .clickable { onNavigateToTransferOwnership() },
+                        color = Color.White,
+                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFE5E0D3))
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(horizontal = 16.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.SwapHoriz,
+                                contentDescription = null,
+                                tint = Color(0xFF4F7366),
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = "Kelola Kepemilikan (Transfer Owner)",
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.Bold,
                                 color = Color(0xFF4F7366)
                             )
                         }
@@ -630,7 +668,8 @@ fun GroupMembersScreen(
     members: List<Pair<String, String>> = listOf(Pair("Ahmad (Kamu)", "Owner")),
     onRemoveMember: (String) -> Unit = {},
     onNavigateBack: () -> Unit = {},
-    onNavigateToInvite: () -> Unit = {}
+    onNavigateToInvite: () -> Unit = {},
+    onNavigateToTransferOwnership: () -> Unit = {}
 ) {
     var memberToDelete by remember { mutableStateOf<String?>(null) }
 
@@ -859,7 +898,47 @@ fun GroupMembersScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(20.dp))
+            Spacer(modifier = Modifier.height(14.dp))
+
+            // Tombol Kelola Kepemilikan (Transfer Ownership) Sesuai FigCraft Node 1256
+            val isCurrentUserOwner = members.any { it.second.equals("Owner", ignoreCase = true) && it.first.contains("Kamu", ignoreCase = true) }
+            if (isCurrentUserOwner && members.size > 1) {
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 24.dp)
+                        .height(48.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .clickable { onNavigateToTransferOwnership() },
+                    color = Color.White,
+                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFE5E0D3))
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.SwapHoriz,
+                            contentDescription = null,
+                            tint = Color(0xFF4F7366),
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "Kelola Kepemilikan (Transfer Owner)",
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFF4F7366)
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(14.dp))
+            } else {
+                Spacer(modifier = Modifier.height(6.dp))
+            }
 
             // Hak Akses Card
             Column(modifier = Modifier.padding(horizontal = 24.dp)) {

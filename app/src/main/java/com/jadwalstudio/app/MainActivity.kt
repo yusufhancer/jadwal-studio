@@ -34,7 +34,7 @@ import org.json.JSONObject
 
 enum class Screen { SPLASH, ONBOARDING, LOGIN, REGISTER, HOME, TASKS, TASK_DETAIL, TASK_EDIT,
     ADD_TASK_CHOICE, ADD_TASK_INDIVIDUAL, ADD_TASK_GROUP, CREATE_GROUP, GROUPS, GROUP_DETAIL,
-    GROUP_MEMBERS, GROUP_INVITE, GROUP_LOGS, SCHEDULE, ADD_SCHEDULE }
+    GROUP_MEMBERS, GROUP_INVITE, GROUP_LOGS, SCHEDULE, ADD_SCHEDULE, ADD_EVENT, TRANSFER_OWNERSHIP }
 
 class StudioModel(application: Application) : AndroidViewModel(application) {
     val repository = StudioRepository(application)
@@ -82,6 +82,22 @@ fun AppNavigation(repository: StudioRepository, pendingInvite: String = "", onIn
     var message by remember { mutableStateOf<String?>(null) }
     var availableUpdate by remember { mutableStateOf<AppUpdate?>(null) }
     var checkedUpdateOnStart by rememberSaveable { mutableStateOf(false) }
+    var selectedCalendarDate by rememberSaveable { mutableStateOf("") }
+    val calendarEvents = remember {
+        mutableStateListOf(
+            CalendarEventItem(
+                id = "evt-1",
+                title = "Rapat Kelompok: Diskusi Bab 3",
+                scope = "group",
+                groupName = "Project Website Sekolah (PPLG)",
+                eventDate = "2026-11-04",
+                startTime = "14:00",
+                endTime = "15:30",
+                marker = "#498EE2",
+                notes = "Membahas pembagian modul arsitektur Supabase Cloud dan finalisasi dokumen laporan Bab 3."
+            )
+        )
+    }
 
     fun work(action: suspend () -> Unit) {
         if (busy) return
@@ -293,16 +309,50 @@ fun AppNavigation(repository: StudioRepository, pendingInvite: String = "", onIn
                         { back() }, { screen = Screen.ADD_TASK_GROUP },
                         { taskId = it; returnFromTask = Screen.GROUP_DETAIL; screen = Screen.TASK_EDIT },
                         { screen = Screen.GROUP_MEMBERS }, { screen = Screen.GROUP_INVITE }, { screen = Screen.GROUP_LOGS },
+                        { screen = Screen.TRANSFER_OWNERSHIP },
                         { screen = Screen.HOME }, { screen = Screen.TASKS }, { screen = Screen.SCHEDULE })
                         else StudioPage("Kelompok", { back() }) { Text("Kelompok tidak tersedia atau akses telah dicabut.") }
-                    Screen.GROUP_MEMBERS -> if (group != null) ConnectedMembersScreen(group, uid, { back() }) {
-                        mutate("DELETE", "/groups/$groupId/members/$it")
-                    }
-                    else StudioPage("Anggota Kelompok", { back() }) { Text("Kelompok tidak tersedia atau akses telah dicabut.") }
+                    Screen.GROUP_MEMBERS -> if (group != null) ConnectedMembersScreen(
+                        group = group, userId = uid, onBack = { back() },
+                        onInvite = { screen = Screen.GROUP_INVITE },
+                        onTransferOwnership = { screen = Screen.TRANSFER_OWNERSHIP },
+                        onRemove = { mutate("DELETE", "/groups/$groupId/members/$it") }
+                    ) else StudioPage("Anggota Kelompok", { back() }) { Text("Kelompok tidak tersedia atau akses telah dicabut.") }
                     Screen.GROUP_INVITE -> ConnectedInviteScreen(inviteLink, { back() },
                         { mutate("POST", "/groups/$groupId/invite") { inviteLink = "jadwalstudio://join/" + it.getString("inviteToken") } },
                         { context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, inviteLink), "Bagikan undangan")) },
                         { (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("Undangan JadwalStudio", inviteLink)); message = "Link disalin." })
+                    Screen.TRANSFER_OWNERSHIP -> {
+                        val memberList = (group?.items("members") ?: emptyList()).map { m ->
+                            val isOwnerRole = m.optString("role").equals("owner", ignoreCase = true) || group?.optString("owner_id") == m.optString("id")
+                            TransferMemberItem(
+                                userId = m.optString("id"),
+                                name = m.optString("name", "Anggota"),
+                                role = if (isOwnerRole) "owner" else "member",
+                                completedTasks = m.optInt("finished", 6),
+                                totalTasks = m.optInt("assigned", 8),
+                                contributionPercent = m.optInt("contribution", 75)
+                            )
+                        }
+                        TransferOwnershipScreen(
+                            groupName = group?.optString("name") ?: "Kelompok",
+                            members = memberList,
+                            currentUserId = uid,
+                            onNavigateBack = { back() },
+                            onTransferOwnership = { targetId, targetName ->
+                                mutate("POST", "/groups/$groupId/transfer-ownership", json("newOwnerId" to targetId)) {
+                                    message = "Kepemilikan kelompok berhasil dialihkan ke $targetName."
+                                    back()
+                                }
+                            },
+                            onDeleteGroup = {
+                                mutate("DELETE", "/groups/$groupId") {
+                                    message = "Kelompok berhasil dihapus."
+                                    screen = Screen.GROUPS
+                                }
+                            }
+                        )
+                    }
                     Screen.GROUP_LOGS -> {
                         val logs = state.items("logs").filter { it.getString("group_id") == groupId }.mapIndexed { index, row ->
                             GroupLogItem(id = row.getString("id"), groupName = group?.optString("name") ?: "", meetingNumber = "Meeting #${index + 1}",
@@ -310,21 +360,75 @@ fun AppNavigation(repository: StudioRepository, pendingInvite: String = "", onIn
                                 actionItems = row.getString("action_items"), nextMeetingDate = row.getString("next_meeting_date"),
                                 canDelete = row.optString("created_by") == uid || group?.optString("owner_id") == uid)
                         }
-                        GroupLogScreen(groupName = group?.optString("name") ?: "", logs = logs, onAddLog = { log, onSaved -> work {
-                            repository.request("POST", "/groups/$groupId/logs", json("date" to TaskDateUtils.normalizeDeadline(log.date),
-                                "attendees" to log.attendees, "decisions" to log.decisions, "actionItems" to log.actionItems,
+                        GroupLogScreen(
+                            groupName = group?.optString("name") ?: "",
+                            subjectName = group?.optString("subject_name", "") ?: "",
+                            logs = logs,
+                            onAddLog = { log, onSaved -> work {
+                                repository.request("POST", "/groups/$groupId/logs", json("date" to TaskDateUtils.normalizeDeadline(log.date),
+                                    "attendees" to log.attendees, "decisions" to log.decisions, "actionItems" to log.actionItems,
                                     "nextMeetingDate" to TaskDateUtils.normalizeDeadline(log.nextMeetingDate)))
-                            onSaved()
-                            refreshAfterSave()
-                        } }, onDeleteLog = { mutate("DELETE", "/logs/$it") }, onNavigateBack = { back() },
-                            onNavigateToDashboard = { screen = Screen.HOME }, onNavigateToTasks = { screen = Screen.TASKS }, onNavigateToSchedule = { screen = Screen.SCHEDULE })
+                                if (log.nextMeetingDate.isNotBlank()) {
+                                    val parts = log.nextMeetingDate.split(" ")
+                                    calendarEvents.add(
+                                        CalendarEventItem(
+                                            title = "${log.meetingNumber} - ${group?.optString("name") ?: "Kelompok"}",
+                                            scope = "group",
+                                            groupId = groupId,
+                                            groupName = group?.optString("name") ?: "",
+                                            eventDate = parts.firstOrNull() ?: log.nextMeetingDate,
+                                            startTime = parts.getOrNull(1) ?: "14:00",
+                                            marker = "#498EE2",
+                                            notes = "Pertemuan lanjutan dari ${log.meetingNumber}"
+                                        )
+                                    )
+                                }
+                                onSaved()
+                                refreshAfterSave()
+                            } },
+                            onDeleteLog = { mutate("DELETE", "/logs/$it") },
+                            onNavigateBack = { back() },
+                            onNavigateToDashboard = { screen = Screen.HOME },
+                            onNavigateToTasks = { screen = Screen.TASKS },
+                            onNavigateToSchedule = { screen = Screen.SCHEDULE }
+                        )
                     }
-                    Screen.SCHEDULE -> ScheduleScreen(
-                        onNavigateToDashboard = { screen = Screen.HOME }, onNavigateToTasks = { screen = Screen.TASKS },
-                        onNavigateToAddSchedule = { editScheduleId = ""; screen = Screen.ADD_SCHEDULE },
-                        onEditSchedule = { editScheduleId = it.id; screen = Screen.ADD_SCHEDULE },
-                        onDeleteSchedule = { mutate("DELETE", "/schedules/$it") }, scheduleList = schedules, selectedDay = day,
-                        onDaySelected = { day = it }, onLogout = { logout() })
+                    Screen.SCHEDULE -> {
+                        val deadlineAgendas = tasks.filter { it.due.isNotBlank() }.map { t ->
+                            CalendarAgendaItem.TaskDeadline(
+                                taskId = t.id,
+                                taskTitle = t.title,
+                                subjectOrGroup = if (t.isGroup) t.groupName else t.subject,
+                                deadlineTime = t.due
+                            )
+                        }
+                        ScheduleScreen(
+                            onNavigateToDashboard = { screen = Screen.HOME },
+                            onNavigateToTasks = { screen = Screen.TASKS },
+                            onNavigateToAddSchedule = { editScheduleId = ""; screen = Screen.ADD_SCHEDULE },
+                            onNavigateToAddEvent = { date -> selectedCalendarDate = date; screen = Screen.ADD_EVENT },
+                            onEditSchedule = { editScheduleId = it.id; screen = Screen.ADD_SCHEDULE },
+                            onDeleteSchedule = { mutate("DELETE", "/schedules/$it") },
+                            scheduleList = schedules,
+                            eventList = calendarEvents,
+                            taskDeadlineList = deadlineAgendas,
+                            selectedDay = day,
+                            onDaySelected = { day = it },
+                            onLogout = { logout() }
+                        )
+                    }
+                    Screen.ADD_EVENT -> {
+                        AddEventScreen(
+                            onNavigateBack = { back() },
+                            availableGroups = groups.map { Pair(it.getString("id"), it.getString("name")) },
+                            initialDate = selectedCalendarDate.ifBlank { null },
+                            onSaveEvent = { newEvent ->
+                                calendarEvents.add(newEvent)
+                                message = "Event \"${newEvent.title}\" berhasil disimpan di kalender."
+                                back()
+                            }
+                        )
+                    }
                     Screen.ADD_SCHEDULE -> AddScheduleScreen(availableSubjects = subjectNames,
                         scheduleToEdit = schedules.firstOrNull { it.id == editScheduleId }, existingSchedules = schedules,
                         onNavigateBack = { back() }, onSaveSchedule = { schedule -> work {

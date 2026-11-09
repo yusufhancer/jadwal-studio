@@ -17,6 +17,7 @@ internal fun backDestination(screen: Screen, taskOrigin: Screen, groupOrigin: Sc
     Screen.GROUP_DETAIL -> groupOrigin
     Screen.CREATE_GROUP -> Screen.GROUPS
     Screen.GROUPS -> groupsOrigin
-    Screen.ADD_SCHEDULE -> Screen.SCHEDULE
+    Screen.ADD_SCHEDULE, Screen.ADD_EVENT -> Screen.SCHEDULE
+    Screen.TRANSFER_OWNERSHIP -> Screen.GROUP_DETAIL
     else -> Screen.HOME
 }

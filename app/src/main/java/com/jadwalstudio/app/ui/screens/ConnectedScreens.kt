@@ -57,42 +57,47 @@ fun GroupHubScreen(groups: List<JSONObject>, onBack: () -> Unit, onCreate: () ->
 fun ConnectedGroupDetail(group: JSONObject, tasks: List<JSONObject>, userId: String, onBack: () -> Unit,
                          onAddTask: () -> Unit, onTask: (String) -> Unit, onMembers: () -> Unit,
                          onInvite: () -> Unit, onLogs: () -> Unit,
+                         onTransferOwnership: () -> Unit = {},
                          onDashboard: () -> Unit = {}, onTasks: () -> Unit = {}, onSchedule: () -> Unit = {}) {
-    val owner = group.items("members").firstOrNull { it.getString("id") == group.getString("owner_id") }
+    val owner = group.items("members").firstOrNull { it.optString("id") == group.optString("owner_id") }
     GroupDetailScreen(
-        groupName = group.getString("name"),
-        tasks = tasks.map { GroupTaskItem(it.getString("id"), it.getString("title"), it.optString("deadline"), it.getString("status")) },
+        groupName = group.optString("name", "Kelompok"),
+        tasks = tasks.map { GroupTaskItem(it.optString("id"), it.optString("title"), it.optString("deadline"), it.optString("status")) },
         onNavigateBack = onBack, onNavigateToMembers = onMembers, onNavigateToInviteLink = onInvite,
-        onNavigateToLogs = onLogs, onNavigateToDashboard = onDashboard, onNavigateToTasks = onTasks,
+        onNavigateToLogs = onLogs, onNavigateToTransferOwnership = onTransferOwnership,
+        onNavigateToDashboard = onDashboard, onNavigateToTasks = onTasks,
         onNavigateToSchedule = onSchedule, onAddTask = onAddTask, onOpenTask = onTask,
         ownerName = owner?.optString("name") ?: "", memberCount = group.items("members").size,
-        createdDate = java.text.SimpleDateFormat("d MMM yyyy", java.util.Locale("id", "ID")).format(java.util.Date(group.getLong("created_at") * 1000)),
-        isOwner = group.getString("owner_id") == userId)
+        createdDate = runCatching {
+            val ts = group.optLong("created_at")
+            if (ts > 0) java.text.SimpleDateFormat("d MMM yyyy", java.util.Locale("id", "ID")).format(java.util.Date(ts * 1000))
+            else group.optString("created_at", "28 Agustus 2026")
+        }.getOrDefault("28 Agustus 2026"),
+        isOwner = group.optString("owner_id") == userId)
 }
 
 @Composable
-fun ConnectedMembersScreen(group: JSONObject, userId: String, onBack: () -> Unit, onRemove: (String) -> Unit) {
-    var remove by remember { mutableStateOf<JSONObject?>(null) }
-    StudioPage("Anggota Kelompok", onBack) {
-        group.items("members").forEach { member ->
-            Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp)) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(member.getString("name"), style = MaterialTheme.typography.titleMedium)
-                    Text("${member.getString("role")} · ${member.getString("email")}", style = MaterialTheme.typography.bodySmall)
-                    Text("${member.getInt("finished")} / ${member.getInt("assigned")} tugas selesai · ${member.getInt("contribution")}%")
-                    if (group.getString("owner_id") == userId && member.getString("id") != userId) {
-                        TextButton(onClick = { remove = member }) { Text("Hapus anggota", color = MaterialTheme.colorScheme.error) }
-                    }
-                }
+fun ConnectedMembersScreen(group: JSONObject, userId: String, onBack: () -> Unit, onInvite: () -> Unit = {}, onTransferOwnership: () -> Unit = {}, onRemove: (String) -> Unit) {
+    val memberList = group.items("members").map { m ->
+        val isSelf = m.optString("id") == userId
+        val isOwner = m.optString("role").equals("owner", ignoreCase = true) || group.optString("owner_id") == m.optString("id")
+        val displayName = if (isSelf) "${m.optString("name", "User")} (Kamu)" else m.optString("name", "User")
+        Pair(displayName, if (isOwner) "Owner" else "Member")
+    }
+
+    GroupMembersScreen(
+        members = memberList,
+        onRemoveMember = { name ->
+            val target = group.items("members").firstOrNull {
+                val clean = name.replace(" (Kamu)", "")
+                it.optString("name") == clean
             }
-        }
-    }
-    remove?.let { member ->
-        AlertDialog(onDismissRequest = { remove = null }, title = { Text("Hapus anggota?") },
-            text = { Text("${member.getString("name")} akan kehilangan akses kelompok. Tugas yang tidak memiliki penerima lagi akan dialihkan ke owner.") },
-            confirmButton = { TextButton(onClick = { onRemove(member.getString("id")); remove = null }) { Text("Hapus") } },
-            dismissButton = { TextButton(onClick = { remove = null }) { Text("Batal") } })
-    }
+            if (target != null) onRemove(target.optString("id"))
+        },
+        onNavigateBack = onBack,
+        onNavigateToInvite = onInvite,
+        onNavigateToTransferOwnership = onTransferOwnership
+    )
 }
 
 @Composable
