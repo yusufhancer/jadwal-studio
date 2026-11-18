@@ -58,7 +58,8 @@ fun ConnectedGroupDetail(group: JSONObject, tasks: List<JSONObject>, userId: Str
                          onAddTask: () -> Unit, onTask: (String) -> Unit, onMembers: () -> Unit,
                          onInvite: () -> Unit, onLogs: () -> Unit,
                          onTransferOwnership: () -> Unit = {},
-                         onDashboard: () -> Unit = {}, onTasks: () -> Unit = {}, onSchedule: () -> Unit = {}) {
+                         onDashboard: () -> Unit = {}, onTasks: () -> Unit = {}, onSchedule: () -> Unit = {},
+                         showBottomBar: Boolean = true) {
     val owner = group.items("members").firstOrNull { it.optString("id") == group.optString("owner_id") }
     GroupDetailScreen(
         groupName = group.optString("name", "Kelompok"),
@@ -73,7 +74,8 @@ fun ConnectedGroupDetail(group: JSONObject, tasks: List<JSONObject>, userId: Str
             if (ts > 0) java.text.SimpleDateFormat("d MMM yyyy", java.util.Locale("id", "ID")).format(java.util.Date(ts * 1000))
             else group.optString("created_at", "28 Agustus 2026")
         }.getOrDefault("28 Agustus 2026"),
-        isOwner = group.optString("owner_id") == userId)
+        isOwner = group.optString("owner_id") == userId,
+        showBottomBar = showBottomBar)
 }
 
 @Composable

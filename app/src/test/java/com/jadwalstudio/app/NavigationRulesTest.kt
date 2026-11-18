@@ -31,4 +31,14 @@ class NavigationRulesTest {
             assertEquals(it, back(Screen.TASK_EDIT, task = it))
         }
     }
+    @Test fun screenTransitionsMatchNavigationDirection() {
+        assertEquals(ScreenTransitionKind.FADE, resolveScreenTransition(Screen.SPLASH, Screen.ONBOARDING, false))
+        assertEquals(ScreenTransitionKind.FADE, resolveScreenTransition(Screen.SPLASH, Screen.HOME, false))
+        assertEquals(ScreenTransitionKind.TAB_NEXT, resolveScreenTransition(Screen.HOME, Screen.TASKS, false))
+        assertEquals(ScreenTransitionKind.TAB_NEXT, resolveScreenTransition(Screen.TASKS, Screen.SCHEDULE, false))
+        assertEquals(ScreenTransitionKind.TAB_PREV, resolveScreenTransition(Screen.SCHEDULE, Screen.HOME, false))
+        assertEquals(ScreenTransitionKind.FORWARD, resolveScreenTransition(Screen.TASKS, Screen.TASK_DETAIL, false))
+        assertEquals(ScreenTransitionKind.BACK, resolveScreenTransition(Screen.TASK_DETAIL, Screen.TASKS, true))
+        assertEquals(ScreenTransitionKind.BACK, resolveScreenTransition(Screen.REGISTER, Screen.LOGIN, false))
+    }
 }

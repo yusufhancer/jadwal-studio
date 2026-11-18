@@ -1,5 +1,6 @@
 package com.jadwalstudio.app.ui.screens
 
+import com.jadwalstudio.app.ui.theme.LoraFontFamily
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -44,7 +45,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -115,7 +115,7 @@ fun TransferOwnershipScreen(
                         text = "Kelola Kepemilikan",
                         fontSize = 22.sp,
                         fontWeight = FontWeight.Bold,
-                        fontFamily = FontFamily.Serif,
+                        fontFamily = LoraFontFamily,
                         color = Color(0xFF2E4841)
                     )
                     Text(
@@ -399,7 +399,7 @@ fun TransferOwnershipScreen(
             title = {
                 Text(
                     text = "Konfirmasi Transfer Owner",
-                    fontFamily = FontFamily.Serif,
+                    fontFamily = LoraFontFamily,
                     fontWeight = FontWeight.Bold,
                     color = Color(0xFF2E4841)
                 )
@@ -440,7 +440,7 @@ fun TransferOwnershipScreen(
             title = {
                 Text(
                     text = "Hapus Kelompok Permanen?",
-                    fontFamily = FontFamily.Serif,
+                    fontFamily = LoraFontFamily,
                     fontWeight = FontWeight.Bold,
                     color = Color(0xFFD8544F)
                 )

@@ -65,12 +65,21 @@ class StudioRepository(private val context: Context) {
     }.getOrDefault("")
     var signedIn by mutableStateOf(token.isNotBlank())
         private set
+    var hasSeenOnboarding by mutableStateOf(preferences.getBoolean("onboarding_seen", false))
+        private set
     var state by mutableStateOf(if (signedIn) runCatching {
         JSONObject(vault.decrypt(cache.readFully().toString(Charsets.UTF_8)))
     }.getOrDefault(JSONObject()) else JSONObject())
         private set
     var offline by mutableStateOf(false)
         private set
+
+    fun markOnboardingSeen() {
+        if (!hasSeenOnboarding) {
+            hasSeenOnboarding = true
+            preferences.edit().putBoolean("onboarding_seen", true).apply()
+        }
+    }
 
     fun setServer(value: String) {
         val parsed = runCatching { URL(value.trim()) }.getOrNull()
@@ -151,7 +160,9 @@ class StudioRepository(private val context: Context) {
             token = result.getString("token")
             state = json("user" to result.getJSONObject("user"))
             signedIn = true
+            hasSeenOnboarding = true
             preferences.edit().apply {
+                putBoolean("onboarding_seen", true)
                 if (remember) putString("session", vault.encrypt(token)) else remove("session")
             }.apply()
         }

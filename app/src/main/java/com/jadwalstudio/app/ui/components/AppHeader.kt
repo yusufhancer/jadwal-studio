@@ -1,5 +1,6 @@
 package com.jadwalstudio.app.ui.components
 
+import com.jadwalstudio.app.ui.theme.LoraFontFamily
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -45,7 +46,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -108,7 +108,7 @@ fun AppHeader(
                         text = "JadwalStudio",
                         color = Color.White,
                         fontSize = 20.sp,
-                        fontFamily = FontFamily.Serif,
+                        fontFamily = LoraFontFamily,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 0.sp,
                         style = MaterialTheme.typography.titleLarge,
@@ -194,7 +194,7 @@ fun AppHeader(
                         text = userName,
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold,
-                        fontFamily = FontFamily.Serif,
+                        fontFamily = LoraFontFamily,
                         color = Color(0xFF2E4841)
                     )
 

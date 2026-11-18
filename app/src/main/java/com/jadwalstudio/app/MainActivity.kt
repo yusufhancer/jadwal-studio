@@ -9,6 +9,18 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -24,7 +36,9 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.ViewModelProvider
 import com.jadwalstudio.app.data.*
 import com.jadwalstudio.app.ui.screens.*
+import com.jadwalstudio.app.ui.components.AppBottomNavigationBar
 import com.jadwalstudio.app.ui.components.AppUpdateDialog
+import com.jadwalstudio.app.ui.components.BottomNavTab
 import com.jadwalstudio.app.ui.components.HeaderUser
 import com.jadwalstudio.app.ui.components.LocalHeaderUser
 import com.jadwalstudio.app.ui.theme.JadwalStudioTheme
@@ -68,6 +82,7 @@ fun AppNavigation(repository: StudioRepository, pendingInvite: String = "", onIn
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var screen by rememberSaveable { mutableStateOf(Screen.SPLASH) }
+    var navigatingBack by remember { mutableStateOf(false) }
     var subjectName by rememberSaveable { mutableStateOf("") }
     var day by rememberSaveable { mutableStateOf("Senin") }
     var groupId by rememberSaveable { mutableStateOf("") }
@@ -154,8 +169,15 @@ fun AppNavigation(repository: StudioRepository, pendingInvite: String = "", onIn
     }
     fun subjectId(name: String): String = subjects.firstOrNull { it.getString("name") == name }?.getString("id")
         ?: throw IllegalArgumentException("Tambahkan dan pilih mata pelajaran terlebih dahulu.")
+    fun navigateTo(destination: Screen, isBack: Boolean = false) {
+        navigatingBack = isBack
+        screen = destination
+    }
     fun back() {
-        screen = backDestination(screen, returnFromTask, returnFromGroup, returnFromGroups, returnFromAddTask)
+        navigateTo(
+            backDestination(screen, returnFromTask, returnFromGroup, returnFromGroups, returnFromAddTask),
+            isBack = true
+        )
     }
     fun createTask(title: String, subject: String, deadline: String, urgent: Boolean, uri: String?, name: String?,
                    description: String, notes: String, inGroup: Boolean) {
@@ -228,16 +250,68 @@ fun AppNavigation(repository: StudioRepository, pendingInvite: String = "", onIn
             }
         }
     )) {
-        Column(Modifier.fillMaxSize()) {
-            Box(Modifier.weight(1f)) {
-                if (subjects.isEmpty() && screen in listOf(Screen.ADD_TASK_INDIVIDUAL, Screen.ADD_TASK_GROUP, Screen.ADD_SCHEDULE)) {
+        Box(Modifier.fillMaxSize()) {
+                val smoothEasing = remember { CubicBezierEasing(0.22f, 1f, 0.36f, 1f) }
+                AnimatedContent(
+                    targetState = screen,
+                    modifier = Modifier.fillMaxSize(),
+                    transitionSpec = {
+                        when (resolveScreenTransition(initialState, targetState, navigatingBack)) {
+                            ScreenTransitionKind.FADE -> (
+                                fadeIn(tween(420, easing = smoothEasing)) +
+                                    scaleIn(initialScale = 0.94f, animationSpec = tween(420, easing = smoothEasing))
+                                ) togetherWith fadeOut(tween(260))
+                            ScreenTransitionKind.TAB_NEXT -> (
+                                slideInHorizontally(tween(340, easing = smoothEasing)) { it / 2 } +
+                                    fadeIn(tween(320, easing = smoothEasing))
+                                ) togetherWith (
+                                slideOutHorizontally(tween(300, easing = smoothEasing)) { -it / 3 } +
+                                    fadeOut(tween(240))
+                                )
+                            ScreenTransitionKind.TAB_PREV -> (
+                                slideInHorizontally(tween(340, easing = smoothEasing)) { -it / 2 } +
+                                    fadeIn(tween(320, easing = smoothEasing))
+                                ) togetherWith (
+                                slideOutHorizontally(tween(300, easing = smoothEasing)) { it / 3 } +
+                                    fadeOut(tween(240))
+                                )
+                            ScreenTransitionKind.FORWARD -> (
+                                slideInHorizontally(tween(340, easing = smoothEasing)) { it * 2 / 3 } +
+                                    fadeIn(tween(300, easing = smoothEasing))
+                                ) togetherWith (
+                                slideOutHorizontally(tween(300, easing = smoothEasing)) { -it / 4 } +
+                                    fadeOut(tween(240))
+                                )
+                            ScreenTransitionKind.BACK -> (
+                                slideInHorizontally(tween(340, easing = smoothEasing)) { -it / 2 } +
+                                    fadeIn(tween(300, easing = smoothEasing))
+                                ) togetherWith (
+                                slideOutHorizontally(tween(300, easing = smoothEasing)) { it * 2 / 3 } +
+                                    fadeOut(tween(240))
+                                )
+                        }
+                    },
+                    label = "screen_transition"
+                ) { activeScreen ->
+                LaunchedEffect(activeScreen) { navigatingBack = false }
+                if (subjects.isEmpty() && activeScreen in listOf(Screen.ADD_TASK_INDIVIDUAL, Screen.ADD_TASK_GROUP, Screen.ADD_SCHEDULE)) {
                     StudioPage("Tambahkan Mata Pelajaran", { back() }) {
                         Text("Buat mata pelajaran terlebih dahulu agar tugas dan jadwal terhubung dengan pelajaran yang benar.")
-                        Button(onClick = { screen = Screen.TASKS }, modifier = Modifier.fillMaxWidth()) { Text("Tambahkan Mata Pelajaran") }
+                        Button(onClick = { navigateTo(Screen.TASKS) }, modifier = Modifier.fillMaxWidth()) { Text("Tambahkan Mata Pelajaran") }
                     }
-                } else when (screen) {
-                    Screen.SPLASH -> SplashScreen { screen = if (repository.signedIn) { if (pendingInvite.isNotBlank()) Screen.GROUPS else Screen.HOME } else Screen.ONBOARDING }
-                    Screen.ONBOARDING -> OnboardingScreen { screen = Screen.LOGIN }
+                } else when (activeScreen) {
+                    Screen.SPLASH -> SplashScreen {
+                        val nextScreen = when {
+                            repository.signedIn -> if (pendingInvite.isNotBlank()) Screen.GROUPS else Screen.HOME
+                            repository.hasSeenOnboarding -> Screen.LOGIN
+                            else -> Screen.ONBOARDING
+                        }
+                        navigateTo(nextScreen)
+                    }
+                    Screen.ONBOARDING -> OnboardingScreen {
+                        repository.markOnboardingSeen()
+                        navigateTo(Screen.LOGIN)
+                    }
                     Screen.LOGIN -> LoginScreen(
                         onLoginSuccess = { email, password, remember -> work { require(android.util.Patterns.EMAIL_ADDRESS.matcher(email).matches()) { "Format email tidak valid." }; require(password.length >= 8) { "Password minimal 8 karakter." }; repository.login(email, password, remember); screen = Screen.HOME } },
                         onNavigateToRegister = { screen = Screen.REGISTER },
@@ -254,29 +328,32 @@ fun AppNavigation(repository: StudioRepository, pendingInvite: String = "", onIn
                         } }, onNavigateToLogin = { screen = Screen.LOGIN })
                     Screen.HOME -> DashboardScreen(tasks = tasks, schedules = schedules,
                         groups = groups.map { it.getString("id") to it.getString("name") },
-                        onNavigateToTasks = { screen = Screen.TASKS }, onNavigateToSchedule = { screen = Screen.SCHEDULE },
+                        onNavigateToTasks = { navigateTo(Screen.TASKS) }, onNavigateToSchedule = { navigateTo(Screen.SCHEDULE) },
                         onAddNewTask = { openAddTask() },
                         onNavigateToGroupDetail = { id -> if (id.isNotBlank()) openGroup(id) else openGroups() },
-                        onLogout = { logout() })
+                        onLogout = { logout() },
+                        showBottomBar = false)
                     Screen.TASKS -> TaskScreen(tasks = tasks, subjectList = subjectNames,
                         groups = groups.map { it.getString("id") to it.getString("name") }, onOpenGroup = { openGroup(it) },
                         onAddSubject = { name, onSaved -> work {
                             repository.request("POST", "/subjects", json("name" to name))
                             onSaved(); refreshAfterSave()
                         } },
-                        onOpenTask = { taskId = it; returnFromTask = Screen.TASKS; screen = Screen.TASK_EDIT },
+                        onOpenTask = { taskId = it; returnFromTask = Screen.TASKS; navigateTo(Screen.TASK_EDIT) },
                         onDeleteSubject = { name -> work { repository.request("DELETE", "/subjects/${subjectId(name)}"); refreshAfterSave() } },
-                        onJoinGroupWithCode = { code, onJoined -> join(code, onJoined) }, onNavigateToDashboard = { screen = Screen.HOME },
-                        onNavigateToSchedule = { screen = Screen.SCHEDULE },
-                        onNavigateToSubjectDetail = { subjectName = it; screen = Screen.TASK_DETAIL },
+                        onJoinGroupWithCode = { code, onJoined -> join(code, onJoined) }, onNavigateToDashboard = { navigateTo(Screen.HOME) },
+                        onNavigateToSchedule = { navigateTo(Screen.SCHEDULE) },
+                        onNavigateToSubjectDetail = { subjectName = it; navigateTo(Screen.TASK_DETAIL) },
                         onNavigateToGroupDetail = { openGroups() },
-                        onNavigateToAddTaskChoice = { openAddTask() }, onLogout = { logout() })
+                        onNavigateToAddTaskChoice = { openAddTask() }, onLogout = { logout() },
+                        showBottomBar = false)
                     Screen.TASK_DETAIL -> TaskDetailScreen(subjectName = subjectName, tasks = tasks.filter { !it.isGroup },
                         onNavigateBack = { back() }, onNavigateToAddTask = { openAddTask() },
-                        onNavigateToDashboard = { screen = Screen.HOME }, onNavigateToSchedule = { screen = Screen.SCHEDULE },
+                        onNavigateToDashboard = { navigateTo(Screen.HOME) }, onNavigateToSchedule = { navigateTo(Screen.SCHEDULE) },
                         onToggleTaskComplete = { id -> mutate("PUT", "/tasks/$id", json("status" to if (tasks.first { it.id == id }.completed) "To Do" else "Done")) },
                         onDeleteTask = { mutate("DELETE", "/tasks/$it") },
-                        onOpenTask = { taskId = it; returnFromTask = Screen.TASK_DETAIL; screen = Screen.TASK_EDIT })
+                        onOpenTask = { taskId = it; returnFromTask = Screen.TASK_DETAIL; navigateTo(Screen.TASK_EDIT) },
+                        showBottomBar = false)
                     Screen.TASK_EDIT -> {
                         val task = rawTasks.firstOrNull { it.getString("id") == taskId }
                         if (task == null) StudioPage("Detail Tugas", { back() }) { Text("Tugas tidak tersedia. Muat ulang data atau kembali.") }
@@ -306,11 +383,12 @@ fun AppNavigation(repository: StudioRepository, pendingInvite: String = "", onIn
                             openGroup(it.getString("id")); inviteLink = "jadwalstudio://join/" + it.getString("inviteToken")
                         } })
                     Screen.GROUP_DETAIL -> if (group != null) ConnectedGroupDetail(group, rawTasks.filter { it.optString("group_id") == groupId }, uid,
-                        { back() }, { screen = Screen.ADD_TASK_GROUP },
-                        { taskId = it; returnFromTask = Screen.GROUP_DETAIL; screen = Screen.TASK_EDIT },
-                        { screen = Screen.GROUP_MEMBERS }, { screen = Screen.GROUP_INVITE }, { screen = Screen.GROUP_LOGS },
-                        { screen = Screen.TRANSFER_OWNERSHIP },
-                        { screen = Screen.HOME }, { screen = Screen.TASKS }, { screen = Screen.SCHEDULE })
+                        { back() }, { navigateTo(Screen.ADD_TASK_GROUP) },
+                        { taskId = it; returnFromTask = Screen.GROUP_DETAIL; navigateTo(Screen.TASK_EDIT) },
+                        { navigateTo(Screen.GROUP_MEMBERS) }, { navigateTo(Screen.GROUP_INVITE) }, { navigateTo(Screen.GROUP_LOGS) },
+                        { navigateTo(Screen.TRANSFER_OWNERSHIP) },
+                        { navigateTo(Screen.HOME) }, { navigateTo(Screen.TASKS, isBack = true) }, { navigateTo(Screen.SCHEDULE) },
+                        showBottomBar = false)
                         else StudioPage("Kelompok", { back() }) { Text("Kelompok tidak tersedia atau akses telah dicabut.") }
                     Screen.GROUP_MEMBERS -> if (group != null) ConnectedMembersScreen(
                         group = group, userId = uid, onBack = { back() },
@@ -388,9 +466,10 @@ fun AppNavigation(repository: StudioRepository, pendingInvite: String = "", onIn
                             } },
                             onDeleteLog = { mutate("DELETE", "/logs/$it") },
                             onNavigateBack = { back() },
-                            onNavigateToDashboard = { screen = Screen.HOME },
-                            onNavigateToTasks = { screen = Screen.TASKS },
-                            onNavigateToSchedule = { screen = Screen.SCHEDULE }
+                            onNavigateToDashboard = { navigateTo(Screen.HOME) },
+                            onNavigateToTasks = { navigateTo(Screen.TASKS, isBack = true) },
+                            onNavigateToSchedule = { navigateTo(Screen.SCHEDULE) },
+                            showBottomBar = false
                         )
                     }
                     Screen.SCHEDULE -> {
@@ -403,18 +482,19 @@ fun AppNavigation(repository: StudioRepository, pendingInvite: String = "", onIn
                             )
                         }
                         ScheduleScreen(
-                            onNavigateToDashboard = { screen = Screen.HOME },
-                            onNavigateToTasks = { screen = Screen.TASKS },
-                            onNavigateToAddSchedule = { editScheduleId = ""; screen = Screen.ADD_SCHEDULE },
-                            onNavigateToAddEvent = { date -> selectedCalendarDate = date; screen = Screen.ADD_EVENT },
-                            onEditSchedule = { editScheduleId = it.id; screen = Screen.ADD_SCHEDULE },
+                            onNavigateToDashboard = { navigateTo(Screen.HOME) },
+                            onNavigateToTasks = { navigateTo(Screen.TASKS) },
+                            onNavigateToAddSchedule = { editScheduleId = ""; navigateTo(Screen.ADD_SCHEDULE) },
+                            onNavigateToAddEvent = { date -> selectedCalendarDate = date; navigateTo(Screen.ADD_EVENT) },
+                            onEditSchedule = { editScheduleId = it.id; navigateTo(Screen.ADD_SCHEDULE) },
                             onDeleteSchedule = { mutate("DELETE", "/schedules/$it") },
                             scheduleList = schedules,
                             eventList = calendarEvents,
                             taskDeadlineList = deadlineAgendas,
                             selectedDay = day,
                             onDaySelected = { day = it },
-                            onLogout = { logout() }
+                            onLogout = { logout() },
+                            showBottomBar = false
                         )
                     }
                     Screen.ADD_EVENT -> {
@@ -436,10 +516,37 @@ fun AppNavigation(repository: StudioRepository, pendingInvite: String = "", onIn
                                 if (editScheduleId.isEmpty()) "/schedules" else "/schedules/$editScheduleId",
                                 json("subjectId" to subjectId(schedule.subject), "day" to schedule.day, "startTime" to schedule.startTime,
                                     "endTime" to schedule.endTime, "room" to schedule.room, "teacher" to schedule.teacher, "note" to schedule.note))
-                            refreshAfterSave(); day = schedule.day; screen = Screen.SCHEDULE
+                            refreshAfterSave(); day = schedule.day; navigateTo(Screen.SCHEDULE, isBack = true)
                         } })
                 }
-            }
+                }
+
+                val bottomNavTab = when (screen) {
+                    Screen.HOME -> BottomNavTab.DASHBOARD
+                    Screen.TASKS, Screen.TASK_DETAIL, Screen.GROUP_DETAIL, Screen.GROUP_LOGS -> BottomNavTab.TUGAS
+                    Screen.SCHEDULE -> BottomNavTab.JADWAL
+                    else -> null
+                }
+                AnimatedVisibility(
+                    visible = bottomNavTab != null,
+                    enter = slideInVertically(tween(280, easing = smoothEasing)) { it } + fadeIn(tween(240)),
+                    exit = slideOutVertically(tween(220, easing = smoothEasing)) { it } + fadeOut(tween(180)),
+                    modifier = Modifier.align(Alignment.BottomCenter)
+                ) {
+                    val activeTab = bottomNavTab ?: BottomNavTab.DASHBOARD
+                    AppBottomNavigationBar(
+                        selectedTab = activeTab,
+                        onNavigateToDashboard = { if (screen != Screen.HOME) navigateTo(Screen.HOME) },
+                        onNavigateToTasks = {
+                            when (screen) {
+                                Screen.TASKS -> Unit
+                                Screen.TASK_DETAIL, Screen.GROUP_DETAIL, Screen.GROUP_LOGS -> navigateTo(Screen.TASKS, isBack = true)
+                                else -> navigateTo(Screen.TASKS)
+                            }
+                        },
+                        onNavigateToSchedule = { if (screen != Screen.SCHEDULE) navigateTo(Screen.SCHEDULE) }
+                    )
+                }
         }
     }
 

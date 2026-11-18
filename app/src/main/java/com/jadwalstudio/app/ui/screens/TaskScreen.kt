@@ -1,5 +1,14 @@
 package com.jadwalstudio.app.ui.screens
 
+import com.jadwalstudio.app.ui.theme.LoraFontFamily
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.background
@@ -8,8 +17,10 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -29,6 +40,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForwardIos
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Group
@@ -61,7 +73,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -105,9 +116,10 @@ fun TaskScreen(
     onNavigateToSubjectDetail: (String) -> Unit = {},
     onNavigateToGroupDetail: () -> Unit = {},
     onNavigateToAddTaskChoice: () -> Unit = {},
-    onLogout: () -> Unit = {}
+    onLogout: () -> Unit = {},
+    showBottomBar: Boolean = true
 ) {
-    // 0 = Semua, 1 = Tugas Individu, 2 = Tugas Klompok
+    // 0 = Semua, 1 = Tugas Individu, 2 = Tugas Kelompok
     var selectedFilterIndex by remember { mutableIntStateOf(0) }
     var showAddSubjectDialog by rememberSaveable { mutableStateOf(false) }
     var showJoinGroupDialog by rememberSaveable { mutableStateOf(false) }
@@ -118,11 +130,10 @@ fun TaskScreen(
             .fillMaxSize()
             .background(TaskBgCream)
     ) {
-        // Konten Utama (Jika dialog aktif, terapkan efek blur halus)
+        // Konten Utama
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .then(if (showAddSubjectDialog) Modifier.blur(10.dp) else Modifier)
                 .verticalScroll(rememberScrollState())
                 .padding(bottom = 164.dp)
         ) {
@@ -136,7 +147,7 @@ fun TaskScreen(
                 text = "Tugas",
                 color = TaskTitleDark,
                 fontSize = 22.sp,
-                fontFamily = FontFamily.Serif,
+                fontFamily = LoraFontFamily,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.padding(horizontal = 16.dp)
             )
@@ -171,8 +182,20 @@ fun TaskScreen(
             Spacer(modifier = Modifier.height(14.dp))
 
             // 4. Filter Tugas berdasarkan tab terpilih, otomatis terurut sisa waktu terdekat
-            val filteredTasks = remember(tasks, selectedFilterIndex) {
-                val base = when (selectedFilterIndex) {
+            val filterEasing = remember { CubicBezierEasing(0.22f, 1f, 0.36f, 1f) }
+            AnimatedContent(
+                targetState = selectedFilterIndex,
+                transitionSpec = {
+                    val forward = targetState >= initialState
+                    (slideInHorizontally(tween(260, easing = filterEasing)) { if (forward) it / 3 else -it / 3 } +
+                        fadeIn(tween(240, easing = filterEasing))) togetherWith
+                        (slideOutHorizontally(tween(220, easing = filterEasing)) { if (forward) -it / 4 else it / 4 } +
+                            fadeOut(tween(180)))
+                },
+                label = "task_filter_transition"
+            ) { filterIdx ->
+            val filteredTasks = remember(tasks, filterIdx) {
+                val base = when (filterIdx) {
                     1 -> tasks.filter { !it.isGroup }
                     2 -> tasks.filter { it.isGroup }
                     else -> tasks
@@ -180,8 +203,9 @@ fun TaskScreen(
                 TaskDateUtils.sortTasksByPriorityAndDueDate(base)
             }
 
+            Column(modifier = Modifier.fillMaxWidth()) {
             // Area Konten: Jika belum ada mata pelajaran, tampilkan empty state ilustrasi dan tombol sesuai PRD
-            if (subjectList.isEmpty() && selectedFilterIndex == 0 && tasks.isEmpty()) {
+            if (subjectList.isEmpty() && filterIdx == 0 && tasks.isEmpty()) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -197,7 +221,7 @@ fun TaskScreen(
                     Text(
                         text = "Belum Ada Mata Pelajaran",
                         fontSize = 20.sp,
-                        fontFamily = FontFamily.Serif,
+                        fontFamily = LoraFontFamily,
                         fontWeight = FontWeight.Bold,
                         color = TaskTitleDark,
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center
@@ -240,7 +264,7 @@ fun TaskScreen(
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     // Header Mata Pelajaran
-                    if (subjectList.isNotEmpty() && selectedFilterIndex != 2) {
+                    if (subjectList.isNotEmpty() && filterIdx != 2) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -251,7 +275,7 @@ fun TaskScreen(
                                 fontSize = 17.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = TaskTitleDark,
-                                fontFamily = FontFamily.Serif
+                                fontFamily = LoraFontFamily
                             )
                             Surface(
                                 modifier = Modifier
@@ -282,7 +306,7 @@ fun TaskScreen(
                         subjectList.forEach { subject ->
                             SubjectCardItem(
                                 subjectName = subject,
-                                taskCount = tasks.count { !it.isGroup && it.subject.equals(subject, ignoreCase = true) },
+                                taskCount = tasks.count { !it.isGroup && !it.completed && it.subject.equals(subject, ignoreCase = true) },
                                 onClick = {
                                     onNavigateToSubjectDetail(subject)
                                 },
@@ -298,7 +322,7 @@ fun TaskScreen(
                         fontSize = 17.sp,
                         fontWeight = FontWeight.Bold,
                         color = TaskTitleDark,
-                        fontFamily = FontFamily.Serif
+                        fontFamily = LoraFontFamily
                     )
 
                     if (filteredTasks.isEmpty()) {
@@ -325,10 +349,10 @@ fun TaskScreen(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                if (selectedFilterIndex != 1) {
+                if (filterIdx != 1) {
                     Text(
                         "Kelompok Saya (${groups.size})", fontSize = 19.sp,
-                        fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, color = TaskTitleDark
+                        fontFamily = LoraFontFamily, fontWeight = FontWeight.Bold, color = TaskTitleDark
                     )
                     if (groups.isEmpty()) {
                         Text("Belum bergabung dengan kelompok.", color = TaskChipInactiveText)
@@ -359,6 +383,8 @@ fun TaskScreen(
                     Text("Gabung dengan kode undangan", color = TaskHeaderGreen)
                 }
             }
+            }
+            }
         }
 
         // 5. Floating Action Button Bulat Sage Green (+) di Kanan Bawah
@@ -387,13 +413,15 @@ fun TaskScreen(
         }
 
         // 6. Bottom Navigation Bar Sticky (Tab Tugas Aktif Sesuai media_1789792065543.jpg)
-        AppBottomNavigationBar(
-            selectedTab = BottomNavTab.TUGAS,
-            onNavigateToDashboard = onNavigateToDashboard,
-            onNavigateToTasks = { },
-            onNavigateToSchedule = onNavigateToSchedule,
-            modifier = Modifier.align(Alignment.BottomCenter)
-        )
+        if (showBottomBar) {
+            AppBottomNavigationBar(
+                selectedTab = BottomNavTab.TUGAS,
+                onNavigateToDashboard = onNavigateToDashboard,
+                onNavigateToTasks = { },
+                onNavigateToSchedule = onNavigateToSchedule,
+                modifier = Modifier.align(Alignment.BottomCenter)
+            )
+        }
 
         // 7. Pop-up Tambah Mata Pelajaran dengan Backdrop Dim & Blur Sesuai media_1789271708996.png
         if (showAddSubjectDialog) {
@@ -424,11 +452,11 @@ fun TaskScreen(
                         text = "Hapus Mata Pelajaran",
                         fontSize = 17.sp,
                         fontWeight = FontWeight.Bold,
-                        fontFamily = FontFamily.Serif
+                        fontFamily = LoraFontFamily
                     )
                 },
                 text = {
-                    Text("Apakah kamu yakin ingin menghapus mata pelajaran '$subjectToDelete'? Tugas individu dan jadwal terkait juga akan terhapus. Mata pelajaran yang dipakai tugas kelompok tidak dapat dihapus.")
+                    Text("Apakah kamu yakin ingin menghapus mata pelajaran '$subjectToDelete'? Mata pelajaran yang masih dipakai oleh tugas individu atau jadwal pelajaran tidak dapat dihapus.")
                 },
                 confirmButton = {
                     TextButton(
@@ -510,7 +538,7 @@ private fun SubjectCardItem(
                     Text(
                         text = subjectName,
                         fontSize = 16.sp,
-                        fontFamily = FontFamily.Serif,
+                        fontFamily = LoraFontFamily,
                         fontWeight = FontWeight.Bold,
                         color = TaskTitleDark
                     )
@@ -557,13 +585,13 @@ private fun TaskRowCard(task: SubjectTaskItem, onClick: () -> Unit) {
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min)
         ) {
             if (!task.completed && TaskDateUtils.getDaysRemaining(task.due) < 0) {
                 Box(
                     modifier = Modifier
                         .width(5.dp)
-                        .height(84.dp)
+                        .fillMaxHeight()
                         .background(Color(0xFFD9534F))
                 )
             }
@@ -602,7 +630,7 @@ private fun TaskRowCard(task: SubjectTaskItem, onClick: () -> Unit) {
                 Text(
                     text = task.title,
                     fontSize = 15.sp,
-                    fontFamily = FontFamily.Serif,
+                    fontFamily = LoraFontFamily,
                     fontWeight = FontWeight.Bold,
                     color = TaskTitleDark
                 )
@@ -641,6 +669,7 @@ fun AddSubjectDialog(
     onSave: (String) -> Unit
 ) {
     var subjectName by rememberSaveable { mutableStateOf("") }
+    var errorMsg by remember { mutableStateOf("") }
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -693,7 +722,7 @@ fun AddSubjectDialog(
                         // Input Field
                         OutlinedTextField(
                             value = subjectName,
-                            onValueChange = { subjectName = it },
+                            onValueChange = { subjectName = it; errorMsg = "" },
                             placeholder = {
                                 Text(
                                     text = "Contoh: Fisika",
@@ -712,6 +741,16 @@ fun AddSubjectDialog(
                             ),
                             textStyle = TextStyle(fontSize = 14.5.sp, color = Color(0xFF333333))
                         )
+
+                        if (errorMsg.isNotEmpty()) {
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text(
+                                text = errorMsg,
+                                color = Color(0xFFD9534F),
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium
+                            )
+                        }
 
                         Spacer(modifier = Modifier.height(12.dp))
 
@@ -736,6 +775,8 @@ fun AddSubjectDialog(
                         .clickable {
                             if (subjectName.isNotBlank()) {
                                 onSave(subjectName)
+                            } else {
+                                errorMsg = "Nama mata pelajaran tidak boleh kosong."
                             }
                         },
                     color = Color(0xFF466A5D),
@@ -803,11 +844,16 @@ fun JoinGroupDialog(
                         text = "Gabung Kelompok",
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold,
-                        fontFamily = FontFamily.Serif,
+                        fontFamily = LoraFontFamily,
                         color = TaskTitleDark
                     )
                     IconButton(onClick = onDismiss, modifier = Modifier.size(24.dp)) {
-                        Text("✕", fontSize = 16.sp, color = Color.Gray)
+                        Icon(
+                            imageVector = Icons.Default.Close,
+                            contentDescription = "Tutup",
+                            tint = Color.Gray,
+                            modifier = Modifier.size(18.dp)
+                        )
                     }
                 }
 

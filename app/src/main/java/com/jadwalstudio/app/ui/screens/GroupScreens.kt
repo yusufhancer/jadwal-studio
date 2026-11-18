@@ -1,5 +1,6 @@
 package com.jadwalstudio.app.ui.screens
 
+import com.jadwalstudio.app.ui.theme.LoraFontFamily
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -65,7 +66,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -102,7 +102,8 @@ fun GroupDetailScreen(
     memberCount: Int = 0,
     isOwner: Boolean = false,
     onAddTask: () -> Unit = {},
-    onOpenTask: (String) -> Unit = {}
+    onOpenTask: (String) -> Unit = {},
+    showBottomBar: Boolean = true
 ) {
     Box(
         modifier = Modifier
@@ -136,7 +137,7 @@ fun GroupDetailScreen(
                     text = "Detail Kelompok",
                     fontSize = 20.sp,
                     fontWeight = FontWeight.Bold,
-                    fontFamily = FontFamily.Serif,
+                    fontFamily = LoraFontFamily,
                     color = Color(0xFF2E4841)
                 )
             }
@@ -177,7 +178,7 @@ fun GroupDetailScreen(
                                 text = groupName,
                                 fontSize = 18.sp,
                                 fontWeight = FontWeight.Bold,
-                                fontFamily = FontFamily.Serif,
+                                fontFamily = LoraFontFamily,
                                 color = Color(0xFF1F2925)
                             )
                             Spacer(modifier = Modifier.height(4.dp))
@@ -286,7 +287,7 @@ fun GroupDetailScreen(
                                 fontSize = 15.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = Color(0xFF1F2925),
-                                fontFamily = FontFamily.Serif
+                                fontFamily = LoraFontFamily
                             )
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
@@ -499,13 +500,15 @@ fun GroupDetailScreen(
         }
 
         // Bottom Navigation Bar (Tab Tugas Aktif Sesuai media_1789792065543.jpg)
-        AppBottomNavigationBar(
-            selectedTab = BottomNavTab.TUGAS,
-            onNavigateToDashboard = onNavigateToDashboard,
-            onNavigateToTasks = onNavigateToTasks,
-            onNavigateToSchedule = onNavigateToSchedule,
-            modifier = Modifier.align(Alignment.BottomCenter)
-        )
+        if (showBottomBar) {
+            AppBottomNavigationBar(
+                selectedTab = BottomNavTab.TUGAS,
+                onNavigateToDashboard = onNavigateToDashboard,
+                onNavigateToTasks = onNavigateToTasks,
+                onNavigateToSchedule = onNavigateToSchedule,
+                modifier = Modifier.align(Alignment.BottomCenter)
+            )
+        }
     }
 }
 
@@ -549,10 +552,10 @@ fun GroupInviteLinkScreen(
                 }
 
                 Text(
-                    text = "Invit Link",
+                    text = "Invite Link",
                     fontSize = 20.sp,
                     fontWeight = FontWeight.Bold,
-                    fontFamily = FontFamily.Serif,
+                    fontFamily = LoraFontFamily,
                     color = Color(0xFF2E4841),
                     modifier = Modifier.align(Alignment.Center)
                 )
@@ -707,7 +710,7 @@ fun GroupMembersScreen(
                     text = "Anggota",
                     fontSize = 20.sp,
                     fontWeight = FontWeight.Bold,
-                    fontFamily = FontFamily.Serif,
+                    fontFamily = LoraFontFamily,
                     color = Color(0xFF2E4841),
                     modifier = Modifier.align(Alignment.Center)
                 )
@@ -772,7 +775,7 @@ fun GroupMembersScreen(
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
                                         Text(
-                                            text = name.first().toString(),
+                                            text = name.firstOrNull()?.uppercase() ?: "?",
                                             fontWeight = FontWeight.Bold,
                                             fontSize = 14.sp,
                                             color = Color(0xFF4F7366)
@@ -828,7 +831,7 @@ fun GroupMembersScreen(
                                     text = "Hapus Anggota",
                                     fontSize = 16.sp,
                                     fontWeight = FontWeight.Bold,
-                                    fontFamily = FontFamily.Serif
+                                    fontFamily = LoraFontFamily
                                 )
                             },
                             text = {
@@ -1064,7 +1067,7 @@ fun AllGroupTasksScreen(
                     text = "Tugas Kelompok",
                     fontSize = 22.sp,
                     fontWeight = FontWeight.Bold,
-                    fontFamily = FontFamily.Serif,
+                    fontFamily = LoraFontFamily,
                     color = Color(0xFF2E4841)
                 )
             }

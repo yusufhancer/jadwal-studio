@@ -2,6 +2,9 @@ package com.jadwalstudio.app.ui.screens
 
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -23,6 +26,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
@@ -31,6 +35,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -38,7 +43,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
@@ -48,6 +52,7 @@ import com.jadwalstudio.app.R
 import com.jadwalstudio.app.ui.theme.BgCream
 import com.jadwalstudio.app.ui.theme.DotInactive
 import com.jadwalstudio.app.ui.theme.JadwalStudioTheme
+import com.jadwalstudio.app.ui.theme.PlusJakartaFontFamily
 import com.jadwalstudio.app.ui.theme.SageGreen
 import com.jadwalstudio.app.ui.theme.TextDescription
 import com.jadwalstudio.app.ui.theme.TextMuted
@@ -67,15 +72,15 @@ fun OnboardingScreen(
     val items = listOf(
         OnboardingItem(
             imageRes = R.drawable.ilustrasi_onboarding1,
-            description = "Susun jadwal sekolah mingguanmu dengan rapi. Bebas bentrok dan selalu siap menghadapi pelajaran setiap hari."
+            description = "Susun jadwal pelajaran mingguanmu dengan rapi dari Senin sampai Minggu. Bebas bentrok dan selalu siap belajar setiap hari."
         ),
         OnboardingItem(
             imageRes = R.drawable.ilustrasi_onboarding2,
-            description = "Sistem otomatis mengurutkan tugas berdasarkan sisa waktu terdekat. Prioritas pengerjaan jadi lebih jelas tanpa rasa panik."
+            description = "Sistem otomatis mengurutkan tugas berdasarkan deadline terdekat dan prioritas. Pengerjaan tugas jadi lebih terarah tanpa panik."
         ),
         OnboardingItem(
             imageRes = R.drawable.ilustrasi_onboarding3,
-            description = "Notifikasi pengingat bertahap H-3, H-1, dan 3 jam sebelum tenggat siap menjaga konsistensi belajar dan waktu istirahatmu."
+            description = "Kelola tugas kelompok, catatan rapat, serta kalender kegiatan pribadi dan kelompok dalam satu ruang kerja yang nyaman."
         )
     )
 
@@ -147,14 +152,14 @@ fun OnboardingScreen(
 
                 Spacer(modifier = Modifier.height(24.dp))
 
-                // Teks deskripsi lebih besar dan nyaman dibaca
+                // Teks deskripsi nyaman dibaca dengan Plus Jakarta Sans
                 Text(
                     text = item.description,
                     color = TextDescription,
-                    fontSize = 18.sp,
-                    lineHeight = 28.sp,
+                    fontSize = 17.sp,
+                    lineHeight = 27.sp,
                     fontWeight = FontWeight.Normal,
-                    fontFamily = FontFamily.SansSerif,
+                    fontFamily = PlusJakartaFontFamily,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.padding(horizontal = 8.dp)
                 )
@@ -163,17 +168,23 @@ fun OnboardingScreen(
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        // Indikator Dots
+        // Indikator Dots animasi halus
         Row(
             modifier = Modifier.padding(bottom = 24.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             repeat(items.size) { index ->
                 val isSelected = pagerState.currentPage == index
+                val dotWidth by animateDpAsState(
+                    targetValue = if (isSelected) 22.dp else 8.dp,
+                    animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+                    label = "onboarding_dot_width"
+                )
                 Box(
                     modifier = Modifier
-                        .size(if (isSelected) 10.dp else 7.dp)
+                        .height(8.dp)
+                        .width(dotWidth)
                         .clip(CircleShape)
                         .background(if (isSelected) SageGreen else DotInactive)
                 )

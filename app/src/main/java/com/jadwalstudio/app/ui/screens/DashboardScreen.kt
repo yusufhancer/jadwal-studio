@@ -1,5 +1,6 @@
 package com.jadwalstudio.app.ui.screens
 
+import com.jadwalstudio.app.ui.theme.LoraFontFamily
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -7,8 +8,10 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -31,6 +34,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForwardIos
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.DateRange
@@ -65,7 +69,6 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -96,7 +99,8 @@ fun DashboardScreen(
     onNavigateToSchedule: () -> Unit = {},
     onAddNewTask: () -> Unit = {},
     onNavigateToGroupDetail: (String) -> Unit = {},
-    onLogout: () -> Unit = {}
+    onLogout: () -> Unit = {},
+    showBottomBar: Boolean = true
 ) {
     val groupTasks = tasks.filter { it.isGroup }
     val urgentTasks = TaskDateUtils.sortTasksByPriorityAndDueDate(
@@ -180,7 +184,7 @@ fun DashboardScreen(
                                 text = "Belum Ada Deadline",
                                 fontSize = 15.sp,
                                 fontWeight = FontWeight.Bold,
-                                fontFamily = FontFamily.Serif,
+                                fontFamily = LoraFontFamily,
                                 color = DashTextDark
                             )
                             Spacer(modifier = Modifier.height(4.dp))
@@ -209,13 +213,15 @@ fun DashboardScreen(
         }
 
         // 3. Bottom Navigation Bar Sticky di Bawah (Konsisten Persis Gambar media_1789792065543.jpg)
-        AppBottomNavigationBar(
-            selectedTab = BottomNavTab.DASHBOARD,
-            onNavigateToDashboard = { },
-            onNavigateToTasks = onNavigateToTasks,
-            onNavigateToSchedule = onNavigateToSchedule,
-            modifier = Modifier.align(Alignment.BottomCenter)
-        )
+        if (showBottomBar) {
+            AppBottomNavigationBar(
+                selectedTab = BottomNavTab.DASHBOARD,
+                onNavigateToDashboard = { },
+                onNavigateToTasks = onNavigateToTasks,
+                onNavigateToSchedule = onNavigateToSchedule,
+                modifier = Modifier.align(Alignment.BottomCenter)
+            )
+        }
     }
 }
 
@@ -236,7 +242,7 @@ private fun CurrentProjectSlider(
 ) {
     val groupedProjects = remember(groups, groupTasks) {
         dashboardProjects(groups, groupTasks).ifEmpty {
-            listOf(ProjectCardData(name = "Belum Ada Project", tasks = emptyList()))
+            listOf(ProjectCardData(name = "Belum Ada Kelompok", tasks = emptyList()))
         }
     }
 
@@ -252,11 +258,11 @@ private fun CurrentProjectSlider(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Projek Aktif (${pagerState.currentPage + 1}/${groupedProjects.size})",
+                    text = "Kelompok Aktif (${pagerState.currentPage + 1}/${groupedProjects.size})",
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
                     color = DashTextDark,
-                    fontFamily = FontFamily.Serif
+                    fontFamily = LoraFontFamily
                 )
                 Text(
                     text = "Geser untuk lihat lainnya →",
@@ -370,7 +376,7 @@ private fun SingleProjectCard(
                         fontSize = 19.sp,
                         fontWeight = FontWeight.Bold,
                         color = DashTextDark,
-                        fontFamily = FontFamily.Serif
+                        fontFamily = LoraFontFamily
                     )
                 }
 
@@ -384,7 +390,7 @@ private fun SingleProjectCard(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "Current Project",
+                            text = "Progres Kelompok",
                             fontSize = 11.5.sp,
                             color = DashHeaderGreen,
                             fontWeight = FontWeight.SemiBold
@@ -402,7 +408,7 @@ private fun SingleProjectCard(
                     Text(
                         text = projectName,
                         fontSize = 19.sp,
-                        fontFamily = FontFamily.Serif,
+                        fontFamily = LoraFontFamily,
                         fontWeight = FontWeight.Bold,
                         color = DashTextDark
                     )
@@ -543,7 +549,7 @@ private fun NextScheduleCard(
                 Text(
                     text = if (nextItem != null) "Berikutnya : ${nextItem.subject}" else "Belum Ada Jadwal Pelajaran",
                     fontSize = 17.sp,
-                    fontFamily = FontFamily.Serif,
+                    fontFamily = LoraFontFamily,
                     fontWeight = FontWeight.Bold,
                     color = DashTextDark
                 )
@@ -605,7 +611,7 @@ private fun AddTaskBanner(onClick: () -> Unit) {
             Text(
                 text = "Tambahkan tugas baru",
                 fontSize = 17.sp,
-                fontFamily = FontFamily.Serif,
+                fontFamily = LoraFontFamily,
                 fontWeight = FontWeight.Bold,
                 color = DashTextDark
             )
@@ -637,16 +643,17 @@ private fun UrgentTasksHeader(onViewAll: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = "⚡",
-                fontSize = 18.sp,
-                color = DashLightningRed
+            Icon(
+                imageVector = Icons.Default.Bolt,
+                contentDescription = null,
+                tint = DashLightningRed,
+                modifier = Modifier.size(20.dp)
             )
             Spacer(modifier = Modifier.width(6.dp))
             Text(
                 text = "Deadline Terdekat",
                 fontSize = 20.sp,
-                fontFamily = FontFamily.Serif,
+                fontFamily = LoraFontFamily,
                 fontWeight = FontWeight.Bold,
                 color = DashTextDark
             )
@@ -691,12 +698,12 @@ private fun UrgentTaskItem(
             .fillMaxWidth()
             .border(1.dp, Color(0xFFE5E0D3), RoundedCornerShape(14.dp))
     ) {
-        Row(modifier = Modifier.fillMaxWidth()) {
+        Row(modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
             if (showLeftStrip) {
                 Box(
                     modifier = Modifier
                         .width(4.dp)
-                        .height(96.dp)
+                        .fillMaxHeight()
                         .background(DashUrgentRed)
                 )
             }
@@ -724,7 +731,7 @@ private fun UrgentTaskItem(
                 Text(
                     text = title,
                     fontSize = 18.sp,
-                    fontFamily = FontFamily.Serif,
+                    fontFamily = LoraFontFamily,
                     fontWeight = FontWeight.Bold,
                     color = DashTextDark
                 )

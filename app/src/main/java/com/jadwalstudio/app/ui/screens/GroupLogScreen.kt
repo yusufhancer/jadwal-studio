@@ -1,5 +1,6 @@
 package com.jadwalstudio.app.ui.screens
 
+import com.jadwalstudio.app.ui.theme.LoraFontFamily
 import androidx.compose.runtime.saveable.rememberSaveable
 
 import androidx.compose.foundation.background
@@ -28,6 +29,7 @@ import androidx.compose.material.icons.automirrored.filled.EventNote
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.Lightbulb
 import androidx.compose.material.icons.filled.ListAlt
@@ -55,7 +57,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -87,7 +88,8 @@ fun GroupLogScreen(
     onNavigateBack: () -> Unit = {},
     onNavigateToDashboard: () -> Unit = {},
     onNavigateToTasks: () -> Unit = {},
-    onNavigateToSchedule: () -> Unit = {}
+    onNavigateToSchedule: () -> Unit = {},
+    showBottomBar: Boolean = true
 ) {
     var showAddDialog by rememberSaveable { mutableStateOf(false) }
     var deleteId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -125,7 +127,7 @@ fun GroupLogScreen(
                         text = "Log Kelompok",
                         fontSize = 20.sp,
                         fontWeight = FontWeight.Bold,
-                        fontFamily = FontFamily.Serif,
+                        fontFamily = LoraFontFamily,
                         color = Color(0xFF2E4841)
                     )
                     Text(
@@ -204,7 +206,7 @@ fun GroupLogScreen(
                             text = "Belum Ada Catatan Meeting",
                             fontSize = 17.sp,
                             fontWeight = FontWeight.Bold,
-                            fontFamily = FontFamily.Serif,
+                            fontFamily = LoraFontFamily,
                             color = Color(0xFF1F2925)
                         )
 
@@ -275,13 +277,15 @@ fun GroupLogScreen(
         }
 
         // Bottom Navigation Bar
-        AppBottomNavigationBar(
-            selectedTab = BottomNavTab.TUGAS,
-            onNavigateToDashboard = onNavigateToDashboard,
-            onNavigateToTasks = onNavigateToTasks,
-            onNavigateToSchedule = onNavigateToSchedule,
-            modifier = Modifier.align(Alignment.BottomCenter)
-        )
+        if (showBottomBar) {
+            AppBottomNavigationBar(
+                selectedTab = BottomNavTab.TUGAS,
+                onNavigateToDashboard = onNavigateToDashboard,
+                onNavigateToTasks = onNavigateToTasks,
+                onNavigateToSchedule = onNavigateToSchedule,
+                modifier = Modifier.align(Alignment.BottomCenter)
+            )
+        }
     }
 
     if (deleteId != null) {
@@ -360,11 +364,11 @@ private fun MeetingLogCard(
                     onClick = onDelete,
                     modifier = Modifier.size(24.dp)
                 ) {
-                    Text(
-                        text = "✕",
-                        fontSize = 14.sp,
-                        color = Color(0xFF9E9E9E),
-                        fontWeight = FontWeight.Bold
+                    Icon(
+                        imageVector = Icons.Default.Close,
+                        contentDescription = "Hapus log",
+                        tint = Color(0xFF9E9E9E),
+                        modifier = Modifier.size(16.dp)
                     )
                 }
             }
@@ -543,11 +547,16 @@ fun AddGroupLogDialog(
                         text = "Tambah Catatan Meeting",
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold,
-                        fontFamily = FontFamily.Serif,
+                        fontFamily = LoraFontFamily,
                         color = Color(0xFF2E4841)
                     )
                     IconButton(onClick = onDismiss, modifier = Modifier.size(24.dp)) {
-                        Text("✕", fontSize = 16.sp, color = Color.Gray)
+                        Icon(
+                            imageVector = Icons.Default.Close,
+                            contentDescription = "Tutup",
+                            tint = Color.Gray,
+                            modifier = Modifier.size(18.dp)
+                        )
                     }
                 }
 

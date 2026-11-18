@@ -1,5 +1,6 @@
 package com.jadwalstudio.app.ui.screens
 
+import com.jadwalstudio.app.ui.theme.LoraFontFamily
 import android.graphics.BitmapFactory
 import android.net.Uri
 import androidx.compose.foundation.Canvas
@@ -63,7 +64,6 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -101,7 +101,8 @@ fun TaskDetailScreen(
     onNavigateToSchedule: () -> Unit = {},
     onToggleTaskComplete: (String) -> Unit = {},
     onDeleteTask: (String) -> Unit = {},
-    onOpenTask: (String) -> Unit = {}
+    onOpenTask: (String) -> Unit = {},
+    showBottomBar: Boolean = true
 ) {
     var selectedFilterIndex by remember { mutableIntStateOf(0) }
     var selectedTaskForImage by remember { mutableStateOf<SubjectTaskItem?>(null) }
@@ -116,7 +117,7 @@ fun TaskDetailScreen(
     }
 
     val filteredList = when (selectedFilterIndex) {
-        1 -> subjectTasks.filter { !it.completed && (it.isUrgent || TaskDateUtils.getDaysRemaining(it.due, it.isUrgent) <= 2) }
+        1 -> subjectTasks.filter { !it.completed && (it.isUrgent || TaskDateUtils.getDaysRemaining(it.due, it.isUrgent) <= 3) }
         2 -> subjectTasks.filter { it.completed }
         else -> subjectTasks
     }
@@ -155,7 +156,7 @@ fun TaskDetailScreen(
                     text = subjectName,
                     fontSize = 20.sp,
                     fontWeight = FontWeight.Bold,
-                    fontFamily = FontFamily.Serif,
+                    fontFamily = LoraFontFamily,
                     color = IsiTitleDark,
                     modifier = Modifier.align(Alignment.Center)
                 )
@@ -220,7 +221,7 @@ fun TaskDetailScreen(
                     Text(
                         text = "Belum Ada Tugas",
                         fontSize = 18.sp,
-                        fontFamily = FontFamily.Serif,
+                        fontFamily = LoraFontFamily,
                         fontWeight = FontWeight.Bold,
                         color = IsiTitleDark,
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center
@@ -305,7 +306,7 @@ fun TaskDetailScreen(
                                         shape = RoundedCornerShape(4.dp)
                                     ) {
                                         Text(
-                                            text = if (task.isGroup) "KLOMPOK" else "INDIVIDU",
+                                            text = if (task.isGroup) "KELOMPOK" else "INDIVIDU",
                                             color = if (task.isGroup) Color(0xFF334A3E) else Color(0xFF3D5B7B),
                                             fontSize = 9.5.sp,
                                             fontWeight = FontWeight.Bold,
@@ -318,7 +319,7 @@ fun TaskDetailScreen(
                                     text = task.title,
                                     fontSize = 16.sp,
                                     fontWeight = FontWeight.Bold,
-                                    fontFamily = FontFamily.Serif,
+                                    fontFamily = LoraFontFamily,
                                     color = IsiTitleDark
                                 )
 
@@ -467,13 +468,15 @@ fun TaskDetailScreen(
         }
 
         // Bottom Navigation Bar Sticky (Tab Tugas Aktif Sesuai media_1789792065543.jpg)
-        AppBottomNavigationBar(
-            selectedTab = BottomNavTab.TUGAS,
-            onNavigateToDashboard = onNavigateToDashboard,
-            onNavigateToTasks = onNavigateBack,
-            onNavigateToSchedule = onNavigateToSchedule,
-            modifier = Modifier.align(Alignment.BottomCenter)
-        )
+        if (showBottomBar) {
+            AppBottomNavigationBar(
+                selectedTab = BottomNavTab.TUGAS,
+                onNavigateToDashboard = onNavigateToDashboard,
+                onNavigateToTasks = onNavigateBack,
+                onNavigateToSchedule = onNavigateToSchedule,
+                modifier = Modifier.align(Alignment.BottomCenter)
+            )
+        }
 
         // Modal Preview Lampiran Gambar Tugas
         if (selectedTaskForImage != null) {
@@ -495,7 +498,7 @@ fun TaskDetailScreen(
                         text = "Hapus Tugas",
                         fontSize = 17.sp,
                         fontWeight = FontWeight.Bold,
-                        fontFamily = FontFamily.Serif
+                        fontFamily = LoraFontFamily
                     )
                 },
                 text = {
@@ -586,7 +589,7 @@ fun TaskImagePreviewDialog(
                             text = task.title,
                             fontSize = 17.sp,
                             fontWeight = FontWeight.Bold,
-                            fontFamily = FontFamily.Serif,
+                            fontFamily = LoraFontFamily,
                             color = IsiTitleDark
                         )
                     }

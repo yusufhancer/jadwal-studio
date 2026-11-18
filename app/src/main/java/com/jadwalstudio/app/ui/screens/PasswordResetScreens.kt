@@ -1,5 +1,6 @@
 package com.jadwalstudio.app.ui.screens
 
+import com.jadwalstudio.app.ui.theme.LoraFontFamily
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -40,7 +41,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -138,7 +138,7 @@ fun OtpScreen(
                     .height(52.dp)
             ) {
                 Text(
-                    text = "MASUKAN KODE",
+                    text = "MASUKKAN KODE",
                     color = White,
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Bold,
@@ -185,7 +185,7 @@ fun ResetPasswordScreen(
                     text = "Kata Sandi Baru",
                     color = SageGreen,
                     fontSize = 34.sp,
-                    fontFamily = FontFamily.Serif,
+                    fontFamily = LoraFontFamily,
                     fontWeight = FontWeight.Bold
                 )
 
@@ -313,11 +313,11 @@ fun ResetPasswordScreen(
                     .height(52.dp)
             ) {
                 Text(
-                    text = "Konfirmasi sandi",
+                    text = "KONFIRMASI SANDI",
                     color = White,
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Bold,
-                    letterSpacing = 0.5.sp
+                    letterSpacing = 0.8.sp
                 )
             }
         }

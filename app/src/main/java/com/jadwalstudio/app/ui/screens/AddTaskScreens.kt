@@ -1,5 +1,6 @@
 package com.jadwalstudio.app.ui.screens
 
+import com.jadwalstudio.app.ui.theme.LoraFontFamily
 import androidx.compose.runtime.saveable.rememberSaveable
 
 import android.graphics.BitmapFactory
@@ -75,7 +76,6 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -126,7 +126,7 @@ fun AddTaskChoiceScreen(
                     text = "Jenis Tugas",
                     fontSize = 20.sp,
                     fontWeight = FontWeight.Bold,
-                    fontFamily = FontFamily.Serif,
+                    fontFamily = LoraFontFamily,
                     color = Color(0xFF2E4841),
                     modifier = Modifier.align(Alignment.Center)
                 )
@@ -140,7 +140,7 @@ fun AddTaskChoiceScreen(
                     text = "Tambahkan Tugas",
                     fontSize = 22.sp,
                     fontWeight = FontWeight.Bold,
-                    fontFamily = FontFamily.Serif,
+                    fontFamily = LoraFontFamily,
                     color = Color(0xFF2E4841)
                 )
                 Spacer(modifier = Modifier.height(4.dp))
@@ -181,7 +181,7 @@ fun AddTaskChoiceScreen(
                         text = "Tugas Individu",
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold,
-                        fontFamily = FontFamily.Serif,
+                        fontFamily = LoraFontFamily,
                         color = Color(0xFF2E4841)
                     )
                     Spacer(modifier = Modifier.height(6.dp))
@@ -240,7 +240,7 @@ fun AddTaskChoiceScreen(
                         text = "Tugas Kelompok",
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold,
-                        fontFamily = FontFamily.Serif,
+                        fontFamily = LoraFontFamily,
                         color = Color(0xFF2E4841)
                     )
                     Spacer(modifier = Modifier.height(6.dp))
@@ -758,7 +758,7 @@ fun AddIndividualTaskScreen(
     var notes by rememberSaveable { mutableStateOf("") }
     var subject by rememberSaveable { mutableStateOf(availableSubjects.firstOrNull() ?: "") }
     var deadline by rememberSaveable { mutableStateOf("Besok") }
-    var isUrgent by rememberSaveable { mutableStateOf(true) }
+    var isUrgent by rememberSaveable { mutableStateOf(false) }
     var difficulty by rememberSaveable { mutableStateOf("Sedang") }
     var showInCalendar by rememberSaveable { mutableStateOf(false) }
     var attachedImageUri by rememberSaveable { mutableStateOf<String?>(null) }
@@ -801,7 +801,7 @@ fun AddIndividualTaskScreen(
                     text = "Tambah Tugas",
                     fontSize = 20.sp,
                     fontWeight = FontWeight.Bold,
-                    fontFamily = FontFamily.Serif,
+                    fontFamily = LoraFontFamily,
                     color = Color(0xFF2E4841),
                     modifier = Modifier.align(Alignment.Center)
                 )
@@ -965,10 +965,34 @@ fun AddIndividualTaskScreen(
                     }
                 }
 
-                OutlinedTextField(value = description, onValueChange = { description = it },
-                    label = { Text("Deskripsi tugas") }, modifier = Modifier.fillMaxWidth(), minLines = 3)
-                OutlinedTextField(value = notes, onValueChange = { notes = it },
-                    label = { Text("Catatan pengerjaan") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
+                OutlinedTextField(
+                    value = description,
+                    onValueChange = { description = it },
+                    label = { Text("Deskripsi tugas") },
+                    modifier = Modifier.fillMaxWidth(),
+                    minLines = 3,
+                    shape = RoundedCornerShape(12.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        unfocusedContainerColor = Color.White,
+                        focusedContainerColor = Color.White,
+                        unfocusedBorderColor = Color(0xFFD6CEBF),
+                        focusedBorderColor = Color(0xFF4F7366)
+                    )
+                )
+                OutlinedTextField(
+                    value = notes,
+                    onValueChange = { notes = it },
+                    label = { Text("Catatan pengerjaan") },
+                    modifier = Modifier.fillMaxWidth(),
+                    minLines = 2,
+                    shape = RoundedCornerShape(12.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        unfocusedContainerColor = Color.White,
+                        focusedContainerColor = Color.White,
+                        unfocusedBorderColor = Color(0xFFD6CEBF),
+                        focusedBorderColor = Color(0xFF4F7366)
+                    )
+                )
                 // Upload Lampiran File / Foto Soal
                 TaskAttachmentPicker(
                     attachedImageUri = attachedImageUri,
@@ -1020,7 +1044,7 @@ fun AddGroupTaskScreen(
     var notes by rememberSaveable { mutableStateOf("") }
     var subject by rememberSaveable { mutableStateOf(availableSubjects.firstOrNull() ?: "Projek PPLG") }
     var deadline by rememberSaveable { mutableStateOf("3 hari") }
-    var isUrgent by rememberSaveable { mutableStateOf(true) }
+    var isUrgent by rememberSaveable { mutableStateOf(false) }
     var difficulty by rememberSaveable { mutableStateOf("Sedang") }
     var showInCalendar by rememberSaveable { mutableStateOf(false) }
     var attachedImageUri by rememberSaveable { mutableStateOf<String?>(null) }
@@ -1063,7 +1087,7 @@ fun AddGroupTaskScreen(
                     text = "Tambah Tugas",
                     fontSize = 20.sp,
                     fontWeight = FontWeight.Bold,
-                    fontFamily = FontFamily.Serif,
+                    fontFamily = LoraFontFamily,
                     color = Color(0xFF2E4841),
                     modifier = Modifier.align(Alignment.Center)
                 )
@@ -1230,10 +1254,34 @@ fun AddGroupTaskScreen(
                     }
                 }
 
-                OutlinedTextField(value = description, onValueChange = { description = it },
-                    label = { Text("Deskripsi tugas") }, modifier = Modifier.fillMaxWidth(), minLines = 3)
-                OutlinedTextField(value = notes, onValueChange = { notes = it },
-                    label = { Text("Catatan pengerjaan") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
+                OutlinedTextField(
+                    value = description,
+                    onValueChange = { description = it },
+                    label = { Text("Deskripsi tugas") },
+                    modifier = Modifier.fillMaxWidth(),
+                    minLines = 3,
+                    shape = RoundedCornerShape(12.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        unfocusedContainerColor = Color.White,
+                        focusedContainerColor = Color.White,
+                        unfocusedBorderColor = Color(0xFFD6CEBF),
+                        focusedBorderColor = Color(0xFF4F7366)
+                    )
+                )
+                OutlinedTextField(
+                    value = notes,
+                    onValueChange = { notes = it },
+                    label = { Text("Catatan pengerjaan") },
+                    modifier = Modifier.fillMaxWidth(),
+                    minLines = 2,
+                    shape = RoundedCornerShape(12.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        unfocusedContainerColor = Color.White,
+                        focusedContainerColor = Color.White,
+                        unfocusedBorderColor = Color(0xFFD6CEBF),
+                        focusedBorderColor = Color(0xFF4F7366)
+                    )
+                )
                 // Upload Area
                 TaskAttachmentPicker(
                     attachedImageUri = attachedImageUri,
@@ -1272,7 +1320,7 @@ fun AddGroupTaskScreen(
 }
 
 // ==========================================
-// 4. SCREEN BUAT KLOMPOK (screen-buat-kelompok)
+// 4. SCREEN BUAT KELOMPOK (screen-buat-kelompok)
 // ==========================================
 @Composable
 fun CreateGroupScreen(
@@ -1281,6 +1329,7 @@ fun CreateGroupScreen(
 ) {
     var groupName by rememberSaveable { mutableStateOf("") }
     var description by rememberSaveable { mutableStateOf("") }
+    var errorMessage by remember { mutableStateOf("") }
 
     Box(
         modifier = Modifier
@@ -1315,10 +1364,10 @@ fun CreateGroupScreen(
                 }
 
                 Text(
-                    text = "Buat Klompok",
+                    text = "Buat Kelompok",
                     fontSize = 20.sp,
                     fontWeight = FontWeight.Bold,
-                    fontFamily = FontFamily.Serif,
+                    fontFamily = LoraFontFamily,
                     color = Color(0xFF2E4841),
                     modifier = Modifier.align(Alignment.Center)
                 )
@@ -1348,7 +1397,7 @@ fun CreateGroupScreen(
                     Spacer(modifier = Modifier.height(6.dp))
                     OutlinedTextField(
                         value = groupName,
-                        onValueChange = { groupName = it },
+                        onValueChange = { groupName = it; errorMessage = "" },
                         placeholder = { Text("Contoh: Tim Alpha PPLG") },
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(12.dp),
@@ -1358,6 +1407,15 @@ fun CreateGroupScreen(
                         ),
                         singleLine = true
                     )
+                    if (errorMessage.isNotEmpty()) {
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = errorMessage,
+                            color = Color(0xFFD9534F),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
                 }
 
                 // Deskripsi Kelompok
@@ -1382,11 +1440,13 @@ fun CreateGroupScreen(
 
                 Spacer(modifier = Modifier.height(16.dp))
 
-                // Button: Buat Klompok
+                // Button: Buat Kelompok
                 Button(
                     onClick = {
                         if (groupName.isNotBlank()) {
-                            onCreateGroupSuccess(groupName, description)
+                            onCreateGroupSuccess(groupName.trim(), description.trim())
+                        } else {
+                            errorMessage = "Nama kelompok wajib diisi."
                         }
                     },
                     modifier = Modifier
@@ -1396,7 +1456,7 @@ fun CreateGroupScreen(
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF4F7366))
                 ) {
                     Text(
-                        text = "Buat Klompok",
+                        text = "Buat Kelompok",
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color.White

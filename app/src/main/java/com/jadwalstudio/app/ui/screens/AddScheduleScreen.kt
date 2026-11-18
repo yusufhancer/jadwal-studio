@@ -1,5 +1,6 @@
 package com.jadwalstudio.app.ui.screens
 
+import com.jadwalstudio.app.ui.theme.LoraFontFamily
 import androidx.compose.runtime.saveable.rememberSaveable
 
 import androidx.compose.foundation.background
@@ -60,7 +61,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -139,7 +139,7 @@ fun AddScheduleScreen(
                     text = if (scheduleToEdit != null) "Ubah Jadwal" else "Tambah Jadwal",
                     fontSize = 20.sp,
                     fontWeight = FontWeight.Bold,
-                    fontFamily = FontFamily.Serif,
+                    fontFamily = LoraFontFamily,
                     color = AddSchTitleDark,
                     modifier = Modifier.align(Alignment.Center)
                 )
@@ -281,12 +281,12 @@ fun AddScheduleScreen(
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                             modifier = Modifier.fillMaxWidth().selectableGroup()
                         ) {
-                            listOf("Senin", "Selasa", "Rabu", "Kamis", "Jumat").forEach { day ->
+                            listOf("Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu").forEach { day ->
                                 val isSelected = selectedDay == day
                                 Surface(
                                     modifier = Modifier
                                         .clip(CircleShape)
-                                        .selectable(selected = isSelected, role = Role.RadioButton, onClick = { selectedDay = day }),
+                                        .selectable(selected = isSelected, role = Role.RadioButton, onClick = { selectedDay = day; errorMessage = "" }),
                                     color = if (isSelected) AddSchButtonGreen else AddSchCardBg,
                                     shape = CircleShape,
                                     border = androidx.compose.foundation.BorderStroke(
@@ -299,7 +299,7 @@ fun AddScheduleScreen(
                                         fontSize = 13.sp,
                                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                                         color = if (isSelected) Color.White else Color(0xFF333333),
-                                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)
+                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
                                     )
                                 }
                             }
@@ -332,11 +332,11 @@ fun AddScheduleScreen(
                             Spacer(modifier = Modifier.height(6.dp))
                             OutlinedTextField(
                                 value = startTime,
-                                onValueChange = { startTime = it },
-                                trailingIcon = { IconButton(onClick = { pickTime(startTime) { startTime = it } }) {
+                                onValueChange = { startTime = it; errorMessage = "" },
+                                trailingIcon = { IconButton(onClick = { pickTime(startTime) { startTime = it; errorMessage = "" } }) {
                                     Icon(androidx.compose.material.icons.Icons.Default.Schedule, "Pilih jam mulai")
                                 } },
-                                placeholder = { Text("--:-- --") },
+                                placeholder = { Text("07:00") },
                                 modifier = Modifier.fillMaxWidth(),
                                 shape = RoundedCornerShape(12.dp),
                                 colors = OutlinedTextFieldDefaults.colors(
@@ -367,11 +367,11 @@ fun AddScheduleScreen(
                             Spacer(modifier = Modifier.height(6.dp))
                             OutlinedTextField(
                                 value = endTime,
-                                onValueChange = { endTime = it },
-                                trailingIcon = { IconButton(onClick = { pickTime(endTime) { endTime = it } }) {
+                                onValueChange = { endTime = it; errorMessage = "" },
+                                trailingIcon = { IconButton(onClick = { pickTime(endTime) { endTime = it; errorMessage = "" } }) {
                                     Icon(androidx.compose.material.icons.Icons.Default.Schedule, "Pilih jam selesai")
                                 } },
-                                placeholder = { Text("--:-- --") },
+                                placeholder = { Text("08:30") },
                                 modifier = Modifier.fillMaxWidth(),
                                 shape = RoundedCornerShape(12.dp),
                                 colors = OutlinedTextFieldDefaults.colors(

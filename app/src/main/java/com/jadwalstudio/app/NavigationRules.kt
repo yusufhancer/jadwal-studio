@@ -1,13 +1,26 @@
 package com.jadwalstudio.app
 
+enum class ScreenTransitionKind {
+    FADE,
+    TAB_NEXT,
+    TAB_PREV,
+    FORWARD,
+    BACK
+}
+
 internal fun groupReturnDestination(origin: Screen): Screen = when (origin) {
     Screen.HOME, Screen.TASKS, Screen.GROUPS -> origin
     Screen.CREATE_GROUP -> Screen.GROUPS
     else -> Screen.TASKS
 }
 
-internal fun backDestination(screen: Screen, taskOrigin: Screen, groupOrigin: Screen,
-                             groupsOrigin: Screen, addTaskOrigin: Screen): Screen = when (screen) {
+internal fun backDestination(
+    screen: Screen,
+    taskOrigin: Screen,
+    groupOrigin: Screen,
+    groupsOrigin: Screen,
+    addTaskOrigin: Screen
+): Screen = when (screen) {
     Screen.LOGIN, Screen.REGISTER -> Screen.LOGIN
     Screen.TASK_EDIT -> taskOrigin
     Screen.TASK_DETAIL -> Screen.TASKS
@@ -20,4 +33,29 @@ internal fun backDestination(screen: Screen, taskOrigin: Screen, groupOrigin: Sc
     Screen.ADD_SCHEDULE, Screen.ADD_EVENT -> Screen.SCHEDULE
     Screen.TRANSFER_OWNERSHIP -> Screen.GROUP_DETAIL
     else -> Screen.HOME
+}
+
+private val tabOrder = mapOf(
+    Screen.HOME to 0,
+    Screen.TASKS to 1,
+    Screen.SCHEDULE to 2
+)
+
+internal fun resolveScreenTransition(
+    from: Screen,
+    to: Screen,
+    navigatingBack: Boolean
+): ScreenTransitionKind {
+    val fromTab = tabOrder[from]
+    val toTab = tabOrder[to]
+    return when {
+        from == Screen.SPLASH -> ScreenTransitionKind.FADE
+        fromTab != null && toTab != null ->
+            if (toTab >= fromTab) ScreenTransitionKind.TAB_NEXT else ScreenTransitionKind.TAB_PREV
+        navigatingBack -> ScreenTransitionKind.BACK
+        from == Screen.REGISTER && to == Screen.LOGIN -> ScreenTransitionKind.BACK
+        to == Screen.LOGIN && from !in setOf(Screen.SPLASH, Screen.ONBOARDING, Screen.REGISTER) ->
+            ScreenTransitionKind.FADE
+        else -> ScreenTransitionKind.FORWARD
+    }
 }

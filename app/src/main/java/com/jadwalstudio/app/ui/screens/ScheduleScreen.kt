@@ -1,5 +1,14 @@
 package com.jadwalstudio.app.ui.screens
 
+import com.jadwalstudio.app.ui.theme.LoraFontFamily
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -54,7 +63,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -142,7 +150,8 @@ fun ScheduleScreen(
     taskDeadlineList: List<CalendarAgendaItem.TaskDeadline> = emptyList(),
     selectedDay: String = "Senin",
     onDaySelected: (String) -> Unit = {},
-    onLogout: () -> Unit = {}
+    onLogout: () -> Unit = {},
+    showBottomBar: Boolean = true
 ) {
     // Tab Segmented Switcher (FigCraft Node 1081: "Jadwal Mingguan" vs "Kalender Bulanan")
     var viewMode by rememberSaveable { mutableStateOf(ScheduleViewMode.MINGGUAN) }
@@ -200,7 +209,7 @@ fun ScheduleScreen(
         list.addAll(events)
 
         // 3. Deadline tugas yang jatuh pada tanggal tersebut
-        val deadlines = taskDeadlineList.filter { true } // Diambil dari passing state
+        val deadlines = taskDeadlineList.filter { it.deadlineTime.startsWith(selectedCalendarDate) }
         list.addAll(deadlines)
 
         list.sortedBy { it.timeText }
@@ -290,10 +299,19 @@ fun ScheduleScreen(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // ==========================================
-            // KONTEN TAMPILAN 1: JADWAL MINGGUAN (Node 504)
-            // ==========================================
-            if (viewMode == ScheduleViewMode.MINGGUAN) {
+            val schEasing = remember { CubicBezierEasing(0.22f, 1f, 0.36f, 1f) }
+            AnimatedContent(
+                targetState = viewMode,
+                transitionSpec = {
+                    val toCalendar = targetState == ScheduleViewMode.KALENDER
+                    (slideInHorizontally(tween(300, easing = schEasing)) { if (toCalendar) it / 2 else -it / 2 } +
+                        fadeIn(tween(260, easing = schEasing))) togetherWith
+                        (slideOutHorizontally(tween(260, easing = schEasing)) { if (toCalendar) -it / 3 else it / 3 } +
+                            fadeOut(tween(200)))
+                },
+                label = "schedule_view_mode"
+            ) { currentMode ->
+            if (currentMode == ScheduleViewMode.MINGGUAN) {
                 // Day Selector Pills (Senin s/d Minggu - FigCraft Node 540)
                 Row(
                     modifier = Modifier
@@ -333,7 +351,7 @@ fun ScheduleScreen(
                     text = "Jadwal Pelajaran — $selectedDay",
                     fontSize = 17.sp,
                     fontWeight = FontWeight.Bold,
-                    fontFamily = FontFamily.Serif,
+                    fontFamily = LoraFontFamily,
                     color = Color(0xFF1C1B17),
                     modifier = Modifier.padding(horizontal = 20.dp)
                 )
@@ -357,7 +375,7 @@ fun ScheduleScreen(
                         Text(
                             text = "Belum Ada Jadwal",
                             fontSize = 20.sp,
-                            fontFamily = FontFamily.Serif,
+                            fontFamily = LoraFontFamily,
                             fontWeight = FontWeight.Bold,
                             color = Color(0xFF1E2621),
                             textAlign = TextAlign.Center
@@ -440,7 +458,7 @@ fun ScheduleScreen(
                                                 text = item.subject,
                                                 fontSize = 15.5.sp,
                                                 fontWeight = FontWeight.Bold,
-                                                fontFamily = FontFamily.Serif,
+                                                fontFamily = LoraFontFamily,
                                                 color = Color(0xFF1C1B17)
                                             )
 
@@ -507,7 +525,7 @@ fun ScheduleScreen(
                         // Summary Note (FigCraft Node 2435)
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = "✓ Total ${currentDaySchedules.size} Mata Pelajaran • Jadwal Pelajaran Hari Ini",
+                            text = "Total ${currentDaySchedules.size} Jadwal Pelajaran • $selectedDay",
                             fontSize = 12.sp,
                             color = Color(0xFF7F7766),
                             fontWeight = FontWeight.Medium,
@@ -543,7 +561,7 @@ fun ScheduleScreen(
                         text = currentMonthName.replaceFirstChar { it.uppercase() },
                         fontSize = 17.sp,
                         fontWeight = FontWeight.Bold,
-                        fontFamily = FontFamily.Serif,
+                        fontFamily = LoraFontFamily,
                         color = SchDeepGreen
                     )
 
@@ -700,7 +718,7 @@ fun ScheduleScreen(
                         text = "Agenda $selectedDateDisplay",
                         fontSize = 16.sp,
                         fontWeight = FontWeight.Bold,
-                        fontFamily = FontFamily.Serif,
+                        fontFamily = LoraFontFamily,
                         color = SchDeepGreen
                     )
                     Text(
@@ -783,7 +801,7 @@ fun ScheduleScreen(
                                                     text = item.schedule.subject,
                                                     fontSize = 15.sp,
                                                     fontWeight = FontWeight.Bold,
-                                                    fontFamily = FontFamily.Serif,
+                                                    fontFamily = LoraFontFamily,
                                                     color = SchDeepGreen
                                                 )
                                                 Spacer(modifier = Modifier.height(3.dp))
@@ -839,7 +857,7 @@ fun ScheduleScreen(
                                                     text = item.event.title,
                                                     fontSize = 15.sp,
                                                     fontWeight = FontWeight.Bold,
-                                                    fontFamily = FontFamily.Serif,
+                                                    fontFamily = LoraFontFamily,
                                                     color = SchDeepGreen
                                                 )
                                                 Spacer(modifier = Modifier.height(3.dp))
@@ -898,7 +916,7 @@ fun ScheduleScreen(
                                                     text = item.taskTitle,
                                                     fontSize = 15.sp,
                                                     fontWeight = FontWeight.Bold,
-                                                    fontFamily = FontFamily.Serif,
+                                                    fontFamily = LoraFontFamily,
                                                     color = SchDeepGreen
                                                 )
                                                 Spacer(modifier = Modifier.height(3.dp))
@@ -927,6 +945,7 @@ fun ScheduleScreen(
                         }
                     }
                 }
+            }
             }
         }
 
@@ -959,13 +978,15 @@ fun ScheduleScreen(
         }
 
         // 5. BOTTOM NAVIGATION BAR DOCK (Tab Jadwal Aktif Sesuai FigCraft Node 2129)
-        AppBottomNavigationBar(
-            selectedTab = BottomNavTab.JADWAL,
-            onNavigateToDashboard = onNavigateToDashboard,
-            onNavigateToTasks = onNavigateToTasks,
-            onNavigateToSchedule = { },
-            modifier = Modifier.align(Alignment.BottomCenter)
-        )
+        if (showBottomBar) {
+            AppBottomNavigationBar(
+                selectedTab = BottomNavTab.JADWAL,
+                onNavigateToDashboard = onNavigateToDashboard,
+                onNavigateToTasks = onNavigateToTasks,
+                onNavigateToSchedule = { },
+                modifier = Modifier.align(Alignment.BottomCenter)
+            )
+        }
 
         // DIALOG HAPUS JADWAL PELAJARAN
         if (scheduleToDelete != null) {
@@ -976,7 +997,7 @@ fun ScheduleScreen(
                         text = "Hapus Jadwal",
                         fontSize = 17.sp,
                         fontWeight = FontWeight.Bold,
-                        fontFamily = FontFamily.Serif
+                        fontFamily = LoraFontFamily
                     )
                 },
                 text = {

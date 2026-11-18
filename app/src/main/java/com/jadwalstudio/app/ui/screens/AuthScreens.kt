@@ -11,9 +11,12 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.GenericShape
@@ -43,7 +46,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -54,6 +56,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.jadwalstudio.app.R
 import com.jadwalstudio.app.ui.theme.BgCream
+import com.jadwalstudio.app.ui.theme.LoraFontFamily
 import com.jadwalstudio.app.ui.theme.SageGreen
 import com.jadwalstudio.app.ui.theme.TextDark
 import com.jadwalstudio.app.ui.theme.White
@@ -80,10 +83,11 @@ fun AuthHeader() {
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(140.dp)
             .clip(ExactCurvedHeaderShape)
             .background(SageGreen)
-            .padding(horizontal = 24.dp, vertical = 20.dp),
+            .statusBarsPadding()
+            .height(128.dp)
+            .padding(horizontal = 24.dp, vertical = 18.dp),
         contentAlignment = Alignment.TopStart
     ) {
         Row(
@@ -101,13 +105,13 @@ fun AuthHeader() {
                     color = White,
                     fontSize = 20.sp,
                     fontWeight = FontWeight.SemiBold,
-                    fontFamily = FontFamily.Serif
+                    fontFamily = LoraFontFamily
                 )
                 Text(
                     text = "Personal planner",
                     color = White.copy(alpha = 0.85f),
                     fontSize = 12.sp,
-                    fontFamily = FontFamily.Serif,
+                    fontFamily = LoraFontFamily,
                     fontStyle = FontStyle.Italic
                 )
             }
@@ -131,6 +135,8 @@ fun LoginScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(BgCream)
+            .imePadding()
+            .navigationBarsPadding()
             .verticalScroll(rememberScrollState()),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -161,7 +167,7 @@ fun LoginScreen(
                 text = "Selamat Datang",
                 color = SageGreen,
                 fontSize = 28.sp,
-                fontFamily = FontFamily.Serif,
+                fontFamily = LoraFontFamily,
                 fontStyle = FontStyle.Italic,
                 fontWeight = FontWeight.SemiBold,
                 textAlign = TextAlign.Center
@@ -209,7 +215,7 @@ fun LoginScreen(
                 OutlinedTextField(
                     value = password,
                     onValueChange = { password = it },
-                    placeholder = { Text("Masukkan password", color = Color.Gray, fontSize = 14.sp) },
+                    placeholder = { Text("Masukkan password (min. 8 karakter)", color = Color.Gray, fontSize = 14.sp) },
                     singleLine = true,
                     visualTransformation = if (isPasswordVisible) VisualTransformation.None else PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
@@ -329,6 +335,8 @@ fun RegisterScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(BgCream)
+            .imePadding()
+            .navigationBarsPadding()
             .verticalScroll(rememberScrollState()),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -359,7 +367,7 @@ fun RegisterScreen(
                 text = "Buat Akun",
                 color = SageGreen,
                 fontSize = 28.sp,
-                fontFamily = FontFamily.Serif,
+                fontFamily = LoraFontFamily,
                 fontStyle = FontStyle.Italic,
                 fontWeight = FontWeight.SemiBold,
                 textAlign = TextAlign.Center
@@ -416,7 +424,7 @@ fun RegisterScreen(
                 OutlinedTextField(
                     value = password,
                     onValueChange = { password = it },
-                    placeholder = { Text("Masukkan password", color = Color.Gray, fontSize = 14.sp) },
+                    placeholder = { Text("Masukkan password (min. 8 karakter)", color = Color.Gray, fontSize = 14.sp) },
                     singleLine = true,
                     visualTransformation = if (isPasswordVisible) VisualTransformation.None else PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
@@ -548,6 +556,8 @@ fun ForgotPasswordScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(BgCream)
+            .imePadding()
+            .navigationBarsPadding()
             .verticalScroll(rememberScrollState()),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -580,7 +590,7 @@ fun ForgotPasswordScreen(
                 text = "Lupa Password?",
                 color = SageGreen,
                 fontSize = 28.sp,
-                fontFamily = FontFamily.Serif,
+                fontFamily = LoraFontFamily,
                 fontStyle = FontStyle.Italic,
                 fontWeight = FontWeight.SemiBold,
                 textAlign = TextAlign.Center
