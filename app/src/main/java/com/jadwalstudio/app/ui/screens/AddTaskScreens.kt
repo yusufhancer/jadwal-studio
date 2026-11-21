@@ -7,6 +7,7 @@ import android.graphics.BitmapFactory
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -42,6 +43,7 @@ import androidx.compose.material.icons.filled.Collections
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.Lightbulb
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -79,6 +81,8 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.jadwalstudio.app.R
 
 // ==========================================
@@ -373,44 +377,19 @@ fun SubjectSelectField(
     }
 }
 
-// Komponen Upload & Preview Lampiran File / Gambar (2 Pilihan: Gambar di Galeri atau File)
 @Composable
-fun TaskAttachmentPicker(
-    attachedImageUri: String?,
-    attachedImageName: String?,
-    onImageSelected: (uri: String?, name: String?) -> Unit,
-    modifier: Modifier = Modifier,
-    onChecking: (Boolean) -> Unit = {}
+private fun AttachedFilePreviewCard(
+    item: TaskAttachmentItem,
+    onPreview: (() -> Unit)?,
+    onRemove: () -> Unit
 ) {
     val context = LocalContext.current
-    var showOptionsDialog by remember { mutableStateOf(false) }
-
-    val pickerScope = rememberCoroutineScope()
-    var pickerError by remember { mutableStateOf<String?>(null) }
-    var checkingFile by remember { mutableStateOf(false) }
-    fun selectFile(uri: Uri?) {
-        if (uri == null) return
-        checkingFile = true
-        onChecking(true)
-        pickerScope.launch {
-            try {
-                val name = com.jadwalstudio.app.data.validateAttachmentInput(context, uri)
-                onImageSelected(uri.toString(), name)
-                pickerError = null
-            } catch (error: Exception) {
-                if (error is kotlinx.coroutines.CancellationException) throw error
-                pickerError = error.message ?: "Lampiran tidak dapat dibaca."
-            } finally { checkingFile = false; onChecking(false) }
-        }
-    }
-    val imagePickerLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { selectFile(it) }
-    val filePickerLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { selectFile(it) }
-
-    val previewBitmap by produceState<androidx.compose.ui.graphics.ImageBitmap?>(initialValue = null, attachedImageUri) {
+    val bitmap by produceState<androidx.compose.ui.graphics.ImageBitmap?>(initialValue = null, item.uri) {
         value = null
         value = withContext(Dispatchers.IO) {
-            if (attachedImageUri.isNullOrBlank()) null else runCatching {
-                val uri = Uri.parse(attachedImageUri)
+            val uriStr = item.uri
+            if (uriStr.isNullOrBlank()) null else runCatching {
+                val uri = Uri.parse(uriStr)
                 val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
                 context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
                 if (options.outWidth <= 0 || options.outHeight <= 0) null else {
@@ -423,186 +402,348 @@ fun TaskAttachmentPicker(
         }
     }
 
-    val bitmap = previewBitmap
-    Column(modifier = modifier) {
-        if (checkingFile) Text("Memeriksa lampiran…", color = Color(0xFF4F7366))
-        if (pickerError != null) Text(pickerError!!, color = Color(0xFFD9534F))
-
-        Text(
-            text = "Lampiran File / Gambar",
-            fontWeight = FontWeight.Bold,
-            fontSize = 13.sp,
-            color = Color(0xFF2D312E)
-        )
-        Spacer(modifier = Modifier.height(8.dp))
-
-        if (attachedImageUri.isNullOrBlank()) {
-            // Upload Dropzone
-            Surface(
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .border(1.dp, Color(0xFFC7DFD3), RoundedCornerShape(16.dp))
+            .let { m -> if (onPreview != null) m.clickable { onPreview() } else m },
+        color = Color(0xFFF1F8F4),
+        shape = RoundedCornerShape(16.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .height(110.dp)
-                    .clip(RoundedCornerShape(16.dp))
-                    .border(1.5.dp, Color(0xFFD6CEBF), RoundedCornerShape(16.dp))
-                    .clickable { showOptionsDialog = true },
-                color = Color.White.copy(alpha = 0.6f),
-                shape = RoundedCornerShape(16.dp)
+                    .size(54.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(Color(0xFFE2EDE7)),
+                contentAlignment = Alignment.Center
             ) {
-                Column(
-                    modifier = Modifier.fillMaxSize(),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center
-                ) {
+                if (bitmap != null) {
+                    Image(
+                        bitmap = bitmap!!,
+                        contentDescription = "Thumbnail",
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Crop
+                    )
+                } else {
                     Icon(
-                        imageVector = Icons.Default.CloudUpload,
-                        contentDescription = "Upload",
+                        imageVector = Icons.Default.Description,
+                        contentDescription = null,
                         tint = Color(0xFF4F7366),
-                        modifier = Modifier.size(32.dp)
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = "Klik untuk upload file / gambar",
-                        fontSize = 12.5.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color(0xFF4F7366)
-                    )
-                    Text(
-                        text = "Pilih Gambar di Galeri atau Dokumen File",
-                        fontSize = 11.sp,
-                        color = Color(0xFF888888)
+                        modifier = Modifier.size(28.dp)
                     )
                 }
             }
-        } else {
-            // Card File Terlampir
+
+            Spacer(modifier = Modifier.width(12.dp))
+
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = item.name,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFF2E4841),
+                    maxLines = 1
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = "✓ Berhasil dilampirkan",
+                    fontSize = 11.5.sp,
+                    color = Color(0xFF3F6B43),
+                    fontWeight = FontWeight.Medium
+                )
+            }
+
+            if (onPreview != null) {
+                Surface(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable { onPreview() },
+                    color = Color(0xFF4F7366),
+                    shape = RoundedCornerShape(8.dp)
+                ) {
+                    Text(
+                        text = "Pratinjau",
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                    )
+                }
+                Spacer(modifier = Modifier.width(4.dp))
+            }
+
+            IconButton(
+                onClick = onRemove,
+                modifier = Modifier.size(32.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Close,
+                    contentDescription = "Hapus",
+                    tint = Color(0xFFB04A4A),
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+        }
+    }
+}
+
+// Komponen Upload & Preview Lampiran File / Gambar (Mendukung Banyak File & Gambar)
+@Composable
+fun TaskAttachmentPicker(
+    attachedImageUri: String? = null,
+    attachedImageName: String? = null,
+    onImageSelected: (uri: String?, name: String?) -> Unit = { _, _ -> },
+    modifier: Modifier = Modifier,
+    onChecking: (Boolean) -> Unit = {},
+    onPreviewClick: (() -> Unit)? = null,
+    attachments: List<TaskAttachmentItem> = emptyList(),
+    onAddAttachments: ((List<TaskAttachmentItem>) -> Unit)? = null,
+    onRemoveAttachment: ((TaskAttachmentItem) -> Unit)? = null,
+    onPreviewItem: ((TaskAttachmentItem) -> Unit)? = null
+) {
+    val context = LocalContext.current
+    var showOptionsDialog by remember { mutableStateOf(false) }
+
+    val pickerScope = rememberCoroutineScope()
+    var pickerError by remember { mutableStateOf<String?>(null) }
+    var checkingFile by remember { mutableStateOf(false) }
+    fun selectFiles(uris: List<Uri>) {
+        if (uris.isEmpty()) return
+        checkingFile = true
+        onChecking(true)
+        pickerScope.launch {
+            try {
+                val added = mutableListOf<TaskAttachmentItem>()
+                val errors = mutableListOf<String>()
+                for (uri in uris) {
+                    try {
+                        val name = com.jadwalstudio.app.data.validateAttachmentInput(context, uri)
+                        val sizeBytes = context.contentResolver.openAssetFileDescriptor(uri, "r")?.use {
+                            it.length.takeIf { len -> len > 0L } ?: 0L
+                        } ?: 0L
+                        added += TaskAttachmentItem(
+                            id = java.util.UUID.randomUUID().toString(),
+                            uri = uri.toString(),
+                            name = name,
+                            sizeBytes = sizeBytes
+                        )
+                    } catch (e: Exception) {
+                        if (e is kotlinx.coroutines.CancellationException) throw e
+                        errors += e.message ?: "Lampiran tidak dapat dibaca."
+                    }
+                }
+                if (added.isNotEmpty()) {
+                    if (onAddAttachments != null) {
+                        onAddAttachments(added)
+                    } else {
+                        val first = added.first()
+                        onImageSelected(first.uri, first.name)
+                    }
+                }
+                pickerError = errors.firstOrNull()
+            } finally { checkingFile = false; onChecking(false) }
+        }
+    }
+    val imagePickerLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { selectFiles(it) }
+    val filePickerLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { selectFiles(it) }
+
+    val displayedItems = remember(attachments, attachedImageUri, attachedImageName) {
+        if (onAddAttachments != null) attachments
+        else if (!attachedImageUri.isNullOrBlank()) listOf(
+            TaskAttachmentItem(
+                id = attachedImageUri,
+                uri = attachedImageUri,
+                name = attachedImageName ?: "lampiran_tugas"
+            )
+        )
+        else emptyList()
+    }
+
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (checkingFile) Text("Memeriksa lampiran…", color = Color(0xFF4F7366))
+        if (pickerError != null) Text(pickerError!!, color = Color(0xFFD9534F))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "Lampirkan Dokumentasi Tugas",
+                fontWeight = FontWeight.Bold,
+                fontSize = 13.sp,
+                color = Color(0xFF363B37)
+            )
+            if (displayedItems.isNotEmpty()) {
+                Text(
+                    text = "${displayedItems.size} File",
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFF4F7366)
+                )
+            }
+        }
+
+        displayedItems.forEach { item ->
+            AttachedFilePreviewCard(
+                item = item,
+                onPreview = when {
+                    onPreviewItem != null -> ({ onPreviewItem(item) })
+                    onPreviewClick != null -> onPreviewClick
+                    else -> null
+                },
+                onRemove = {
+                    if (onRemoveAttachment != null) onRemoveAttachment(item)
+                    else onImageSelected(null, null)
+                }
+            )
+        }
+
+        if (displayedItems.isEmpty() || onAddAttachments != null) {
+            // Upload Dropzone (FigCraft 294-301 / 870-878)
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .border(1.dp, Color(0xFFC7DFD3), RoundedCornerShape(16.dp)),
-                color = Color(0xFFF1F8F4),
-                shape = RoundedCornerShape(16.dp)
+                    .heightIn(min = if (displayedItems.isEmpty()) 82.dp else 68.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .clickable { showOptionsDialog = true },
+                color = Color(0xFFFFFBFB),
+                shape = RoundedCornerShape(14.dp),
+                border = BorderStroke(1.dp, Color(0xFFD6CEBF))
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(12.dp),
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    // Thumbnail
-                    Box(
-                        modifier = Modifier
-                            .size(54.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(Color(0xFFE2EDE7)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        if (bitmap != null) {
-                            Image(
-                                bitmap = bitmap,
-                                contentDescription = "Thumbnail",
-                                modifier = Modifier.fillMaxSize(),
-                                contentScale = ContentScale.Crop
-                            )
-                        } else {
-                            Icon(
-                                imageVector = Icons.Default.Description,
-                                contentDescription = null,
-                                tint = Color(0xFF4F7366),
-                                modifier = Modifier.size(28.dp)
-                            )
-                        }
-                    }
-
+                    Image(
+                        painter = painterResource(id = R.drawable.ilustrasi_unggah_file),
+                        contentDescription = "Unggah File",
+                        modifier = Modifier.size(if (displayedItems.isEmpty()) 52.dp else 40.dp),
+                        contentScale = ContentScale.Fit
+                    )
                     Spacer(modifier = Modifier.width(12.dp))
-
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = attachedImageName ?: "lampiran_tugas",
-                            fontSize = 13.sp,
+                            text = if (displayedItems.isEmpty()) "Klik untuk unggah file" else "+ Tambah gambar / dokumen lain",
+                            fontSize = 13.5.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Color(0xFF2E4841),
-                            maxLines = 1
+                            color = Color(0xFF212621)
                         )
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
-                            text = "✓ Berhasil dilampirkan",
+                            text = "Bisa pilih beberapa gambar di galeri / file sekaligus",
                             fontSize = 11.5.sp,
-                            color = Color(0xFF3F6B43),
-                            fontWeight = FontWeight.Medium
-                        )
-                    }
-
-                    // Tombol Hapus Lampiran
-                    IconButton(
-                        onClick = { onImageSelected(null, null) },
-                        modifier = Modifier.size(32.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Close,
-                            contentDescription = "Hapus",
-                            tint = Color(0xFFB04A4A),
-                            modifier = Modifier.size(18.dp)
+                            color = Color(0xFF63685E)
                         )
                     }
                 }
             }
+            Text(
+                text = "Format yang didukung: PDF, JPG, PNG, DOCX (Maks. 10 MB/file)",
+                fontSize = 11.sp,
+                color = Color(0xFF6B7671)
+            )
         }
     }
 
     if (showOptionsDialog) {
-        AlertDialog(
+        Dialog(
             onDismissRequest = { showOptionsDialog = false },
-            title = {
-                Text(
-                    text = "Pilih Lampiran",
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 16.sp,
-                    color = Color(0xFF2E4841)
-                )
-            },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            properties = DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth(0.9f)
+                    .clip(RoundedCornerShape(24.dp)),
+                shape = RoundedCornerShape(24.dp),
+                color = Color.White,
+                border = BorderStroke(1.dp, Color(0xFFE5E0D3))
+            ) {
+                Column(
+                    modifier = Modifier.padding(22.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Lampirkan Dokumentasi",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 18.sp,
+                            fontFamily = LoraFontFamily,
+                            color = Color(0xFF2E4841)
+                        )
+                        IconButton(onClick = { showOptionsDialog = false }, modifier = Modifier.size(28.dp)) {
+                            Icon(
+                                imageVector = Icons.Default.Close,
+                                contentDescription = "Tutup",
+                                tint = Color(0xFF5C5648),
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+
                     Text(
-                        text = "Pilih sumber lampiran tugas:",
-                        fontSize = 13.sp,
-                        color = Color(0xFF666666)
+                        text = "Pilih sumber lampiran untuk diunggah (PDF, JPG, PNG, DOCX • Maks. 10 MB):",
+                        fontSize = 12.sp,
+                        lineHeight = 17.sp,
+                        color = Color(0xFF5C5648)
                     )
 
                     // Pilihan 1: Pilih Gambar di Galeri
                     Surface(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
+                            .clip(RoundedCornerShape(14.dp))
                             .clickable {
                                 showOptionsDialog = false
                                 imagePickerLauncher.launch(arrayOf("image/jpeg", "image/png"))
                             },
-                        color = Color(0xFFF3EFE6),
-                        shape = RoundedCornerShape(12.dp)
+                        color = Color(0xFFF5F3ED),
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(1.dp, Color(0xFFE4E0D3))
                     ) {
                         Row(
                             modifier = Modifier.padding(14.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(
-                                imageVector = Icons.Default.Collections,
-                                contentDescription = null,
-                                tint = Color(0xFF4F7366),
-                                modifier = Modifier.size(24.dp)
-                            )
+                            Surface(
+                                modifier = Modifier.size(40.dp),
+                                shape = RoundedCornerShape(10.dp),
+                                color = Color(0xFFE7EEEA)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = Icons.Default.Collections,
+                                        contentDescription = null,
+                                        tint = Color(0xFF2E4841),
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                            }
                             Spacer(modifier = Modifier.width(12.dp))
-                            Column {
+                            Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = "Pilih Gambar di Galeri",
                                     fontSize = 13.5.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = Color(0xFF2D312E)
+                                    color = Color(0xFF212621)
                                 )
                                 Text(
                                     text = "Format foto tugas (JPG, PNG, JPEG)",
                                     fontSize = 11.sp,
-                                    color = Color(0xFF777777)
+                                    color = Color(0xFF63685E)
                                 )
                             }
                         }
@@ -612,49 +753,70 @@ fun TaskAttachmentPicker(
                     Surface(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
+                            .clip(RoundedCornerShape(14.dp))
                             .clickable {
                                 showOptionsDialog = false
                                 filePickerLauncher.launch(arrayOf("application/pdf", "image/jpeg", "image/png", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"))
                             },
-                        color = Color(0xFFE4EDE7),
-                        shape = RoundedCornerShape(12.dp)
+                        color = Color(0xFFE7EEEA),
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(1.dp, Color(0xFFD2E2D9))
                     ) {
                         Row(
                             modifier = Modifier.padding(14.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(
-                                imageVector = Icons.Default.AttachFile,
-                                contentDescription = null,
-                                tint = Color(0xFF2E5343),
-                                modifier = Modifier.size(24.dp)
-                            )
+                            Surface(
+                                modifier = Modifier.size(40.dp),
+                                shape = RoundedCornerShape(10.dp),
+                                color = Color.White
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = Icons.Default.AttachFile,
+                                        contentDescription = null,
+                                        tint = Color(0xFF4F7366),
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                            }
                             Spacer(modifier = Modifier.width(12.dp))
-                            Column {
+                            Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = "Pilih File / Dokumen",
                                     fontSize = 13.5.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = Color(0xFF2E5343)
+                                    color = Color(0xFF2E4841)
                                 )
                                 Text(
-                                    text = "Semua dokumen file (PDF, DOCX, dll.)",
+                                    text = "Dokumen file (PDF, DOCX, gambar)",
                                     fontSize = 11.sp,
-                                    color = Color(0xFF557766)
+                                    color = Color(0xFF4F7366)
                                 )
                             }
                         }
                     }
-                }
-            },
-            confirmButton = {},
-            dismissButton = {
-                TextButton(onClick = { showOptionsDialog = false }) {
-                    Text("Batal", color = Color(0xFF666666))
+
+                    Spacer(modifier = Modifier.height(2.dp))
+
+                    Button(
+                        onClick = { showOptionsDialog = false },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(42.dp),
+                        shape = CircleShape,
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF0ECE4))
+                    ) {
+                        Text(
+                            text = "Batal",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color(0xFF2E4841)
+                        )
+                    }
                 }
             }
-        )
+        }
     }
 }
 
@@ -751,7 +913,8 @@ fun TaskDeadlinePickerField(
 fun AddIndividualTaskScreen(
     onNavigateBack: () -> Unit = {},
     availableSubjects: List<String> = defaultSubjectsList,
-    onSaveSuccess: (title: String, subject: String, deadline: String, isUrgent: Boolean, imageUri: String?, imageName: String?, description: String, notes: String) -> Unit = { _, _, _, _, _, _, _, _ -> }
+    onSaveSuccess: (title: String, subject: String, deadline: String, isUrgent: Boolean, imageUri: String?, imageName: String?, description: String, notes: String) -> Unit = { _, _, _, _, _, _, _, _ -> },
+    onSaveWithAttachments: ((title: String, subject: String, deadline: String, isUrgent: Boolean, attachments: List<TaskAttachmentItem>, description: String, notes: String) -> Unit)? = null
 ) {
     var title by rememberSaveable { mutableStateOf("") }
     var description by rememberSaveable { mutableStateOf("") }
@@ -761,8 +924,8 @@ fun AddIndividualTaskScreen(
     var isUrgent by rememberSaveable { mutableStateOf(false) }
     var difficulty by rememberSaveable { mutableStateOf("Sedang") }
     var showInCalendar by rememberSaveable { mutableStateOf(false) }
-    var attachedImageUri by rememberSaveable { mutableStateOf<String?>(null) }
-    var attachedImageName by rememberSaveable { mutableStateOf<String?>(null) }
+    var attachedFiles by remember { mutableStateOf<List<TaskAttachmentItem>>(emptyList()) }
+    var previewAttachmentId by remember { mutableStateOf<String?>(null) }
     var checkingAttachment by remember { mutableStateOf(false) }
 
     Box(
@@ -993,23 +1156,50 @@ fun AddIndividualTaskScreen(
                         focusedBorderColor = Color(0xFF4F7366)
                     )
                 )
-                // Upload Lampiran File / Foto Soal
+                // Upload Lampiran File / Foto Soal (Multi)
                 TaskAttachmentPicker(
-                    attachedImageUri = attachedImageUri,
-                    attachedImageName = attachedImageName,
+                    attachments = attachedFiles,
                     onChecking = { checkingAttachment = it },
-                    onImageSelected = { uri, name ->
-                        attachedImageUri = uri
-                        attachedImageName = name
+                    onAddAttachments = { added ->
+                        val existingUris = attachedFiles.mapNotNull { it.uri }.toSet()
+                        attachedFiles = attachedFiles + added.filter { it.uri !in existingUris }
+                    },
+                    onRemoveAttachment = { item ->
+                        attachedFiles = attachedFiles.filterNot { it.id == item.id && it.uri == item.uri }
+                    },
+                    onPreviewItem = { item ->
+                        previewAttachmentId = item.id
                     }
                 )
+                if (previewAttachmentId != null && attachedFiles.isNotEmpty()) {
+                    TaskImagePreviewDialog(
+                        task = SubjectTaskItem(
+                            title = title.ifBlank { "Tugas Baru" },
+                            isUrgent = isUrgent,
+                            isGroup = false,
+                            due = deadline,
+                            subject = subject.ifBlank { "Mata Pelajaran" },
+                            attachedImageUri = attachedFiles.firstOrNull()?.uri,
+                            attachedImageName = attachedFiles.firstOrNull()?.name,
+                            attachments = attachedFiles,
+                            description = description,
+                            notes = notes
+                        ),
+                        initialAttachmentId = previewAttachmentId,
+                        onDismiss = { previewAttachmentId = null }
+                    )
+                }
 
                 Spacer(modifier = Modifier.height(10.dp))
 
                 // Button: Simpan Tugas
                 Button(
                     onClick = {
-                        onSaveSuccess(title, subject, deadline, isUrgent, attachedImageUri, attachedImageName, description, notes)
+                        if (onSaveWithAttachments != null) {
+                            onSaveWithAttachments(title, subject, deadline, isUrgent, attachedFiles, description, notes)
+                        } else {
+                            onSaveSuccess(title, subject, deadline, isUrgent, attachedFiles.firstOrNull()?.uri, attachedFiles.firstOrNull()?.name, description, notes)
+                        }
                     },
                     enabled = !checkingAttachment,
                     modifier = Modifier
@@ -1037,7 +1227,8 @@ fun AddIndividualTaskScreen(
 fun AddGroupTaskScreen(
     onNavigateBack: () -> Unit = {},
     availableSubjects: List<String> = defaultSubjectsList,
-    onNavigateToNext: (title: String, subject: String, deadline: String, isUrgent: Boolean, imageUri: String?, imageName: String?, description: String, notes: String) -> Unit = { _, _, _, _, _, _, _, _ -> }
+    onNavigateToNext: (title: String, subject: String, deadline: String, isUrgent: Boolean, imageUri: String?, imageName: String?, description: String, notes: String) -> Unit = { _, _, _, _, _, _, _, _ -> },
+    onNavigateToNextWithAttachments: ((title: String, subject: String, deadline: String, isUrgent: Boolean, attachments: List<TaskAttachmentItem>, description: String, notes: String) -> Unit)? = null
 ) {
     var title by rememberSaveable { mutableStateOf("") }
     var description by rememberSaveable { mutableStateOf("") }
@@ -1047,8 +1238,8 @@ fun AddGroupTaskScreen(
     var isUrgent by rememberSaveable { mutableStateOf(false) }
     var difficulty by rememberSaveable { mutableStateOf("Sedang") }
     var showInCalendar by rememberSaveable { mutableStateOf(false) }
-    var attachedImageUri by rememberSaveable { mutableStateOf<String?>(null) }
-    var attachedImageName by rememberSaveable { mutableStateOf<String?>(null) }
+    var attachedFiles by remember { mutableStateOf<List<TaskAttachmentItem>>(emptyList()) }
+    var previewGroupAttachmentId by remember { mutableStateOf<String?>(null) }
     var checkingAttachment by remember { mutableStateOf(false) }
 
     Box(
@@ -1282,23 +1473,50 @@ fun AddGroupTaskScreen(
                         focusedBorderColor = Color(0xFF4F7366)
                     )
                 )
-                // Upload Area
+                // Upload Area (Multi)
                 TaskAttachmentPicker(
-                    attachedImageUri = attachedImageUri,
-                    attachedImageName = attachedImageName,
+                    attachments = attachedFiles,
                     onChecking = { checkingAttachment = it },
-                    onImageSelected = { uri, name ->
-                        attachedImageUri = uri
-                        attachedImageName = name
+                    onAddAttachments = { added ->
+                        val existingUris = attachedFiles.mapNotNull { it.uri }.toSet()
+                        attachedFiles = attachedFiles + added.filter { it.uri !in existingUris }
+                    },
+                    onRemoveAttachment = { item ->
+                        attachedFiles = attachedFiles.filterNot { it.id == item.id && it.uri == item.uri }
+                    },
+                    onPreviewItem = { item ->
+                        previewGroupAttachmentId = item.id
                     }
                 )
+                if (previewGroupAttachmentId != null && attachedFiles.isNotEmpty()) {
+                    TaskImagePreviewDialog(
+                        task = SubjectTaskItem(
+                            title = title.ifBlank { "Tugas Kelompok Baru" },
+                            isUrgent = isUrgent,
+                            isGroup = true,
+                            due = deadline,
+                            subject = subject.ifBlank { "Mata Pelajaran" },
+                            attachedImageUri = attachedFiles.firstOrNull()?.uri,
+                            attachedImageName = attachedFiles.firstOrNull()?.name,
+                            attachments = attachedFiles,
+                            description = description,
+                            notes = notes
+                        ),
+                        initialAttachmentId = previewGroupAttachmentId,
+                        onDismiss = { previewGroupAttachmentId = null }
+                    )
+                }
 
                 Spacer(modifier = Modifier.height(10.dp))
 
                 // Button: Selanjutnya (mengarah ke Buat Kelompok)
                 Button(
                     onClick = {
-                        onNavigateToNext(title, subject, deadline, isUrgent, attachedImageUri, attachedImageName, description, notes)
+                        if (onNavigateToNextWithAttachments != null) {
+                            onNavigateToNextWithAttachments(title, subject, deadline, isUrgent, attachedFiles, description, notes)
+                        } else {
+                            onNavigateToNext(title, subject, deadline, isUrgent, attachedFiles.firstOrNull()?.uri, attachedFiles.firstOrNull()?.name, description, notes)
+                        }
                     },
                     enabled = !checkingAttachment,
                     modifier = Modifier
@@ -1325,11 +1543,13 @@ fun AddGroupTaskScreen(
 @Composable
 fun CreateGroupScreen(
     onNavigateBack: () -> Unit = {},
+    availableSubjects: List<String> = emptyList(),
     onCreateGroupSuccess: (String, String) -> Unit = { _, _ -> }
 ) {
     var groupName by rememberSaveable { mutableStateOf("") }
     var description by rememberSaveable { mutableStateOf("") }
     var errorMessage by remember { mutableStateOf("") }
+    var subjectError by remember { mutableStateOf("") }
 
     Box(
         modifier = Modifier
@@ -1391,14 +1611,14 @@ fun CreateGroupScreen(
                 modifier = Modifier.padding(horizontal = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                // Nama Kelompok
+                // Nama Kelompok (FigCraft 882-884)
                 Column {
-                    Text(text = "Nama Kelompok", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color(0xFF2D312E))
+                    Text(text = "Nama Kelompok", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color(0xFF212621))
                     Spacer(modifier = Modifier.height(6.dp))
                     OutlinedTextField(
                         value = groupName,
                         onValueChange = { groupName = it; errorMessage = "" },
-                        placeholder = { Text("Contoh: Tim Alpha PPLG") },
+                        placeholder = { Text("Contoh: Project Website Sekolah", color = Color(0xFF63685E)) },
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(12.dp),
                         colors = OutlinedTextFieldDefaults.colors(
@@ -1418,35 +1638,102 @@ fun CreateGroupScreen(
                     }
                 }
 
-                // Deskripsi Kelompok
+                // Mata Pelajaran Kelompok * (FigCraft 885-887)
                 Column {
-                    Text(text = "Deskripsi", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color(0xFF2D312E))
+                    Text(text = "Mata Pelajaran Kelompok *", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color(0xFF212621))
                     Spacer(modifier = Modifier.height(6.dp))
                     OutlinedTextField(
                         value = description,
-                        onValueChange = { description = it },
-                        placeholder = { Text("Tuliskan deskripsi singkat tugas kelompok...") },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(100.dp),
+                        onValueChange = { description = it; subjectError = "" },
+                        placeholder = { Text("Pilih mata pelajaran (cth: PPLG)", color = Color(0xFF63685E)) },
+                        modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(12.dp),
                         colors = OutlinedTextFieldDefaults.colors(
                             unfocusedContainerColor = Color.White,
                             focusedContainerColor = Color.White
                         ),
-                        maxLines = 4
+                        singleLine = true
                     )
+                    if (availableSubjects.isNotEmpty()) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            availableSubjects.forEach { subj ->
+                                val selected = description.equals(subj, ignoreCase = true)
+                                Surface(
+                                    shape = RoundedCornerShape(16.dp),
+                                    color = if (selected) Color(0xFF4F7366) else Color.White,
+                                    border = BorderStroke(
+                                        1.dp,
+                                        if (selected) Color(0xFF4F7366) else Color(0xFFD6CEBE)
+                                    ),
+                                    modifier = Modifier.clickable {
+                                        description = subj
+                                        subjectError = ""
+                                    }
+                                ) {
+                                    Text(
+                                        text = subj,
+                                        fontSize = 12.sp,
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                        color = if (selected) Color.White else Color(0xFF2E4841),
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    if (subjectError.isNotEmpty()) {
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = subjectError,
+                            color = Color(0xFFD9534F),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
                 }
 
-                Spacer(modifier = Modifier.height(16.dp))
+                // Info Card (FigCraft 888-889, 892-893)
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp),
+                    color = Color.White,
+                    border = BorderStroke(1.dp, Color(0xFFD6CEBE))
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Lightbulb,
+                            contentDescription = null,
+                            tint = Color(0xFFE3CE0F),
+                            modifier = Modifier.size(22.dp)
+                        )
+                        Text(
+                            text = "Setelah kelompok dibuat, kamu akan menjadi Owner dan bisa mengundang teman melalui link.",
+                            fontSize = 12.sp,
+                            lineHeight = 17.sp,
+                            color = Color(0xFF63685E)
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
 
                 // Button: Buat Kelompok
                 Button(
                     onClick = {
-                        if (groupName.isNotBlank()) {
-                            onCreateGroupSuccess(groupName.trim(), description.trim())
-                        } else {
-                            errorMessage = "Nama kelompok wajib diisi."
+                        when {
+                            groupName.isBlank() -> errorMessage = "Nama kelompok wajib diisi."
+                            description.isBlank() -> subjectError = "Mata pelajaran kelompok wajib diisi."
+                            else -> onCreateGroupSuccess(groupName.trim(), description.trim())
                         }
                     },
                     modifier = Modifier

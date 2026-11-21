@@ -180,8 +180,152 @@ class StudioRepository(private val context: Context) {
         state = JSONObject()
         preferences.edit().remove("session").apply()
         cache.delete()
-        withContext(Dispatchers.IO) { File(context.cacheDir, "attachments").deleteRecursively() }
+        withContext(Dispatchers.IO) {
+            File(context.cacheDir, "attachments").deleteRecursively()
+            File(context.filesDir, "task_attachments").deleteRecursively()
+        }
         Unit
+    }
+
+    private fun attachmentsDir(): File = File(context.filesDir, "task_attachments").apply { mkdirs() }
+    private fun attachmentMetaFile(): File = File(attachmentsDir(), "meta.json")
+
+    private fun readAttachmentMeta(): JSONObject = runCatching {
+        val file = attachmentMetaFile()
+        if (file.exists()) JSONObject(file.readText()) else JSONObject()
+    }.getOrDefault(JSONObject())
+
+    private fun mimeForExt(ext: String): String = when (ext.lowercase()) {
+        "pdf" -> "application/pdf"
+        "jpg", "jpeg" -> "image/jpeg"
+        "png" -> "image/png"
+        "docx" -> "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        else -> "application/octet-stream"
+    }
+
+    private fun persistTaskAttachment(taskId: String, attachment: JSONObject?) {
+        if (taskId.isBlank() || attachment == null) return
+        persistTaskAttachments(taskId, listOf(attachment))
+    }
+
+    private fun persistTaskAttachments(taskId: String, attachments: List<JSONObject>) {
+        if (taskId.isBlank() || attachments.isEmpty()) return
+        runCatching {
+            val meta = readAttachmentMeta()
+            val listKey = "${taskId}__list"
+            val existing = meta.optJSONArray(listKey) ?: JSONArray()
+            for (attachment in attachments) {
+                val name = attachment.optString("name")
+                val content = attachment.optString("content")
+                if (name.isBlank() || content.isBlank()) continue
+                val attId = attachment.optString("id").ifBlank { java.util.UUID.randomUUID().toString() }
+                val ext = name.substringAfterLast('.', "bin").lowercase()
+                val bytes = Base64.decode(content, Base64.DEFAULT)
+                val target = File(attachmentsDir(), "${taskId}_${attId}.$ext")
+                target.writeBytes(bytes)
+                existing.put(
+                    json(
+                        "id" to attId,
+                        "taskId" to taskId,
+                        "name" to name,
+                        "size" to bytes.size.toLong(),
+                        "mime" to mimeForExt(ext),
+                        "fileUri" to android.net.Uri.fromFile(target).toString(),
+                        "path" to target.absolutePath
+                    )
+                )
+            }
+            if (existing.length() > 0) {
+                meta.put(listKey, existing)
+                meta.put(taskId, existing.getJSONObject(0))
+                attachmentMetaFile().writeText(meta.toString())
+            }
+        }
+    }
+
+    fun localAttachments(taskId: String): List<JSONObject> {
+        if (taskId.isBlank()) return emptyList()
+        val meta = readAttachmentMeta()
+        val array = meta.optJSONArray("${taskId}__list")
+        if (array != null && array.length() > 0) {
+            return (0 until array.length()).mapNotNull { i ->
+                val entry = array.optJSONObject(i) ?: return@mapNotNull null
+                val path = entry.optString("path")
+                if (path.isNotBlank() && File(path).exists()) entry else null
+            }
+        }
+        return listOfNotNull(localAttachmentInfo(taskId))
+    }
+
+    fun removeLocalAttachment(taskId: String, attachmentId: String) {
+        if (taskId.isBlank() || attachmentId.isBlank()) return
+        runCatching {
+            val meta = readAttachmentMeta()
+            val listKey = "${taskId}__list"
+            val array = meta.optJSONArray(listKey)
+            if (array != null) {
+                val kept = JSONArray()
+                for (i in 0 until array.length()) {
+                    val entry = array.optJSONObject(i) ?: continue
+                    if (entry.optString("id") == attachmentId) {
+                        val p = entry.optString("path")
+                        if (p.isNotBlank()) File(p).delete()
+                    } else {
+                        kept.put(entry)
+                    }
+                }
+                meta.put(listKey, kept)
+                if (kept.length() > 0) meta.put(taskId, kept.getJSONObject(0)) else meta.remove(taskId)
+                attachmentMetaFile().writeText(meta.toString())
+            } else {
+                val legacy = meta.optJSONObject(taskId)
+                if (legacy != null && (legacy.optString("id") == attachmentId || attachmentId == taskId)) {
+                    val p = legacy.optString("path")
+                    if (p.isNotBlank()) File(p).delete()
+                    meta.remove(taskId)
+                    attachmentMetaFile().writeText(meta.toString())
+                }
+            }
+        }
+    }
+
+    fun localAttachmentInfo(taskId: String): JSONObject? {
+        if (taskId.isBlank()) return null
+        val entry = readAttachmentMeta().optJSONObject(taskId) ?: return null
+        val path = entry.optString("path")
+        if (path.isNotBlank() && !File(path).exists()) return null
+        return entry
+    }
+
+    fun localAttachmentFile(taskId: String): Pair<File, String>? {
+        val info = localAttachmentInfo(taskId) ?: return null
+        val file = File(info.optString("path"))
+        if (!file.exists()) return null
+        return file to info.optString("mime", "application/octet-stream")
+    }
+
+    fun localAttachmentFileById(taskId: String, attachmentId: String): Pair<File, String>? {
+        val list = if (taskId.isNotBlank()) localAttachments(taskId) else emptyList()
+        val hit = list.firstOrNull { it.optString("id") == attachmentId }
+            ?: run {
+                val meta = readAttachmentMeta()
+                meta.keys().asSequence()
+                    .filter { it.endsWith("__list") }
+                    .mapNotNull { meta.optJSONArray(it) }
+                    .flatMap { arr -> (0 until arr.length()).asSequence().mapNotNull { arr.optJSONObject(it) } }
+                    .firstOrNull { it.optString("id") == attachmentId }
+            }
+        if (hit != null) {
+            val file = File(hit.optString("path"))
+            if (file.exists()) return file to hit.optString("mime", "application/octet-stream")
+        }
+        return if (taskId.isNotBlank()) localAttachmentFile(taskId) else localAttachmentFile(attachmentId)
+    }
+
+    fun loadCalendarEventsJson(): String = preferences.getString("calendar_events", "") ?: ""
+
+    fun saveCalendarEventsJson(rawJson: String) {
+        preferences.edit().putString("calendar_events", rawJson).apply()
     }
 
     suspend fun refresh() = refreshLock.withLock refresh@{
@@ -208,11 +352,143 @@ class StudioRepository(private val context: Context) {
         }
     }
 
+    private fun currentUid(): String {
+        val stateUid = state.optJSONObject("user")?.optString("id").orEmpty()
+        if (stateUid.isNotBlank()) return stateUid
+        if (token.isBlank()) return ""
+        return try {
+            val parts = token.split(".")
+            if (parts.size < 2) return ""
+            val payload = String(Base64.decode(parts[1], Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP))
+            JSONObject(payload).optString("sub")
+        } catch (_: Exception) {
+            ""
+        }
+    }
+
+    private fun generateInviteCode(): String =
+        java.util.UUID.randomUUID().toString().replace("-", "").take(8).uppercase()
+
+    private fun extractParam(raw: String, key: String): String {
+        val pattern = Regex("(?:^|[?#&])$key=([^&#\\s]+)")
+        val encoded = pattern.find(raw)?.groupValues?.getOrNull(1) ?: return ""
+        return runCatching { java.net.URLDecoder.decode(encoded, "UTF-8") }.getOrDefault(encoded)
+    }
+
+    suspend fun verifyRecoveryInput(email: String, input: String): String = withContext(Dispatchers.IO) {
+        val trimmed = input.trim()
+        require(trimmed.isNotBlank()) { "Masukkan kode OTP atau tempel URL reset dari browser/Gmail." }
+
+        val directToken = extractParam(trimmed, "access_token")
+        if (directToken.isNotBlank()) return@withContext directToken
+
+        if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
+            val conn = URL(trimmed).openConnection() as HttpURLConnection
+            try {
+                conn.requestMethod = "GET"
+                conn.instanceFollowRedirects = false
+                conn.connectTimeout = 15000
+                conn.readTimeout = 15000
+                val code = conn.responseCode
+                val location = conn.getHeaderField("Location").orEmpty()
+                val errDesc = extractParam(location, "error_description").ifBlank { extractParam(location, "error") }
+                if (errDesc.isNotBlank()) throw ApiException(errDesc, code)
+                val locToken = extractParam(location, "access_token")
+                if (locToken.isNotBlank()) return@withContext locToken
+                if (trimmed.contains("supabase.co")) {
+                    throw ApiException("Tautan gagal diverifikasi ($code). Coba minta email reset ulang.", code)
+                }
+            } finally {
+                conn.disconnect()
+            }
+        }
+
+        val tokenHash = extractParam(trimmed, "token_hash")
+        if (tokenHash.isBlank()) {
+            require(email.isNotBlank()) { "Email tidak ditemukan. Ulangi dari halaman Lupa Password." }
+        }
+        for (otpType in if (tokenHash.isNotBlank()) listOf("recovery") else listOf("recovery", "email")) {
+            val verifyBody = if (tokenHash.isNotBlank()) {
+                json("token_hash" to tokenHash, "type" to otpType)
+            } else {
+                json("email" to email, "token" to trimmed, "type" to otpType)
+            }
+            val conn = URL("$baseUrl/auth/v1/verify").openConnection() as HttpURLConnection
+            try {
+                conn.requestMethod = "POST"
+                conn.connectTimeout = 15000
+                conn.readTimeout = 20000
+                conn.setRequestProperty("Accept", "application/json")
+                conn.setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                conn.setRequestProperty("apikey", BuildConfig.SUPABASE_KEY)
+                conn.doOutput = true
+                val bytes = verifyBody.toString().toByteArray()
+                conn.setFixedLengthStreamingMode(bytes.size)
+                conn.outputStream.use { it.write(bytes) }
+                val status = conn.responseCode
+                val stream = if (status in 200..299) conn.inputStream else conn.errorStream
+                val raw = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+                val obj = runCatching { JSONObject(raw) }.getOrDefault(JSONObject())
+                if (status in 200..299) {
+                    val accessToken = obj.optString("access_token")
+                    if (accessToken.isNotBlank()) return@withContext accessToken
+                }
+                if (otpType == "email" || tokenHash.isNotBlank()) {
+                    throw ApiException(
+                        obj.optString("msg", obj.optString("error_description", "Kode OTP tidak valid atau sudah kadaluarsa ($status).")),
+                        status
+                    )
+                }
+            } finally {
+                conn.disconnect()
+            }
+        }
+        throw ApiException("Kode OTP tidak valid atau sudah kadaluarsa.", 400)
+    }
+
+    suspend fun completePasswordReset(recoveryToken: String, newPassword: String) = withContext(Dispatchers.IO) {
+        require(recoveryToken.isNotBlank()) { "Sesi reset password tidak valid. Ulangi dari Lupa Password." }
+        val conn = URL("$baseUrl/auth/v1/user").openConnection() as HttpURLConnection
+        try {
+            conn.requestMethod = "PUT"
+            conn.connectTimeout = 15000
+            conn.readTimeout = 20000
+            conn.setRequestProperty("Accept", "application/json")
+            conn.setRequestProperty("Content-Type", "application/json; charset=utf-8")
+            conn.setRequestProperty("apikey", BuildConfig.SUPABASE_KEY)
+            conn.setRequestProperty("Authorization", "Bearer $recoveryToken")
+            conn.doOutput = true
+            val bytes = json("password" to newPassword).toString().toByteArray()
+            conn.setFixedLengthStreamingMode(bytes.size)
+            conn.outputStream.use { it.write(bytes) }
+            val status = conn.responseCode
+            val stream = if (status in 200..299) conn.inputStream else conn.errorStream
+            val raw = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+            if (status !in 200..299) {
+                val obj = runCatching { JSONObject(raw) }.getOrDefault(JSONObject())
+                throw ApiException(obj.optString("msg", obj.optString("message", "Gagal mengubah kata sandi ($status).")), status)
+            }
+        } finally {
+            conn.disconnect()
+        }
+    }
+
     suspend fun request(method: String, path: String, body: JSONObject? = null): JSONObject = withContext(Dispatchers.IO) {
         val isSupabase = baseUrl.contains("supabase.co")
         var targetMethod = method
         var targetPath = path
         var outBody = body
+        var pendingAttachments = emptyList<JSONObject>()
+        var pendingTaskIdForAttachment = ""
+
+        fun collectPendingAttachments(source: JSONObject): List<JSONObject> {
+            val list = mutableListOf<JSONObject>()
+            source.optJSONArray("attachments")?.let { arr ->
+                for (i in 0 until arr.length()) arr.optJSONObject(i)?.let { list += it }
+            }
+            source.optJSONObject("attachment")?.let { list += it }
+            return list
+        }
 
         if (isSupabase) {
             when {
@@ -236,42 +512,63 @@ class StudioRepository(private val context: Context) {
                     targetMethod = "POST"
                     targetPath = "/auth/v1/logout"
                 }
+                path == "/auth/forgot-password" -> {
+                    targetMethod = "POST"
+                    targetPath = "/auth/v1/recover?redirect_to=jadwalstudio%3A%2F%2Freset-password"
+                }
                 path == "/state" -> {
                     targetMethod = "POST"
                     targetPath = "/rest/v1/rpc/get_app_state"
                     outBody = JSONObject()
                 }
                 path == "/subjects" && method == "POST" -> {
+                    val uid = currentUid()
                     targetPath = "/rest/v1/subjects"
+                    outBody = JSONObject((body ?: JSONObject()).toString()).apply {
+                        if (uid.isNotBlank()) put("user_id", uid)
+                    }
+                }
+                path.startsWith("/subjects/") && (method == "PUT" || method == "PATCH") -> {
+                    val id = path.substringAfter("/subjects/")
+                    targetMethod = "PATCH"
+                    targetPath = "/rest/v1/subjects?id=eq.$id"
                 }
                 path.startsWith("/subjects/") && method == "DELETE" -> {
                     val id = path.substringAfter("/subjects/")
                     targetPath = "/rest/v1/subjects?id=eq.$id"
                 }
                 path == "/tasks" && method == "POST" -> {
+                    val uid = currentUid()
                     targetPath = "/rest/v1/tasks"
-                    if (body != null) {
-                        val mapped = JSONObject(body.toString())
-                        if (mapped.has("subjectId")) {
-                            mapped.put("subject_id", mapped.remove("subjectId"))
+                    outBody = JSONObject((body ?: JSONObject()).toString()).apply {
+                        if (uid.isNotBlank()) put("created_by", uid)
+                        if (has("subjectId")) {
+                            put("subject_id", remove("subjectId"))
                         }
-                        if (mapped.has("groupId")) {
-                            val gid = mapped.remove("groupId")
+                        if (has("groupId")) {
+                            val gid = remove("groupId")
                             if (gid != null && gid != JSONObject.NULL && gid.toString().isNotBlank()) {
-                                mapped.put("group_id", gid)
+                                put("group_id", gid)
                             }
                         }
-                        mapped.remove("attachment")
-                        mapped.remove("assigneeIds")
-                        outBody = mapped
+                        if (has("priority")) {
+                            val p = opt("priority")
+                            put("priority", if (p == true || p == 1 || p?.toString() == "true" || p?.toString() == "1") 1 else 0)
+                        }
+                        pendingAttachments = collectPendingAttachments(this)
+                        remove("attachment")
+                        remove("attachments")
+                        remove("assigneeIds")
                     }
                 }
                 path.startsWith("/tasks/") && (method == "PUT" || method == "PATCH") -> {
                     val id = path.substringAfter("/tasks/")
+                    pendingTaskIdForAttachment = id
                     targetMethod = "PATCH"
                     targetPath = "/rest/v1/tasks?id=eq.$id"
                     if (body != null) {
                         val mapped = JSONObject(body.toString())
+                        pendingAttachments = collectPendingAttachments(mapped)
                         if (mapped.has("subjectId")) {
                             mapped.put("subject_id", mapped.remove("subjectId"))
                         }
@@ -281,7 +578,12 @@ class StudioRepository(private val context: Context) {
                                 mapped.put("group_id", gid)
                             }
                         }
+                        if (mapped.has("priority")) {
+                            val p = mapped.opt("priority")
+                            mapped.put("priority", if (p == true || p == 1 || p?.toString() == "true" || p?.toString() == "1") 1 else 0)
+                        }
                         mapped.remove("attachment")
+                        mapped.remove("attachments")
                         mapped.remove("assigneeIds")
                         outBody = mapped
                     }
@@ -291,13 +593,13 @@ class StudioRepository(private val context: Context) {
                     targetPath = "/rest/v1/tasks?id=eq.$id"
                 }
                 path == "/schedules" && method == "POST" -> {
+                    val uid = currentUid()
                     targetPath = "/rest/v1/schedules"
-                    if (body != null) {
-                        val mapped = JSONObject(body.toString())
-                        if (mapped.has("subjectId")) mapped.put("subject_id", mapped.remove("subjectId"))
-                        if (mapped.has("startTime")) mapped.put("start_time", mapped.remove("startTime"))
-                        if (mapped.has("endTime")) mapped.put("end_time", mapped.remove("endTime"))
-                        outBody = mapped
+                    outBody = JSONObject((body ?: JSONObject()).toString()).apply {
+                        if (uid.isNotBlank()) put("user_id", uid)
+                        if (has("subjectId")) put("subject_id", remove("subjectId"))
+                        if (has("startTime")) put("start_time", remove("startTime"))
+                        if (has("endTime")) put("end_time", remove("endTime"))
                     }
                 }
                 path.startsWith("/schedules/") && (method == "PUT" || method == "PATCH") -> {
@@ -317,10 +619,60 @@ class StudioRepository(private val context: Context) {
                     targetPath = "/rest/v1/schedules?id=eq.$id"
                 }
                 path == "/groups" && method == "POST" -> {
+                    val uid = currentUid()
                     targetPath = "/rest/v1/groups"
+                    outBody = JSONObject((body ?: JSONObject()).toString()).apply {
+                        if (uid.isNotBlank()) put("owner_id", uid)
+                        if (optString("invite_code").isBlank()) {
+                            put("invite_code", generateInviteCode())
+                        }
+                    }
                 }
                 path == "/groups/join" && method == "POST" -> {
                     targetPath = "/rest/v1/rpc/join_group_by_code"
+                }
+                path.matches(Regex("^/groups/[^/]+/invite$")) && method == "POST" -> {
+                    val gid = path.removePrefix("/groups/").substringBefore("/invite")
+                    targetMethod = "PATCH"
+                    targetPath = "/rest/v1/groups?id=eq.$gid"
+                    outBody = json("invite_code" to generateInviteCode())
+                }
+                path.matches(Regex("^/groups/[^/]+/transfer-ownership$")) && method == "POST" -> {
+                    val gid = path.removePrefix("/groups/").substringBefore("/transfer-ownership")
+                    targetMethod = "PATCH"
+                    targetPath = "/rest/v1/groups?id=eq.$gid"
+                    outBody = json("owner_id" to (body?.optString("newOwnerId") ?: ""))
+                }
+                path.matches(Regex("^/groups/[^/]+/logs$")) && method == "POST" -> {
+                    val gid = path.removePrefix("/groups/").substringBefore("/logs")
+                    val uid = currentUid()
+                    targetPath = "/rest/v1/group_logs"
+                    outBody = JSONObject((body ?: JSONObject()).toString()).apply {
+                        put("group_id", gid)
+                        if (uid.isNotBlank()) put("created_by", uid)
+                        if (has("actionItems")) put("action_items", remove("actionItems"))
+                        if (has("nextMeetingDate")) put("next_meeting_date", remove("nextMeetingDate"))
+                    }
+                }
+                path.matches(Regex("^/groups/[^/]+/members/[^/]+$")) && method == "DELETE" -> {
+                    val rest = path.removePrefix("/groups/")
+                    val gid = rest.substringBefore("/members/")
+                    val mid = rest.substringAfter("/members/")
+                    targetPath = "/rest/v1/group_members?group_id=eq.$gid&user_id=eq.$mid"
+                }
+                path.matches(Regex("^/groups/[^/]+$")) && method == "DELETE" -> {
+                    val gid = path.substringAfter("/groups/")
+                    targetPath = "/rest/v1/groups?id=eq.$gid"
+                }
+                path.startsWith("/logs/") && method == "DELETE" -> {
+                    val lid = path.substringAfter("/logs/")
+                    targetPath = "/rest/v1/group_logs?id=eq.$lid"
+                }
+                path == "/profile/photo" && method == "PUT" -> {
+                    val uid = currentUid()
+                    targetMethod = "PATCH"
+                    targetPath = "/rest/v1/profiles?id=eq.$uid"
+                    outBody = json("photo_url" to (body?.optString("photo") ?: ""))
                 }
             }
         }
@@ -338,7 +690,7 @@ class StudioRepository(private val context: Context) {
                     connection.setRequestProperty("Authorization", "Bearer ${BuildConfig.SUPABASE_SECRET_KEY}")
                 } else {
                     connection.setRequestProperty("apikey", BuildConfig.SUPABASE_KEY)
-                    if (targetMethod == "POST" && !targetPath.contains("/auth/") && !targetPath.contains("/rpc/")) {
+                    if ((targetMethod == "POST" || targetMethod == "PATCH") && !targetPath.contains("/auth/") && !targetPath.contains("/rpc/")) {
                         connection.setRequestProperty("Prefer", "return=representation")
                     }
                     if (token.isNotEmpty()) connection.setRequestProperty("Authorization", "Bearer $token")
@@ -403,6 +755,28 @@ class StudioRepository(private val context: Context) {
                     } catch (_: Exception) {}
                 }
             }
+            if (isSupabase && path == "/state" && !parsedResult.has("logs") && token.isNotEmpty()) {
+                try {
+                    val logsConn = URL("$baseUrl/rest/v1/group_logs?select=*&order=created_at.asc").openConnection() as HttpURLConnection
+                    logsConn.requestMethod = "GET"
+                    logsConn.connectTimeout = 10000
+                    logsConn.readTimeout = 15000
+                    logsConn.setRequestProperty("Accept", "application/json")
+                    logsConn.setRequestProperty("apikey", BuildConfig.SUPABASE_KEY)
+                    logsConn.setRequestProperty("Authorization", "Bearer $token")
+                    if (logsConn.responseCode in 200..299) {
+                        val logsText = logsConn.inputStream.bufferedReader().use { it.readText() }.trim()
+                        if (logsText.startsWith("[")) {
+                            parsedResult.put("logs", JSONArray(logsText))
+                        }
+                    }
+                    logsConn.disconnect()
+                } catch (_: Exception) {}
+            }
+            if (pendingAttachments.isNotEmpty()) {
+                val savedTaskId = parsedResult.optString("id").ifBlank { pendingTaskIdForAttachment }
+                persistTaskAttachments(savedTaskId, pendingAttachments)
+            }
             parsedResult
         } catch (error: ApiException) { throw error }
         catch (error: Exception) { throw ApiException(error.message ?: "Tidak dapat menghubungi server. Periksa koneksi dan alamat server, lalu coba lagi.") }
@@ -433,7 +807,8 @@ class StudioRepository(private val context: Context) {
         json("name" to name, "content" to Base64.encodeToString(bytes, Base64.NO_WRAP))
     }
 
-    suspend fun downloadAttachment(id: String): Pair<File, String> {
+    suspend fun downloadAttachment(id: String, taskId: String = ""): Pair<File, String> {
+        localAttachmentFileById(taskId, id)?.let { return it }
         val result = request("GET", "/attachments/$id")
         return withContext(Dispatchers.IO) {
             val directory = File(context.cacheDir, "attachments").apply { mkdirs() }

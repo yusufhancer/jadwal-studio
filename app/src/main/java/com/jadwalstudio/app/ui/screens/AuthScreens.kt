@@ -548,7 +548,8 @@ fun RegisterScreen(
 @Composable
 fun ForgotPasswordScreen(
     onNavigateBack: () -> Unit,
-    onSendCode: () -> Unit = {}
+    onSendCode: () -> Unit = {},
+    onSendResetEmail: ((String) -> Unit)? = null
 ) {
     var email by remember { mutableStateOf("") }
 
@@ -635,7 +636,10 @@ fun ForgotPasswordScreen(
                 Spacer(modifier = Modifier.height(16.dp))
 
                 Button(
-                    onClick = onSendCode,
+                    onClick = {
+                        if (onSendResetEmail != null) onSendResetEmail(email.trim())
+                        else onSendCode()
+                    },
                     colors = ButtonDefaults.buttonColors(
                         containerColor = SageGreen,
                         contentColor = White

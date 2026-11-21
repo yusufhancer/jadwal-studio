@@ -3,6 +3,8 @@ package com.jadwalstudio.app.ui.screens
 import com.jadwalstudio.app.ui.theme.LoraFontFamily
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,12 +18,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Button
@@ -30,8 +34,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -56,32 +63,76 @@ import com.jadwalstudio.app.ui.theme.White
 // ---------------------- OTP SCREEN (KIRIM KODE) ----------------------
 @Composable
 fun OtpScreen(
-    onSubmitOtp: (String) -> Unit
+    onSubmitOtp: (String) -> Unit,
+    email: String = "",
+    onBack: (() -> Unit)? = null,
+    onResendCode: (() -> Unit)? = null
 ) {
     var otpCode by remember { mutableStateOf("") }
     val focusRequester = remember { FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { focusRequester.requestFocus() } }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(BgCream)
+            .imePadding()
             .navigationBarsPadding(),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.SpaceBetween
     ) {
         Column(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+                .verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             AuthHeader()
 
-            Spacer(modifier = Modifier.height(130.dp))
+            if (onBack != null) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    IconButton(onClick = onBack) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = "Kembali",
+                            tint = TextDark
+                        )
+                    }
+                }
+            } else {
+                Spacer(modifier = Modifier.height(32.dp))
+            }
 
-            // 4 Underline Garis Input OTP (Persis Desain Figma)
+            Spacer(modifier = Modifier.height(12.dp))
+
+            Text(
+                text = "Masukkan Kode OTP",
+                color = SageGreen,
+                fontSize = 24.sp,
+                fontFamily = LoraFontFamily,
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = if (email.isNotBlank()) "Kode 6 digit dikirim ke $email" else "Masukkan 6 digit kode verifikasi dari emailmu",
+                color = Color(0xFF5C5648),
+                fontSize = 13.sp,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(horizontal = 32.dp)
+            )
+
+            Spacer(modifier = Modifier.height(48.dp))
+
+            // 6 Underline Garis Input OTP (Sesuai FigCraft Frame 771 + Supabase 6-digit OTP)
             BasicTextField(
                 value = otpCode,
                 onValueChange = {
-                    if (it.length <= 4 && it.all { char -> char.isDigit() }) {
+                    if (it.length <= 6 && it.all { char -> char.isDigit() }) {
                         otpCode = it
                     }
                 },
@@ -89,22 +140,26 @@ fun OtpScreen(
                 modifier = Modifier.focusRequester(focusRequester),
                 decorationBox = {
                     Row(
-                        horizontalArrangement = Arrangement.spacedBy(20.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.clickable(
+                            indication = null,
+                            interactionSource = remember { MutableInteractionSource() }
+                        ) { focusRequester.requestFocus() }
                     ) {
-                        for (i in 0 until 4) {
+                        for (i in 0 until 6) {
                             val char = otpCode.getOrNull(i)?.toString() ?: ""
                             Column(
                                 horizontalAlignment = Alignment.CenterHorizontally,
-                                modifier = Modifier.width(55.dp)
+                                modifier = Modifier.width(42.dp)
                             ) {
                                 Text(
                                     text = char,
-                                    fontSize = 28.sp,
+                                    fontSize = 26.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = TextDark,
                                     textAlign = TextAlign.Center,
-                                    modifier = Modifier.height(38.dp)
+                                    modifier = Modifier.height(36.dp)
                                 )
                                 Box(
                                     modifier = Modifier
@@ -117,17 +172,30 @@ fun OtpScreen(
                     }
                 }
             )
+
+            if (onResendCode != null) {
+                Spacer(modifier = Modifier.height(28.dp))
+                TextButton(onClick = onResendCode) {
+                    Text(
+                        text = "Kirim Ulang Kode",
+                        color = SageGreen,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+            }
         }
 
-        // Tombol MASUKAN KODE di Bawah
+        // Tombol MASUKKAN KODE di Bawah (FigCraft Node 772)
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 36.dp, vertical = 36.dp),
+                .padding(horizontal = 36.dp, vertical = 32.dp),
             contentAlignment = Alignment.Center
         ) {
             Button(
                 onClick = { onSubmitOtp(otpCode) },
+                enabled = otpCode.length == 6,
                 colors = ButtonDefaults.buttonColors(
                     containerColor = SageGreen,
                     contentColor = White
@@ -152,7 +220,8 @@ fun OtpScreen(
 // ---------------------- RESET PASSWORD SCREEN (KATA SANDI BARU) ----------------------
 @Composable
 fun ResetPasswordScreen(
-    onResetSuccess: () -> Unit
+    onResetSuccess: () -> Unit = {},
+    onSubmitNewPassword: ((String, String) -> Unit)? = null
 ) {
     var newPassword by remember { mutableStateOf("") }
     var confirmPassword by remember { mutableStateOf("") }
@@ -302,7 +371,10 @@ fun ResetPasswordScreen(
             contentAlignment = Alignment.Center
         ) {
             Button(
-                onClick = onResetSuccess,
+                onClick = {
+                    if (onSubmitNewPassword != null) onSubmitNewPassword(newPassword, confirmPassword)
+                    else onResetSuccess()
+                },
                 colors = ButtonDefaults.buttonColors(
                     containerColor = SageGreen,
                     contentColor = White

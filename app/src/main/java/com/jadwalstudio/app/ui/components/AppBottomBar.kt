@@ -79,8 +79,8 @@ fun AppBottomNavigationBar(
             BottomNavTab.JADWAL -> 202.dp
         },
         animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessLow
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = Spring.StiffnessMedium
         ),
         label = "sliding_pill_offset_x"
     )

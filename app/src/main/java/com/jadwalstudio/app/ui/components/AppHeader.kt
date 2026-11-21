@@ -27,13 +27,19 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.height
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
+import androidx.compose.material.icons.filled.ArrowCircleUp
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.PhotoCamera
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.MaterialTheme
+import com.jadwalstudio.app.BuildConfig
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -58,6 +64,21 @@ data class HeaderUser(val name: String = "", val email: String = "", val onRefre
 val LocalHeaderUser = androidx.compose.runtime.staticCompositionLocalOf { HeaderUser() }
 
 val AppHeaderGreen = Color(0xFF4F7366)
+private object AvatarBitmapCache {
+    private var cachedKey: String = ""
+    private var cachedBitmap: androidx.compose.ui.graphics.ImageBitmap? = null
+    fun getOrDecode(photo: String): androidx.compose.ui.graphics.ImageBitmap? {
+        if (photo.isBlank()) return null
+        if (photo == cachedKey && cachedBitmap != null) return cachedBitmap
+        val decoded = runCatching {
+            val bytes = android.util.Base64.decode(photo, android.util.Base64.DEFAULT)
+            android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
+        }.getOrNull()
+        cachedKey = photo
+        cachedBitmap = decoded
+        return decoded
+    }
+}
 
 @Composable
 fun AppHeader(
@@ -70,12 +91,7 @@ fun AppHeader(
 ) {
     var showProfileDialog by rememberSaveable { mutableStateOf(false) }
     val headerUser = LocalHeaderUser.current
-    val photo = remember(headerUser.photo) {
-        runCatching {
-            val bytes = android.util.Base64.decode(headerUser.photo, android.util.Base64.DEFAULT)
-            android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
-        }.getOrNull()
-    }
+    val photo = remember(headerUser.photo) { AvatarBitmapCache.getOrDecode(headerUser.photo) }
     val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) {
             showProfileDialog = false
@@ -164,55 +180,113 @@ fun AppHeader(
         ) {
             Surface(
                 modifier = Modifier
-                    .fillMaxWidth(0.85f)
-                    .clip(RoundedCornerShape(24.dp)),
+                    .fillMaxWidth(0.88f)
+                    .clip(RoundedCornerShape(24.dp))
+                    .border(1.dp, Color(0xFFE5E0D3), RoundedCornerShape(24.dp)),
                 color = Color.White
             ) {
                 Column(
-                    modifier = Modifier.verticalScroll(rememberScrollState()).padding(24.dp),
+                    modifier = Modifier.verticalScroll(rememberScrollState()).padding(22.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "PROFIL AKUN",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 0.8.sp,
+                            color = AppHeaderGreen
+                        )
+                        IconButton(
+                            onClick = { showProfileDialog = false },
+                            modifier = Modifier.size(28.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Close,
+                                contentDescription = "Tutup",
+                                tint = Color(0xFF5C5648),
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(10.dp))
+
                     Box(
                         modifier = Modifier
-                            .size(68.dp)
+                            .size(92.dp)
                             .clip(CircleShape)
-                            .background(Color(0xFFD9CFC4)),
+                            .background(Color(0xFFDCE0D5))
+                            .border(2.dp, AppHeaderGreen, CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
-                        if (photo != null) Image(photo, "Foto profil", Modifier.size(68.dp), contentScale = ContentScale.Crop)
-                        else Text(
-                            text = avatarText,
-                            fontSize = 28.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color(0xFF333333)
-                        )
+                        if (photo != null) {
+                            Image(photo, "Foto profil", Modifier.size(92.dp), contentScale = ContentScale.Crop)
+                        } else {
+                            Text(
+                                text = avatarText.ifBlank { "U" },
+                                fontSize = 36.sp,
+                                fontWeight = FontWeight.Bold,
+                                fontFamily = LoraFontFamily,
+                                color = Color(0xFF2E4841)
+                            )
+                        }
                     }
 
                     Spacer(modifier = Modifier.height(14.dp))
 
                     Text(
-                        text = userName,
+                        text = userName.ifBlank { "Pengguna JadwalStudio" },
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold,
                         fontFamily = LoraFontFamily,
                         color = Color(0xFF2E4841)
                     )
 
-                    Spacer(modifier = Modifier.height(2.dp))
+                    Spacer(modifier = Modifier.height(4.dp))
 
                     Text(
                         text = userEmail,
-                        fontSize = 13.sp,
-                        color = Color(0xFF7A8680)
+                        fontSize = 12.5.sp,
+                        color = Color(0xFF6B706B)
                     )
 
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(12.dp))
 
-                    TextButton(onClick = { photoPicker.launch("image/*") }) {
-                        Text("Ganti foto profil", color = AppHeaderGreen)
+                    Surface(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .clickable { photoPicker.launch("image/*") },
+                        color = Color(0xFFE8EFEA),
+                        shape = CircleShape
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.PhotoCamera,
+                                contentDescription = null,
+                                tint = Color(0xFF2E4841),
+                                modifier = Modifier.size(15.dp)
+                            )
+                            Text(
+                                text = "Ganti Foto Profil",
+                                color = Color(0xFF2E4841),
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
                     }
 
-                    Spacer(modifier = Modifier.height(24.dp))
+                    Spacer(modifier = Modifier.height(18.dp))
+                    HorizontalDivider(color = Color(0xFFE5E0D3), thickness = 1.dp)
+                    Spacer(modifier = Modifier.height(18.dp))
 
                     val refreshData = LocalHeaderUser.current.onRefresh
                     val checkUpdate = LocalHeaderUser.current.onCheckUpdate
@@ -221,58 +295,115 @@ fun AppHeader(
                             showProfileDialog = false
                             refreshData()
                         },
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(14.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = AppHeaderGreen)
-                    ) {
-                        Text("Muat Ulang Data", color = Color.White)
-                    }
-                    Spacer(modifier = Modifier.height(10.dp))
-
-                    Button(
-                        onClick = {
-                            showProfileDialog = false
-                            checkUpdate()
-                        },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(44.dp),
-                        shape = RoundedCornerShape(14.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFE8F1EE))
-                    ) {
-                        Text(
-                            text = "Periksa Pembaruan Aplikasi",
-                            color = Color(0xFF2E4841),
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
-                    Spacer(modifier = Modifier.height(10.dp))
-
-                    Button(
-                        onClick = {
-                            showProfileDialog = false
-                            onLogout()
-                        },
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(46.dp),
-                        shape = RoundedCornerShape(14.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD9534F))
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = AppHeaderGreen)
                     ) {
                         Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ExitToApp,
-                            contentDescription = "Logout",
+                            imageVector = Icons.Default.Refresh,
+                            contentDescription = null,
                             tint = Color.White,
-                            modifier = Modifier.size(18.dp)
+                            modifier = Modifier.size(17.dp)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "Keluar Akun (Logout)",
+                            text = "Muat Ulang Data",
                             color = Color.White,
                             fontSize = 13.5.sp,
                             fontWeight = FontWeight.Bold
                         )
+                    }
+
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(46.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .border(1.dp, Color(0xFFE5E0D3), RoundedCornerShape(12.dp))
+                            .clickable {
+                                showProfileDialog = false
+                                checkUpdate()
+                            },
+                        color = Color(0xFFFAF9F6),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.ArrowCircleUp,
+                                    contentDescription = null,
+                                    tint = Color(0xFF2E4841),
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Text(
+                                    text = "Cek Pembaruan Aplikasi",
+                                    color = Color(0xFF2E4841),
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = Color(0xFFE8EFEA)
+                            ) {
+                                Text(
+                                    text = "v${BuildConfig.VERSION_NAME}",
+                                    color = Color(0xFF2E4841),
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                )
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(46.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .border(1.dp, Color(0xFFF5C6C5), RoundedCornerShape(12.dp))
+                            .clickable {
+                                showProfileDialog = false
+                                onLogout()
+                            },
+                        color = Color(0xFFFDF2F2),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ExitToApp,
+                                contentDescription = "Logout",
+                                tint = Color(0xFFD9534F),
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = "Keluar Akun (Logout)",
+                                color = Color(0xFFD9534F),
+                                fontSize = 13.5.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
                     }
 
                     Spacer(modifier = Modifier.height(10.dp))
@@ -282,12 +413,12 @@ fun AppHeader(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(44.dp),
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF0ECE5))
                     ) {
                         Text(
                             text = "Tutup",
-                            color = Color(0xFF555555),
+                            color = Color(0xFF2E4841),
                             fontSize = 13.sp,
                             fontWeight = FontWeight.SemiBold
                         )

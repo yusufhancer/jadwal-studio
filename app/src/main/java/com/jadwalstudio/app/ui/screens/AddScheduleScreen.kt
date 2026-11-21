@@ -85,13 +85,14 @@ fun AddScheduleScreen(
     existingSchedules: List<ScheduleItem> = emptyList(),
     onSaveSchedule: (ScheduleItem) -> Unit = {}
 ) {
-    var subject by rememberSaveable { mutableStateOf(scheduleToEdit?.subject ?: (availableSubjects.firstOrNull() ?: "")) }
-    var selectedDay by rememberSaveable { mutableStateOf(scheduleToEdit?.day ?: "Senin") }
-    var startTime by rememberSaveable { mutableStateOf(scheduleToEdit?.startTime ?: "07:00") }
-    var endTime by rememberSaveable { mutableStateOf(scheduleToEdit?.endTime ?: "08:30") }
-    var room by rememberSaveable { mutableStateOf(scheduleToEdit?.room ?: "") }
-    var teacher by rememberSaveable { mutableStateOf(scheduleToEdit?.teacher ?: "") }
-    var note by rememberSaveable { mutableStateOf(scheduleToEdit?.note ?: "") }
+    val editKey = scheduleToEdit?.id ?: "new"
+    var subject by rememberSaveable(editKey) { mutableStateOf(scheduleToEdit?.subject ?: (availableSubjects.firstOrNull() ?: "")) }
+    var selectedDay by rememberSaveable(editKey) { mutableStateOf(scheduleToEdit?.day ?: "Senin") }
+    var startTime by rememberSaveable(editKey) { mutableStateOf(scheduleToEdit?.startTime ?: "07:00") }
+    var endTime by rememberSaveable(editKey) { mutableStateOf(scheduleToEdit?.endTime ?: "08:30") }
+    var room by rememberSaveable(editKey) { mutableStateOf(scheduleToEdit?.room ?: "") }
+    var teacher by rememberSaveable(editKey) { mutableStateOf(scheduleToEdit?.teacher ?: "") }
+    var note by rememberSaveable(editKey) { mutableStateOf(scheduleToEdit?.note ?: "") }
     var errorMessage by remember { mutableStateOf("") }
     val context = androidx.compose.ui.platform.LocalContext.current
     fun pickTime(value: String, onSelected: (String) -> Unit) {

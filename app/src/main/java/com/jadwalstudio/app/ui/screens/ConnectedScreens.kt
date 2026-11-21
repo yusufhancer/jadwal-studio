@@ -2,54 +2,407 @@ package com.jadwalstudio.app.ui.screens
 
 import androidx.compose.runtime.saveable.rememberSaveable
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.Group
+import androidx.compose.material.icons.filled.Link
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.jadwalstudio.app.R
 import com.jadwalstudio.app.data.items
 import com.jadwalstudio.app.data.strings
 import com.jadwalstudio.app.data.json
 import com.jadwalstudio.app.ui.theme.BgCream
+import com.jadwalstudio.app.ui.theme.LoraFontFamily
 import org.json.JSONObject
 
 @Composable
 fun StudioPage(title: String, onBack: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     Column(Modifier.fillMaxSize().background(BgCream).statusBarsPadding().navigationBarsPadding().imePadding()) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Kembali") }
-            Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(onClick = onBack) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, "Kembali", tint = Color(0xFF2E4841))
+            }
+            Spacer(Modifier.width(4.dp))
+            Text(
+                text = title,
+                fontSize = 20.sp,
+                fontWeight = FontWeight.Bold,
+                fontFamily = LoraFontFamily,
+                color = Color(0xFF2E4841),
+                modifier = Modifier.weight(1f)
+            )
         }
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
+        Column(
+            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(18.dp),
+                color = Color.White,
+                border = BorderStroke(1.dp, Color(0xFFE5E0D3))
+            ) {
+                Column(
+                    Modifier.fillMaxWidth().padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    content = content
+                )
+            }
+        }
     }
 }
 
 @Composable
-fun GroupHubScreen(groups: List<JSONObject>, onBack: () -> Unit, onCreate: () -> Unit,
-                   onOpen: (String) -> Unit, onJoin: (String) -> Unit, initialInvite: String = "") {
-    var code by remember(initialInvite) { mutableStateOf(initialInvite) }
-    StudioPage("Tugas Kelompok", onBack) {
-        Button(onClick = onCreate, modifier = Modifier.fillMaxWidth()) { Text("Buat Kelompok") }
-        OutlinedTextField(code, { code = it }, label = { Text("Link atau kode undangan") }, modifier = Modifier.fillMaxWidth())
-        OutlinedButton(onClick = { onJoin(code.trim()) }, enabled = code.isNotBlank(), modifier = Modifier.fillMaxWidth()) { Text("Gabung Kelompok") }
-        if (groups.isEmpty()) Text("Belum ada kelompok. Buat kelompok atau bergabung lewat undangan.")
-        groups.forEach { group ->
-            Card(onClick = { onOpen(group.getString("id")) }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp)) {
-                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(group.getString("name"), style = MaterialTheme.typography.titleMedium)
-                    Text("${group.items("members").size} anggota", style = MaterialTheme.typography.bodyMedium)
+fun GroupHubScreen(
+    groups: List<JSONObject>,
+    onBack: () -> Unit,
+    onCreate: () -> Unit,
+    onOpen: (String) -> Unit,
+    onJoin: (String) -> Unit,
+    initialInvite: String = "",
+    tasks: List<SubjectTaskItem> = emptyList(),
+    currentUserId: String = ""
+) {
+    var showJoinDialog by rememberSaveable(initialInvite) { mutableStateOf(initialInvite.isNotBlank()) }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color(0xFFF5F3ED))
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .statusBarsPadding()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 110.dp)
+        ) {
+            // Header: < Daftar Kelompok (FigCraft 1302)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(onClick = onBack) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = "Kembali",
+                        tint = Color(0xFF2E4841),
+                        modifier = Modifier.size(24.dp)
+                    )
+                }
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = "Daftar Kelompok",
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.Bold,
+                    fontFamily = LoraFontFamily,
+                    color = Color(0xFF2E4841)
+                )
+            }
+
+            Spacer(modifier = Modifier.height(6.dp))
+
+            // Hero Card: Kolaborasi Kelompok (FigCraft 1307)
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp),
+                color = Color.White,
+                border = BorderStroke(1.dp, Color(0xFFE5E0D3))
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Kolaborasi Kelompok",
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.Bold,
+                                fontFamily = LoraFontFamily,
+                                color = Color(0xFF2E4841)
+                            )
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text(
+                                text = "Kelola tim belajar, bagikan tugas, dan pantau progres bersama dalam satu ruang.",
+                                fontSize = 12.sp,
+                                lineHeight = 17.sp,
+                                color = Color(0xFF5C5648)
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Image(
+                            painter = painterResource(id = R.drawable.ilustrasi_tugas_kelompok),
+                            contentDescription = "Kolaborasi Kelompok",
+                            modifier = Modifier.size(92.dp),
+                            contentScale = ContentScale.Fit
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(14.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Button(
+                            onClick = onCreate,
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(42.dp),
+                            shape = RoundedCornerShape(10.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF4F7366)),
+                            contentPadding = PaddingValues(horizontal = 8.dp)
+                        ) {
+                            Text(
+                                text = "+ Buat Kelompok",
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White,
+                                maxLines = 1
+                            )
+                        }
+
+                        Surface(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(42.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .border(1.dp, Color(0xFF4F7366), RoundedCornerShape(10.dp))
+                                .clickable { showJoinDialog = true },
+                            color = Color(0xFFF5F3ED),
+                            shape = RoundedCornerShape(10.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxSize(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Link,
+                                    contentDescription = null,
+                                    tint = Color(0xFF2E4841),
+                                    modifier = Modifier.size(15.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = "Gabung via Kode",
+                                    fontSize = 12.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color(0xFF2E4841),
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(20.dp))
+
+            Text(
+                text = "KELOMPOK SAYA (${groups.size})",
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 0.6.sp,
+                color = Color(0xFF5C5648)
+            )
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            if (groups.isEmpty()) {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp),
+                    color = Color.White,
+                    border = BorderStroke(1.dp, Color(0xFFE5E0D3))
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text(
+                            text = "Belum Ada Kelompok",
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold,
+                            fontFamily = LoraFontFamily,
+                            color = Color(0xFF2E4841)
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = "Buat kelompok baru atau gabung memakai kode undangan dari temanmu.",
+                            fontSize = 12.5.sp,
+                            color = Color(0xFF5C5648),
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                        )
+                    }
+                }
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    groups.forEach { group ->
+                        val gid = group.optString("id")
+                        val isOwner = group.optString("owner_id") == currentUserId
+                        val memberCount = group.items("members").size
+                        val groupTasks = tasks.filter { it.groupId == gid }
+                        val doneTasks = groupTasks.count { it.completed }
+                        val totalTasks = groupTasks.size
+                        val percent = if (totalTasks > 0) (doneTasks * 100) / totalTasks else 0
+                        val subjectLabel = group.optString("subject_name")
+                            .takeUnless { it.isBlank() || it == "null" }
+                            ?: groupTasks.firstOrNull()?.subject?.takeIf { it.isNotBlank() }
+                            ?: group.optString("description").takeIf { it.isNotBlank() }
+                            ?: "Kelompok"
+
+                        Surface(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(14.dp))
+                                .border(1.dp, Color(0xFFE5E0D3), RoundedCornerShape(14.dp))
+                                .clickable { onOpen(gid) },
+                            color = Color.White,
+                            shape = RoundedCornerShape(14.dp)
+                        ) {
+                            Column(modifier = Modifier.padding(16.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Surface(
+                                        color = if (isOwner) Color(0xFFE8EFEA) else Color(0xFFF0ECE5),
+                                        shape = RoundedCornerShape(6.dp)
+                                    ) {
+                                        Text(
+                                            text = subjectLabel,
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = if (isOwner) Color(0xFF2E4841) else Color(0xFF5C5648),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                        )
+                                    }
+
+                                    Surface(
+                                        color = if (isOwner) Color(0xFF4F7366) else Color(0xFFE8E2D5),
+                                        shape = CircleShape
+                                    ) {
+                                        Text(
+                                            text = if (isOwner) "Owner" else "Member",
+                                            fontSize = 10.5.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = if (isOwner) Color.White else Color(0xFF5C5648),
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
+                                        )
+                                    }
+                                }
+
+                                Spacer(modifier = Modifier.height(10.dp))
+
+                                Text(
+                                    text = group.optString("name", "Kelompok"),
+                                    fontSize = 17.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    fontFamily = LoraFontFamily,
+                                    color = Color(0xFF2E4841)
+                                )
+
+                                Spacer(modifier = Modifier.height(10.dp))
+
+                                LinearProgressIndicator(
+                                    progress = { if (totalTasks > 0) doneTasks.toFloat() / totalTasks.toFloat() else 0f },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(6.dp)
+                                        .clip(CircleShape),
+                                    color = Color(0xFF4F7366),
+                                    trackColor = Color(0xFFE8EFEA)
+                                )
+
+                                Spacer(modifier = Modifier.height(10.dp))
+
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(
+                                            imageVector = Icons.Default.Group,
+                                            contentDescription = null,
+                                            tint = Color(0xFF6B706B),
+                                            modifier = Modifier.size(15.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text(
+                                            text = "$memberCount Anggota • $doneTasks/$totalTasks Tugas Selesai ($percent%)",
+                                            fontSize = 12.sp,
+                                            color = Color(0xFF5C5648)
+                                        )
+                                    }
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                        contentDescription = "Buka kelompok",
+                                        tint = Color(0xFF4F7366),
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
+    }
+
+    if (showJoinDialog) {
+        JoinGroupDialog(
+            initialCode = initialInvite,
+            onDismiss = { showJoinDialog = false },
+            onJoin = { code ->
+                showJoinDialog = false
+                onJoin(code)
+            }
+        )
     }
 }
 
@@ -58,13 +411,14 @@ fun ConnectedGroupDetail(group: JSONObject, tasks: List<JSONObject>, userId: Str
                          onAddTask: () -> Unit, onTask: (String) -> Unit, onMembers: () -> Unit,
                          onInvite: () -> Unit, onLogs: () -> Unit,
                          onTransferOwnership: () -> Unit = {},
+                         onAllTasks: () -> Unit = {},
                          onDashboard: () -> Unit = {}, onTasks: () -> Unit = {}, onSchedule: () -> Unit = {},
                          showBottomBar: Boolean = true) {
     val owner = group.items("members").firstOrNull { it.optString("id") == group.optString("owner_id") }
     GroupDetailScreen(
         groupName = group.optString("name", "Kelompok"),
         tasks = tasks.map { GroupTaskItem(it.optString("id"), it.optString("title"), it.optString("deadline"), it.optString("status")) },
-        onNavigateBack = onBack, onNavigateToMembers = onMembers, onNavigateToInviteLink = onInvite,
+        onNavigateBack = onBack, onNavigateToAllGroupTasks = onAllTasks, onNavigateToMembers = onMembers, onNavigateToInviteLink = onInvite,
         onNavigateToLogs = onLogs, onNavigateToTransferOwnership = onTransferOwnership,
         onNavigateToDashboard = onDashboard, onNavigateToTasks = onTasks,
         onNavigateToSchedule = onSchedule, onAddTask = onAddTask, onOpenTask = onTask,
@@ -72,17 +426,20 @@ fun ConnectedGroupDetail(group: JSONObject, tasks: List<JSONObject>, userId: Str
         createdDate = runCatching {
             val ts = group.optLong("created_at")
             if (ts > 0) java.text.SimpleDateFormat("d MMM yyyy", java.util.Locale("id", "ID")).format(java.util.Date(ts * 1000))
-            else group.optString("created_at", "28 Agustus 2026")
-        }.getOrDefault("28 Agustus 2026"),
+            else group.optString("created_at").takeIf { it.isNotBlank() && it != "null" }?.take(10) ?: "Kelompok Aktif"
+        }.getOrDefault("Kelompok Aktif"),
         isOwner = group.optString("owner_id") == userId,
         showBottomBar = showBottomBar)
 }
 
 @Composable
 fun ConnectedMembersScreen(group: JSONObject, userId: String, onBack: () -> Unit, onInvite: () -> Unit = {}, onTransferOwnership: () -> Unit = {}, onRemove: (String) -> Unit) {
+    val ownerId = group.optString("owner_id")
+    val isCurrentUserOwner = ownerId == userId
     val memberList = group.items("members").map { m ->
-        val isSelf = m.optString("id") == userId
-        val isOwner = m.optString("role").equals("owner", ignoreCase = true) || group.optString("owner_id") == m.optString("id")
+        val mid = m.optString("id")
+        val isSelf = mid == userId
+        val isOwner = if (ownerId.isNotBlank()) mid == ownerId else m.optString("role").equals("owner", ignoreCase = true)
         val displayName = if (isSelf) "${m.optString("name", "User")} (Kamu)" else m.optString("name", "User")
         Pair(displayName, if (isOwner) "Owner" else "Member")
     }
@@ -98,21 +455,188 @@ fun ConnectedMembersScreen(group: JSONObject, userId: String, onBack: () -> Unit
         },
         onNavigateBack = onBack,
         onNavigateToInvite = onInvite,
-        onNavigateToTransferOwnership = onTransferOwnership
+        onNavigateToTransferOwnership = onTransferOwnership,
+        canManageMembers = isCurrentUserOwner
     )
 }
 
 @Composable
 fun ConnectedInviteScreen(link: String, onBack: () -> Unit, onGenerate: () -> Unit, onShare: () -> Unit, onCopy: () -> Unit) {
     var confirm by remember { mutableStateOf(false) }
-    StudioPage("Link Undangan", onBack) {
-        Text("Link berlaku hingga owner membuat link baru. Hanya anggota yang bergabung dengan undangan valid dapat membuka kelompok.")
-        if (link.isNotBlank()) {
-            OutlinedTextField(link, {}, readOnly = true, modifier = Modifier.fillMaxWidth(), label = { Text("Link aktif") })
-            Button(onClick = onShare, modifier = Modifier.fillMaxWidth()) { Text("Bagikan Link") }
-            OutlinedButton(onClick = onCopy, modifier = Modifier.fillMaxWidth()) { Text("Salin Link") }
-        } else Text("Buat link undangan baru untuk dibagikan. Link lama tetap berlaku sampai kamu menggantinya.")
-        OutlinedButton(onClick = { confirm = true }, modifier = Modifier.fillMaxWidth()) { Text("Buat Link Baru") }
+    var copied by remember(link) { mutableStateOf(false) }
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color(0xFFF5F3ED))
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .padding(bottom = 32.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 12.dp)
+            ) {
+                IconButton(
+                    onClick = onBack,
+                    modifier = Modifier.align(Alignment.CenterStart)
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = "Kembali",
+                        tint = Color(0xFF2E4841),
+                        modifier = Modifier.size(24.dp)
+                    )
+                }
+                Text(
+                    text = "Invite Link",
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Bold,
+                    fontFamily = LoraFontFamily,
+                    color = Color(0xFF2E4841),
+                    modifier = Modifier.align(Alignment.Center)
+                )
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 24.dp),
+                shape = RoundedCornerShape(24.dp),
+                colors = CardDefaults.cardColors(containerColor = Color.White),
+                border = BorderStroke(1.dp, Color(0xFFE5E0D3))
+            ) {
+                Column(modifier = Modifier.padding(20.dp)) {
+                    Text(
+                        text = "Invite Link Kelompok",
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = LoraFontFamily,
+                        color = Color(0xFF1F2925)
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = "Bagikan link di bawah untuk mengundang teman bergabung ke kelompok belajar Anda.",
+                        fontSize = 12.5.sp,
+                        color = Color(0xFF7A8680),
+                        lineHeight = 17.sp
+                    )
+
+                    Spacer(modifier = Modifier.height(16.dp))
+
+                    if (link.isNotBlank()) {
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(14.dp),
+                            color = Color(0xFFF7F5F0),
+                            border = BorderStroke(1.dp, Color(0xFFE5E0D3))
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = link,
+                                    fontSize = 12.sp,
+                                    color = Color(0xFF333333),
+                                    fontWeight = FontWeight.Medium,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Surface(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .clickable { copied = true; onCopy() },
+                                    color = if (copied) Color(0xFF3F6B43) else Color(0xFF4F7366)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.ContentCopy,
+                                            contentDescription = "Salin",
+                                            tint = Color.White,
+                                            modifier = Modifier.size(13.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text(
+                                            text = if (copied) "Tersalin!" else "Salin",
+                                            color = Color.White,
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(14.dp))
+
+                        Button(
+                            onClick = onShare,
+                            modifier = Modifier.fillMaxWidth().height(46.dp),
+                            shape = RoundedCornerShape(14.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF4F7366))
+                        ) {
+                            Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("Bagikan Link Undangan", fontWeight = FontWeight.Bold)
+                        }
+                    } else {
+                        Text(
+                            text = "Belum ada link undangan aktif. Buat link baru agar temanmu bisa bergabung.",
+                            fontSize = 12.5.sp,
+                            color = Color(0xFF5C5648)
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    OutlinedButton(
+                        onClick = { confirm = true },
+                        modifier = Modifier.fillMaxWidth().height(46.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(1.dp, Color(0xFF4F7366))
+                    ) {
+                        Icon(Icons.Default.Refresh, contentDescription = null, tint = Color(0xFF2E4841), modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Buat Link Baru", color = Color(0xFF2E4841), fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 24.dp),
+                shape = RoundedCornerShape(18.dp),
+                colors = CardDefaults.cardColors(containerColor = Color.White),
+                border = BorderStroke(1.dp, Color(0xFFE5E0D3))
+            ) {
+                Text(
+                    text = "Link berlaku hingga owner membuat link baru. Bagikan hanya kepada anggota yang ingin kamu undang ke kelompok.",
+                    fontSize = 12.sp,
+                    color = Color(0xFF5C5648),
+                    lineHeight = 18.sp,
+                    modifier = Modifier.padding(16.dp)
+                )
+            }
+        }
     }
     if (confirm) AlertDialog(onDismissRequest = { confirm = false }, title = { Text("Ganti link undangan?") },
         text = { Text("Link sebelumnya akan langsung tidak berlaku.") },
@@ -123,51 +647,384 @@ fun ConnectedInviteScreen(link: String, onBack: () -> Unit, onGenerate: () -> Un
 @Composable
 fun ConnectedTaskEditor(task: JSONObject, group: JSONObject?, userId: String, onBack: () -> Unit,
                         onSave: (JSONObject, String?, String?) -> Unit, onOpenAttachment: (String) -> Unit,
-                        onDelete: () -> Unit) {
-    var status by rememberSaveable(task.getString("id")) { mutableStateOf(task.getString("status")) }
-    var description by rememberSaveable(task.getString("id")) { mutableStateOf(task.optString("description")) }
-    var notes by rememberSaveable(task.getString("id")) { mutableStateOf(task.optString("notes")) }
-    var assignees by rememberSaveable(task.getString("id")) { mutableStateOf(task.strings("assigneeIds").toList()) }
-    var attachment by rememberSaveable { mutableStateOf<String?>(null) }
-    var attachmentName by rememberSaveable { mutableStateOf<String?>(null) }
+                        onDelete: () -> Unit,
+                        localAttachment: JSONObject? = null,
+                        localAttachments: List<JSONObject> = emptyList(),
+                        onPreviewAttachment: ((String?, Long, String?) -> Unit)? = null,
+                        onSaveMulti: ((JSONObject, List<TaskAttachmentItem>) -> Unit)? = null,
+                        onDeleteLocalAttachment: ((String) -> Unit)? = null) {
+    val taskIdKey = task.optString("id")
+    var status by rememberSaveable(taskIdKey) { mutableStateOf(task.optString("status", "To Do").ifBlank { "To Do" }) }
+    var description by rememberSaveable(taskIdKey) { mutableStateOf(task.optString("description")) }
+    var notes by rememberSaveable(taskIdKey) { mutableStateOf(task.optString("notes")) }
+    val initialAssignees = task.strings("assigneeIds").ifEmpty {
+        if (userId.isNotBlank()) listOf(userId) else emptyList()
+    }
+    var assignees by rememberSaveable(taskIdKey) { mutableStateOf(initialAssignees) }
+    var queuedAttachments by remember(taskIdKey) { mutableStateOf<List<TaskAttachmentItem>>(emptyList()) }
     var checkingAttachment by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
-    val canEdit = task.getString("created_by") == userId || group?.optString("owner_id") == userId || userId in task.strings("assigneeIds")
-    StudioPage("Detail Tugas", onBack) {
-        Text(task.getString("title"), style = MaterialTheme.typography.headlineSmall)
-        Text(task.getString("subject"), style = MaterialTheme.typography.bodyMedium)
-        Text(com.jadwalstudio.app.utils.TaskDateUtils.getDueStatusLabel(task.optString("deadline"), completed = task.getString("status") == "Done"))
-        Text("Status", style = MaterialTheme.typography.titleMedium)
-        listOf("To Do", "In Progress", "Review", "Done").forEach { option ->
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                RadioButton(selected = status == option, onClick = { status = option }, enabled = canEdit)
-                Text(option)
-            }
-        }
-        OutlinedTextField(description, { description = it }, label = { Text("Deskripsi tugas") }, readOnly = !canEdit, modifier = Modifier.fillMaxWidth(), minLines = 3)
-        OutlinedTextField(notes, { notes = it }, label = { Text("Catatan pengerjaan") }, readOnly = !canEdit, modifier = Modifier.fillMaxWidth(), minLines = 3)
-        if (group != null) {
-            Text("Ditugaskan kepada", style = MaterialTheme.typography.titleMedium)
-            group.items("members").forEach { member ->
-                val id = member.getString("id")
+    val createdBy = task.optString("created_by")
+    val canEdit = if (group == null) {
+        createdBy.isBlank() || createdBy == userId
+    } else {
+        createdBy.isBlank() || createdBy == userId || group.optString("owner_id") == userId || userId in task.strings("assigneeIds")
+    }
+    val deadlineText = com.jadwalstudio.app.utils.TaskDateUtils.getDueStatusLabel(
+        task.optString("deadline"),
+        completed = status == "Done"
+    )
+    val canSave = (group == null || assignees.isNotEmpty() || group.items("members").isEmpty()) && !checkingAttachment
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color(0xFFF5F3ED))
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .imePadding()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(id in assignees, { checked -> assignees = if (checked) assignees + id else assignees - id }, enabled = canEdit)
-                    Text(member.getString("name"), modifier = Modifier.weight(1f))
+                    IconButton(onClick = onBack) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = "Kembali",
+                            tint = Color(0xFF2E4841),
+                            modifier = Modifier.size(24.dp)
+                        )
+                    }
+                    Spacer(Modifier.width(4.dp))
+                    Text(
+                        text = "Detail Tugas",
+                        fontSize = 21.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = LoraFontFamily,
+                        color = Color(0xFF2E4841)
+                    )
+                }
+                if (canEdit) {
+                    IconButton(onClick = { confirmDelete = true }) {
+                        Icon(
+                            imageVector = Icons.Default.Delete,
+                            contentDescription = "Hapus Tugas",
+                            tint = Color(0xFFD9534F),
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
                 }
             }
+
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(18.dp),
+                color = Color.White,
+                border = BorderStroke(1.dp, Color(0xFFE5E0D3))
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        val subj = task.optString("subject")
+                        if (subj.isNotBlank()) {
+                            Surface(color = Color(0xFFE8EFEA), shape = RoundedCornerShape(6.dp)) {
+                                Text(
+                                    text = subj,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color(0xFF2E4841),
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                )
+                            }
+                        }
+                        Surface(
+                            color = if (group != null) Color(0xFFF0ECE5) else Color(0xFFF3EFE6),
+                            shape = RoundedCornerShape(6.dp)
+                        ) {
+                            Text(
+                                text = if (group != null) group.optString("name", "Kelompok") else "Individu",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Color(0xFF5C5648),
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                            )
+                        }
+                    }
+
+                    Spacer(Modifier.height(10.dp))
+
+                    Text(
+                        text = task.optString("title", "Tugas"),
+                        fontSize = 19.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = LoraFontFamily,
+                        color = Color(0xFF1F2925)
+                    )
+
+                    Spacer(Modifier.height(8.dp))
+
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Default.Schedule,
+                            contentDescription = null,
+                            tint = Color(0xFF5C5648),
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        val rawDeadline = task.optString("deadline")
+                        Text(
+                            text = if (rawDeadline.isNotBlank() && !rawDeadline.equals(deadlineText, ignoreCase = true)) "$rawDeadline • $deadlineText" else deadlineText,
+                            fontSize = 12.5.sp,
+                            color = Color(0xFF5C5648),
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
+                }
+            }
+
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(18.dp),
+                color = Color.White,
+                border = BorderStroke(1.dp, Color(0xFFE5E0D3))
+            ) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = "Status Pengerjaan",
+                        fontSize = 13.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFF2E4841)
+                    )
+                    val statusOptions = listOf("To Do", "In Progress", "Review", "Done")
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        statusOptions.forEach { option ->
+                            val selected = status == option
+                            Surface(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(38.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .let { m -> if (canEdit) m.clickable { status = option } else m },
+                                color = if (selected) Color(0xFF4F7366) else Color(0xFFF5F3ED),
+                                shape = RoundedCornerShape(10.dp),
+                                border = BorderStroke(1.dp, if (selected) Color(0xFF4F7366) else Color(0xFFE5E0D3))
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Text(
+                                        text = option,
+                                        fontSize = 11.5.sp,
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                        color = if (selected) Color.White else Color(0xFF444444),
+                                        maxLines = 1
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    OutlinedTextField(
+                        value = description,
+                        onValueChange = { description = it },
+                        label = { Text("Deskripsi tugas") },
+                        readOnly = !canEdit,
+                        modifier = Modifier.fillMaxWidth(),
+                        minLines = 3,
+                        shape = RoundedCornerShape(12.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = Color(0xFF4F7366),
+                            unfocusedBorderColor = Color(0xFFD6CEBF)
+                        )
+                    )
+                    OutlinedTextField(
+                        value = notes,
+                        onValueChange = { notes = it },
+                        label = { Text("Catatan / Tautan (URL)") },
+                        placeholder = { Text("Tulis catatan atau tempel link Google Drive/dokumen") },
+                        readOnly = !canEdit,
+                        modifier = Modifier.fillMaxWidth(),
+                        minLines = 2,
+                        shape = RoundedCornerShape(12.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = Color(0xFF4F7366),
+                            unfocusedBorderColor = Color(0xFFD6CEBF)
+                        )
+                    )
+                }
+            }
+
+            if (group != null) {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(18.dp),
+                    color = Color.White,
+                    border = BorderStroke(1.dp, Color(0xFFE5E0D3))
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Text(
+                            text = "Ditugaskan Kepada",
+                            fontSize = 13.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFF2E4841)
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        group.items("members").forEach { member ->
+                            val id = member.optString("id")
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Checkbox(id in assignees, { checked -> assignees = if (checked) assignees + id else assignees - id }, enabled = canEdit)
+                                Text(member.optString("name", "Anggota"), modifier = Modifier.weight(1f), color = Color(0xFF2D312E))
+                            }
+                        }
+                    }
+                }
+            }
+
+            task.items("attachments").forEach { file ->
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .border(1.dp, Color(0xFFD2E2D9), RoundedCornerShape(14.dp))
+                        .clickable {
+                            if (onPreviewAttachment != null) onPreviewAttachment(file.optString("name"), file.optLong("size", 0L), null)
+                            else onOpenAttachment(file.optString("id"))
+                        },
+                    color = Color(0xFFE8EFEA),
+                    shape = RoundedCornerShape(14.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                            Icon(Icons.Default.Description, contentDescription = null, tint = Color(0xFF2E4841), modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text(file.optString("name", "Lampiran"), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF2E4841), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Default.Visibility, contentDescription = null, tint = Color(0xFF4F7366), modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("Pratinjau", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFF4F7366))
+                        }
+                    }
+                }
+            }
+            val savedLocalList = if (localAttachments.isNotEmpty()) localAttachments else listOfNotNull(localAttachment)
+            if (task.items("attachments").isEmpty() && savedLocalList.isNotEmpty()) {
+                savedLocalList.forEach { localItem ->
+                    val localAttId = localItem.optString("id")
+                    val localName = localItem.optString("name", "Lampiran Tugas")
+                    val localSize = localItem.optLong("size", 0L)
+                    val localUri = localItem.optString("fileUri").takeIf { it.isNotBlank() }
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
+                            .border(1.dp, Color(0xFFD2E2D9), RoundedCornerShape(14.dp))
+                            .clickable { onPreviewAttachment?.invoke(localName, localSize, localUri) ?: onOpenAttachment(localAttId.ifBlank { taskIdKey }) },
+                        color = Color(0xFFE8EFEA),
+                        shape = RoundedCornerShape(14.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                                Icon(Icons.Default.Description, contentDescription = null, tint = Color(0xFF2E4841), modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(8.dp))
+                                Text(localName, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF2E4841), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Default.Visibility, contentDescription = null, tint = Color(0xFF4F7366), modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text("Pratinjau", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFF4F7366))
+                                if (canEdit && onDeleteLocalAttachment != null && localAttId.isNotBlank()) {
+                                    Spacer(Modifier.width(8.dp))
+                                    IconButton(
+                                        onClick = { onDeleteLocalAttachment(localAttId) },
+                                        modifier = Modifier.size(24.dp)
+                                    ) {
+                                        Icon(
+                                            Icons.Default.Close,
+                                            contentDescription = "Hapus lampiran",
+                                            tint = Color(0xFFB04A4A),
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            if (canEdit) {
+                TaskAttachmentPicker(
+                    attachments = queuedAttachments,
+                    onChecking = { checkingAttachment = it },
+                    onAddAttachments = { added ->
+                        val existingUris = queuedAttachments.mapNotNull { it.uri }.toSet()
+                        queuedAttachments = queuedAttachments + added.filter { it.uri !in existingUris }
+                    },
+                    onRemoveAttachment = { item ->
+                        queuedAttachments = queuedAttachments.filterNot { it.id == item.id && it.uri == item.uri }
+                    },
+                    onPreviewItem = if (onPreviewAttachment != null) {
+                        { item -> onPreviewAttachment(item.name, item.sizeBytes, item.uri) }
+                    } else null
+                )
+                Button(
+                    onClick = {
+                        val payload = json("status" to status, "description" to description, "notes" to notes, "assigneeIds" to assignees.toList())
+                        if (onSaveMulti != null) {
+                            onSaveMulti(payload, queuedAttachments)
+                        } else {
+                            val first = queuedAttachments.firstOrNull()
+                            onSave(payload, first?.uri, first?.name)
+                        }
+                    },
+                    enabled = canSave,
+                    modifier = Modifier.fillMaxWidth().height(50.dp),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color(0xFF4F7366),
+                        contentColor = Color.White
+                    )
+                ) {
+                    Text("Simpan Perubahan", fontSize = 14.5.sp, fontWeight = FontWeight.Bold)
+                }
+            } else {
+                Text(
+                    text = "Kamu dapat melihat tugas ini. Perubahan tersedia untuk owner, pembuat, atau anggota yang ditugaskan.",
+                    fontSize = 12.5.sp,
+                    color = Color(0xFF5C5648)
+                )
+            }
         }
-        task.items("attachments").forEach { file ->
-            OutlinedButton(onClick = { onOpenAttachment(file.getString("id")) }, modifier = Modifier.fillMaxWidth()) { Text(file.getString("name")) }
-        }
-        if (canEdit) {
-            TaskAttachmentPicker(attachment, attachmentName, { uri, name -> attachment = uri; attachmentName = name }, onChecking = { checkingAttachment = it })
-            Button(onClick = { onSave(json("status" to status, "description" to description, "notes" to notes, "assigneeIds" to assignees.toList()), attachment, attachmentName) },
-                enabled = assignees.isNotEmpty() && !checkingAttachment, modifier = Modifier.fillMaxWidth()) { Text("SIMPAN PERUBAHAN") }
-            TextButton(onClick = { confirmDelete = true }) { Text("Hapus Tugas", color = MaterialTheme.colorScheme.error) }
-        } else Text("Kamu dapat melihat tugas ini. Perubahan tersedia untuk owner, pembuat, atau anggota yang ditugaskan.")
     }
     if (confirmDelete) AlertDialog(onDismissRequest = { confirmDelete = false }, title = { Text("Hapus tugas?") },
         text = { Text("Tugas dan seluruh lampirannya akan dihapus.") },
-        confirmButton = { TextButton(onClick = { confirmDelete = false; onDelete() }) { Text("Hapus") } },
+        confirmButton = { TextButton(onClick = { confirmDelete = false; onDelete() }) { Text("Hapus", color = Color(0xFFD9534F)) } },
         dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Batal") } })
 }

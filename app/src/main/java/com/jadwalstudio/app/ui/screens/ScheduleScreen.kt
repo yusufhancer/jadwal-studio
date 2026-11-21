@@ -2,7 +2,9 @@ package com.jadwalstudio.app.ui.screens
 
 import com.jadwalstudio.app.ui.theme.LoraFontFamily
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -157,9 +159,21 @@ fun ScheduleScreen(
     var viewMode by rememberSaveable { mutableStateOf(ScheduleViewMode.MINGGUAN) }
 
     // Hari Pelajaran Lengkap (Senin s/d Minggu, PRD 1.5 BR-18)
-    val days = listOf("Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu")
-    val currentDaySchedules = scheduleList.filter { it.day.equals(selectedDay, ignoreCase = true) }
-        .sortedBy { it.startTime }
+    val days = remember { listOf("Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu") }
+    val currentDaySchedules = remember(scheduleList, selectedDay) {
+        scheduleList.filter { it.day.equals(selectedDay, ignoreCase = true) }
+            .sortedBy { it.startTime }
+    }
+    val lessonDaySet = remember(scheduleList) {
+        scheduleList.map { it.day.lowercase(Locale.ROOT) }.toSet()
+    }
+    val eventDateSet = remember(eventList) {
+        eventList.map { it.eventDate }.toSet()
+    }
+    val deadlineDateSet = remember(taskDeadlineList) {
+        val dateRegex = Regex("\\d{4}-\\d{2}-\\d{2}")
+        taskDeadlineList.mapNotNull { dateRegex.find(it.deadlineTime)?.value ?: it.deadlineTime.take(10).takeIf(String::isNotBlank) }.toSet()
+    }
 
     var scheduleToDelete by remember { mutableStateOf<ScheduleItem?>(null) }
 
@@ -303,15 +317,14 @@ fun ScheduleScreen(
             AnimatedContent(
                 targetState = viewMode,
                 transitionSpec = {
-                    val toCalendar = targetState == ScheduleViewMode.KALENDER
-                    (slideInHorizontally(tween(300, easing = schEasing)) { if (toCalendar) it / 2 else -it / 2 } +
-                        fadeIn(tween(260, easing = schEasing))) togetherWith
-                        (slideOutHorizontally(tween(260, easing = schEasing)) { if (toCalendar) -it / 3 else it / 3 } +
-                            fadeOut(tween(200)))
+                    (fadeIn(tween(180, easing = androidx.compose.animation.core.FastOutSlowInEasing)) togetherWith
+                        fadeOut(tween(140, easing = androidx.compose.animation.core.FastOutSlowInEasing))) using
+                        SizeTransform(clip = false) { _, _ -> snap() }
                 },
                 label = "schedule_view_mode"
             ) { currentMode ->
             if (currentMode == ScheduleViewMode.MINGGUAN) {
+                Column(modifier = Modifier.fillMaxWidth()) {
                 // Day Selector Pills (Senin s/d Minggu - FigCraft Node 540)
                 Row(
                     modifier = Modifier
@@ -348,7 +361,7 @@ fun ScheduleScreen(
 
                 // Section Title (FigCraft Node 2410)
                 Text(
-                    text = "Jadwal Pelajaran — $selectedDay",
+                    text = "Jadwal Pelajaran $selectedDay",
                     fontSize = 17.sp,
                     fontWeight = FontWeight.Bold,
                     fontFamily = LoraFontFamily,
@@ -533,7 +546,9 @@ fun ScheduleScreen(
                         )
                     }
                 }
+                }
             } else {
+                Column(modifier = Modifier.fillMaxWidth()) {
                 // ==========================================
                 // KONTEN TAMPILAN 2: KALENDER BULANAN (Node 1071)
                 // ==========================================
@@ -645,14 +660,12 @@ fun ScheduleScreen(
                                         val isSelected = thisDateStr == selectedCalendarDate
 
                                         // Indikator Event Dots (Green = Pelajaran, Blue = Event Grup, Red = Deadline)
-                                        val hasLessons = scheduleList.any {
-                                            val dayName = when (dayCol) {
-                                                0 -> "Senin"; 1 -> "Selasa"; 2 -> "Rabu"; 3 -> "Kamis"; 4 -> "Jumat"; 5 -> "Sabtu"; else -> "Minggu"
-                                            }
-                                            it.day.equals(dayName, ignoreCase = true)
+                                        val dayName = when (dayCol) {
+                                            0 -> "senin"; 1 -> "selasa"; 2 -> "rabu"; 3 -> "kamis"; 4 -> "jumat"; 5 -> "sabtu"; else -> "minggu"
                                         }
-                                        val hasEvents = eventList.any { it.eventDate == thisDateStr }
-                                        val hasDeadlines = taskDeadlineList.any { it.deadlineTime.contains(thisDateStr) }
+                                        val hasLessons = dayName in lessonDaySet
+                                        val hasEvents = thisDateStr in eventDateSet
+                                        val hasDeadlines = thisDateStr in deadlineDateSet
 
                                         Column(
                                             modifier = Modifier
@@ -931,7 +944,7 @@ fun ScheduleScreen(
                                                 shape = RoundedCornerShape(6.dp)
                                             ) {
                                                 Text(
-                                                    text = "Tugas",
+                                                    text = "Deadline",
                                                     fontSize = 11.sp,
                                                     fontWeight = FontWeight.Bold,
                                                     color = SchRedDeadline,
@@ -944,6 +957,7 @@ fun ScheduleScreen(
                             }
                         }
                     }
+                }
                 }
             }
             }

@@ -2,6 +2,7 @@ package com.jadwalstudio.app.ui.screens
 
 import com.jadwalstudio.app.ui.theme.LoraFontFamily
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -42,8 +43,10 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Group
+import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -116,6 +119,7 @@ fun TaskScreen(
     onNavigateToSubjectDetail: (String) -> Unit = {},
     onNavigateToGroupDetail: () -> Unit = {},
     onNavigateToAddTaskChoice: () -> Unit = {},
+    onDownloadAttachment: ((SubjectTaskItem) -> Unit)? = null,
     onLogout: () -> Unit = {},
     showBottomBar: Boolean = true
 ) {
@@ -124,6 +128,7 @@ fun TaskScreen(
     var showAddSubjectDialog by rememberSaveable { mutableStateOf(false) }
     var showJoinGroupDialog by rememberSaveable { mutableStateOf(false) }
     var subjectToDelete by remember { mutableStateOf<String?>(null) }
+    var selectedTaskForPreview by remember { mutableStateOf<SubjectTaskItem?>(null) }
 
     Box(
         modifier = Modifier
@@ -183,14 +188,18 @@ fun TaskScreen(
 
             // 4. Filter Tugas berdasarkan tab terpilih, otomatis terurut sisa waktu terdekat
             val filterEasing = remember { CubicBezierEasing(0.22f, 1f, 0.36f, 1f) }
+            val subjectCounts = remember(tasks) {
+                tasks.filter { !it.isGroup && !it.completed }.groupingBy { it.subject.lowercase() }.eachCount()
+            }
+            val groupTaskCounts = remember(tasks) {
+                tasks.mapNotNull { it.groupId }.groupingBy { it }.eachCount()
+            }
             AnimatedContent(
                 targetState = selectedFilterIndex,
                 transitionSpec = {
-                    val forward = targetState >= initialState
-                    (slideInHorizontally(tween(260, easing = filterEasing)) { if (forward) it / 3 else -it / 3 } +
-                        fadeIn(tween(240, easing = filterEasing))) togetherWith
-                        (slideOutHorizontally(tween(220, easing = filterEasing)) { if (forward) -it / 4 else it / 4 } +
-                            fadeOut(tween(180)))
+                    (fadeIn(tween(160, easing = androidx.compose.animation.core.FastOutSlowInEasing)) togetherWith
+                        fadeOut(tween(120, easing = androidx.compose.animation.core.FastOutSlowInEasing))) using
+                        SizeTransform(clip = false) { _, _ -> androidx.compose.animation.core.snap() }
                 },
                 label = "task_filter_transition"
             ) { filterIdx ->
@@ -203,6 +212,7 @@ fun TaskScreen(
                 TaskDateUtils.sortTasksByPriorityAndDueDate(base)
             }
 
+            Column(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.fillMaxWidth()) {
             // Area Konten: Jika belum ada mata pelajaran, tampilkan empty state ilustrasi dan tombol sesuai PRD
             if (subjectList.isEmpty() && filterIdx == 0 && tasks.isEmpty()) {
@@ -306,7 +316,7 @@ fun TaskScreen(
                         subjectList.forEach { subject ->
                             SubjectCardItem(
                                 subjectName = subject,
-                                taskCount = tasks.count { !it.isGroup && !it.completed && it.subject.equals(subject, ignoreCase = true) },
+                                taskCount = subjectCounts[subject.lowercase()] ?: 0,
                                 onClick = {
                                     onNavigateToSubjectDetail(subject)
                                 },
@@ -340,7 +350,11 @@ fun TaskScreen(
                         }
                     } else {
                         filteredTasks.forEach { task ->
-                            TaskRowCard(task = task, onClick = { onOpenTask(task.id) })
+                            TaskRowCard(
+                                task = task,
+                                onClick = { onOpenTask(task.id) },
+                                onPreviewAttachment = { selectedTaskForPreview = task }
+                            )
                         }
                     }
                 }
@@ -366,7 +380,7 @@ fun TaskScreen(
                                 Spacer(Modifier.width(12.dp))
                                 Column(Modifier.weight(1f)) {
                                     Text(name, fontWeight = FontWeight.SemiBold, color = TaskTitleDark)
-                                    Text("${tasks.count { it.groupId == id }} tugas", fontSize = 12.sp, color = TaskChipInactiveText)
+                                    Text("${groupTaskCounts[id] ?: 0} tugas", fontSize = 12.sp, color = TaskChipInactiveText)
                                 }
                                 Icon(Icons.AutoMirrored.Filled.ArrowForwardIos, contentDescription = null,
                                     modifier = Modifier.size(16.dp), tint = TaskHeaderGreen)
@@ -382,6 +396,7 @@ fun TaskScreen(
                 TextButton(onClick = { showJoinGroupDialog = true }, modifier = Modifier.fillMaxWidth()) {
                     Text("Gabung dengan kode undangan", color = TaskHeaderGreen)
                 }
+            }
             }
             }
             }
@@ -440,6 +455,14 @@ fun TaskScreen(
                 onJoin = { code ->
                     onJoinGroupWithCode(code) { showJoinGroupDialog = false }
                 }
+            )
+        }
+
+        if (selectedTaskForPreview != null) {
+            TaskImagePreviewDialog(
+                task = selectedTaskForPreview!!,
+                onDismiss = { selectedTaskForPreview = null },
+                onDownloadAttachment = onDownloadAttachment
             )
         }
 
@@ -575,7 +598,11 @@ private fun SubjectCardItem(
 
 // ---------------- TASK ROW CARD ----------------
 @Composable
-private fun TaskRowCard(task: SubjectTaskItem, onClick: () -> Unit) {
+private fun TaskRowCard(
+    task: SubjectTaskItem,
+    onClick: () -> Unit,
+    onPreviewAttachment: (() -> Unit)? = null
+) {
     Card(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
@@ -656,6 +683,36 @@ private fun TaskRowCard(task: SubjectTaskItem, onClick: () -> Unit) {
                         fontWeight = FontWeight.Bold,
                         color = if (!task.completed && TaskDateUtils.getDaysRemaining(task.due) < 0) Color(0xFFD9534F) else Color(0xFF666666)
                     )
+                }
+                val hasUrl = remember(task.description, task.notes) {
+                    task.description.contains("http://") || task.description.contains("https://") ||
+                        task.notes.contains("http://") || task.notes.contains("https://")
+                }
+                val attList = task.effectiveAttachments()
+                if (attList.isNotEmpty() || hasUrl) {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(Color(0xFFE8EFEA))
+                            .clickable { onPreviewAttachment?.invoke() }
+                            .padding(horizontal = 8.dp, vertical = 3.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Description,
+                            contentDescription = "Lampiran",
+                            tint = TaskHeaderGreen,
+                            modifier = Modifier.size(12.dp)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = "${attList.size.coerceAtLeast(1)} Lampiran ›",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = TaskHeaderGreen
+                        )
+                    }
                 }
             }
         }
@@ -815,13 +872,14 @@ fun AddSubjectDialog(
     }
 }
 
-// ---------------- DIALOG GABUNG KELOMPOK DENGAN KODE ----------------
+// ---------------- DIALOG GABUNG KELOMPOK DENGAN KODE (FigCraft Node 1374) ----------------
 @Composable
 fun JoinGroupDialog(
+    initialCode: String = "",
     onDismiss: () -> Unit = {},
     onJoin: (String) -> Unit = {}
 ) {
-    var inviteCode by rememberSaveable { mutableStateOf("") }
+    var inviteCode by rememberSaveable(initialCode) { mutableStateOf(initialCode) }
     var errorMsg by remember { mutableStateOf("") }
 
     Dialog(
@@ -830,11 +888,17 @@ fun JoinGroupDialog(
     ) {
         Surface(
             modifier = Modifier
-                .fillMaxWidth(0.92f)
-                .clip(RoundedCornerShape(24.dp)),
+                .fillMaxWidth(0.9f)
+                .clip(RoundedCornerShape(24.dp))
+                .border(1.dp, Color(0xFFE5E0D3), RoundedCornerShape(24.dp)),
             color = Color.White
         ) {
-            Column(modifier = Modifier.padding(22.dp)) {
+            Column(
+                modifier = Modifier
+                    .verticalScroll(rememberScrollState())
+                    .padding(22.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -842,80 +906,124 @@ fun JoinGroupDialog(
                 ) {
                     Text(
                         text = "Gabung Kelompok",
-                        fontSize = 18.sp,
+                        fontSize = 20.sp,
                         fontWeight = FontWeight.Bold,
                         fontFamily = LoraFontFamily,
-                        color = TaskTitleDark
+                        color = Color(0xFF2E4841)
                     )
-                    IconButton(onClick = onDismiss, modifier = Modifier.size(24.dp)) {
+                    IconButton(onClick = onDismiss, modifier = Modifier.size(28.dp)) {
                         Icon(
                             imageVector = Icons.Default.Close,
                             contentDescription = "Tutup",
-                            tint = Color.Gray,
+                            tint = Color(0xFF5C5648),
                             modifier = Modifier.size(18.dp)
                         )
                     }
                 }
 
-                Spacer(modifier = Modifier.height(14.dp))
+                Spacer(modifier = Modifier.height(10.dp))
 
-                Text(
-                    text = "Masukkan kode undangan atau token yang dibagikan oleh ketua kelompokmu.",
-                    fontSize = 12.5.sp,
-                    color = Color(0xFF666666)
+                Image(
+                    painter = painterResource(id = R.drawable.ilustrasi_gabung_kelompok),
+                    contentDescription = "Gabung Kelompok",
+                    modifier = Modifier.size(160.dp, 150.dp)
                 )
 
-                Spacer(modifier = Modifier.height(14.dp))
+                Spacer(modifier = Modifier.height(10.dp))
+
+                Text(
+                    text = "Masukkan kode undangan 8 karakter atau tempel tautan yang dibagikan oleh Owner kelompok.",
+                    fontSize = 12.sp,
+                    lineHeight = 17.sp,
+                    color = Color(0xFF5C5648),
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                )
+
+                Spacer(modifier = Modifier.height(16.dp))
 
                 if (errorMsg.isNotEmpty()) {
                     Text(
                         text = errorMsg,
                         color = Color(0xFFD9534F),
                         fontSize = 12.sp,
-                        modifier = Modifier.padding(bottom = 8.dp)
+                        fontWeight = FontWeight.Medium,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 8.dp)
                     )
                 }
 
                 Text(
-                    text = "KODE UNDANGAN / LINK *",
+                    text = "KODE UNDANGAN / TAUTAN GRUP *",
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Color(0xFF555555)
+                    color = Color(0xFF2D312E),
+                    modifier = Modifier.fillMaxWidth()
                 )
-                Spacer(modifier = Modifier.height(4.dp))
+                Spacer(modifier = Modifier.height(6.dp))
                 OutlinedTextField(
                     value = inviteCode,
                     onValueChange = { inviteCode = it; errorMsg = "" },
-                    placeholder = { Text("Contoh: JS-PPLG-892", fontSize = 13.sp) },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Default.Link,
+                            contentDescription = null,
+                            tint = TaskHeaderGreen,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    },
+                    placeholder = { Text("Contoh: ABC123Z4 atau link undangan", fontSize = 12.5.sp, color = Color(0xFF7A8680)) },
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(14.dp),
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = TaskHeaderGreen,
-                        unfocusedBorderColor = Color(0xFFDCD6CA)
+                        unfocusedBorderColor = Color(0xFFD6CEBF),
+                        focusedContainerColor = Color(0xFFF5F3ED),
+                        unfocusedContainerColor = Color(0xFFF5F3ED)
                     )
                 )
 
-                Spacer(modifier = Modifier.height(14.dp))
+                Spacer(modifier = Modifier.height(16.dp))
 
                 Button(
                     onClick = {
-                        if (inviteCode.isBlank()) {
+                        val cleaned = inviteCode.trim().substringAfterLast('/')
+                        if (cleaned.isBlank()) {
                             errorMsg = "Kode undangan tidak boleh kosong!"
                             return@Button
                         }
-                        onJoin(inviteCode.trim())
+                        onJoin(cleaned)
                     },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(48.dp),
-                    shape = RoundedCornerShape(16.dp),
+                        .height(46.dp),
+                    shape = CircleShape,
                     colors = ButtonDefaults.buttonColors(containerColor = TaskHeaderGreen)
                 ) {
                     Text(
-                        text = "GABUNG SEKARANG",
-                        fontSize = 13.5.sp,
+                        text = "Gabung Kelompok Sekarang",
+                        fontSize = 14.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color.White
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                Button(
+                    onClick = onDismiss,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(42.dp),
+                    shape = CircleShape,
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF0ECE5))
+                ) {
+                    Text(
+                        text = "Batal",
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color(0xFF2E4841)
                     )
                 }
             }

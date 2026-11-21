@@ -99,13 +99,16 @@ fun DashboardScreen(
     onNavigateToSchedule: () -> Unit = {},
     onAddNewTask: () -> Unit = {},
     onNavigateToGroupDetail: (String) -> Unit = {},
+    onOpenTask: (String) -> Unit = {},
     onLogout: () -> Unit = {},
     showBottomBar: Boolean = true
 ) {
-    val groupTasks = tasks.filter { it.isGroup }
-    val urgentTasks = TaskDateUtils.sortTasksByPriorityAndDueDate(
-        tasks.filter { !it.completed && it.due.isNotBlank() }
-    )
+    val groupTasks = remember(tasks) { tasks.filter { it.isGroup } }
+    val urgentTasks = remember(tasks) {
+        TaskDateUtils.sortTasksByPriorityAndDueDate(
+            tasks.filter { !it.completed && it.due.isNotBlank() }
+        ).take(3)
+    }
 
     Box(
         modifier = Modifier
@@ -197,15 +200,19 @@ fun DashboardScreen(
                         }
                     }
                 } else {
-                    urgentTasks.take(3).forEachIndexed { index, task ->
+                    urgentTasks.forEachIndexed { index, task ->
                         if (index > 0) Spacer(modifier = Modifier.height(12.dp))
+                        val isOverdue = remember(task.due, task.completed) {
+                            !task.completed && TaskDateUtils.getDaysRemaining(task.due) < 0
+                        }
                         UrgentTaskItem(
                             tag1 = if (task.isUrgent) "PENTING" else "TUGAS",
                             tag2 = if (task.isGroup) "KELOMPOK" else "INDIVIDU",
                             title = task.title,
                             dueText = TaskDateUtils.getDueStatusLabel(task.due, task.isUrgent, task.completed),
-                            isOverdueOrUrgent = !task.completed && TaskDateUtils.getDaysRemaining(task.due) < 0,
-                            showLeftStrip = !task.completed && TaskDateUtils.getDaysRemaining(task.due) < 0
+                            isOverdueOrUrgent = isOverdue,
+                            showLeftStrip = isOverdue,
+                            onClick = { onOpenTask(task.id) }
                         )
                     }
                 }
@@ -499,7 +506,11 @@ private fun NextScheduleCard(
     onClick: () -> Unit = {}
 ) {
     val clock by produceState(initialValue = System.currentTimeMillis()) {
-        while (true) { value = System.currentTimeMillis(); delay(1000) }
+        while (true) {
+            val now = System.currentTimeMillis()
+            value = now
+            delay((60_000L - (now % 60_000L)).coerceAtLeast(1000L))
+        }
     }
     val nextItem = remember(schedules, clock / 60000) {
         nextSchedule(schedules, java.util.Calendar.getInstance().apply {
@@ -688,9 +699,11 @@ private fun UrgentTaskItem(
     title: String,
     dueText: String,
     isOverdueOrUrgent: Boolean,
-    showLeftStrip: Boolean
+    showLeftStrip: Boolean,
+    onClick: () -> Unit = {}
 ) {
     Card(
+        onClick = onClick,
         shape = RoundedCornerShape(14.dp),
         colors = CardDefaults.cardColors(containerColor = DashWhite),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.5.dp),

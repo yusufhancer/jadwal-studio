@@ -262,6 +262,18 @@ fun GroupDetailScreen(
                         fontWeight = FontWeight.Bold,
                         color = Color(0xFF1F2925)
                     )
+                    if (tasks.isNotEmpty()) {
+                        Text(
+                            text = "Lihat Semua ›",
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color(0xFF4F7366),
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(6.dp))
+                                .clickable { onNavigateToAllGroupTasks() }
+                                .padding(horizontal = 4.dp, vertical = 2.dp)
+                        )
+                    }
                 }
 
                 Spacer(modifier = Modifier.height(10.dp))
@@ -672,7 +684,8 @@ fun GroupMembersScreen(
     onRemoveMember: (String) -> Unit = {},
     onNavigateBack: () -> Unit = {},
     onNavigateToInvite: () -> Unit = {},
-    onNavigateToTransferOwnership: () -> Unit = {}
+    onNavigateToTransferOwnership: () -> Unit = {},
+    canManageMembers: Boolean = true
 ) {
     var memberToDelete by remember { mutableStateOf<String?>(null) }
 
@@ -805,7 +818,7 @@ fun GroupMembersScreen(
                                     )
                                 }
 
-                                if (role != "Owner") {
+                                if (canManageMembers && role != "Owner") {
                                     Spacer(modifier = Modifier.width(6.dp))
                                     IconButton(
                                         onClick = { memberToDelete = name },
@@ -998,6 +1011,7 @@ val defaultAllGroupTasks = emptyList<GroupTaskDetailItem>()
 fun AllGroupTasksScreen(
     tasks: List<GroupTaskDetailItem> = defaultAllGroupTasks,
     onNavigateBack: () -> Unit = {},
+    onOpenTask: (String) -> Unit = {},
     onNavigateToDashboard: () -> Unit = {},
     onNavigateToTasks: () -> Unit = {},
     onNavigateToSchedule: () -> Unit = {}
@@ -1014,17 +1028,18 @@ fun AllGroupTasksScreen(
                     item.title.contains(searchQuery, ignoreCase = true) ||
                     item.subject.contains(searchQuery, ignoreCase = true)
 
+            val isDone = item.status.equals("Selesai", ignoreCase = true) || item.status.equals("Done", ignoreCase = true)
             val matchesTab = when (selectedFilterTab) {
-                "On Progress" -> item.status.equals("On Progress", ignoreCase = true)
-                "Selesai" -> item.status.equals("Selesai", ignoreCase = true)
+                "On Progress" -> !isDone
+                "Selesai" -> isDone
                 else -> true
             }
 
             matchesQuery && matchesTab
         }
         val sorted = filtered.sortedWith { a, b ->
-            val aDone = a.status.equals("Selesai", ignoreCase = true)
-            val bDone = b.status.equals("Selesai", ignoreCase = true)
+            val aDone = a.status.equals("Selesai", ignoreCase = true) || a.status.equals("Done", ignoreCase = true)
+            val bDone = b.status.equals("Selesai", ignoreCase = true) || b.status.equals("Done", ignoreCase = true)
             if (aDone != bDone) return@sortedWith if (!aDone) -1 else 1
 
             val daysA = TaskDateUtils.getDaysRemaining(a.date)
@@ -1237,7 +1252,7 @@ fun AllGroupTasksScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     filteredTasks.forEach { item ->
-                        GroupTaskCard(task = item)
+                        GroupTaskCard(task = item, onClick = { onOpenTask(item.id) })
                     }
                 }
             }
@@ -1246,9 +1261,12 @@ fun AllGroupTasksScreen(
 }
 
 @Composable
-private fun GroupTaskCard(task: GroupTaskDetailItem) {
+private fun GroupTaskCard(task: GroupTaskDetailItem, onClick: () -> Unit = {}) {
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .clickable { onClick() },
         shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(containerColor = Color.White),
         border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFEBE6DC)),
@@ -1316,9 +1334,11 @@ private fun GroupTaskCard(task: GroupTaskDetailItem) {
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 // Status Badge
-                val (badgeBg, badgeTextColor) = when (task.status) {
-                    "Selesai" -> Pair(Color(0xFFCEE7D0), Color(0xFF3F6B43))
-                    "On Progress" -> Pair(Color(0xFFFCEFD2), Color(0xFF9E7019))
+                val isDoneStatus = task.status.equals("Selesai", ignoreCase = true) || task.status.equals("Done", ignoreCase = true)
+                val (badgeBg, badgeTextColor) = when {
+                    isDoneStatus -> Pair(Color(0xFFCEE7D0), Color(0xFF3F6B43))
+                    task.status.equals("On Progress", ignoreCase = true) || task.status.equals("In Progress", ignoreCase = true) || task.status.equals("Review", ignoreCase = true) ->
+                        Pair(Color(0xFFFCEFD2), Color(0xFF9E7019))
                     else -> Pair(Color(0xFFE8E8E8), Color(0xFF666666))
                 }
                 Surface(

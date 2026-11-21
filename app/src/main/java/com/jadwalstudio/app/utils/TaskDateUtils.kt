@@ -9,18 +9,40 @@ import java.util.Locale
 import java.util.concurrent.TimeUnit
 
 object TaskDateUtils {
-    private fun parse(value: String): Date? {
-        val formats = listOf("yyyy-MM-dd", "d MMM yyyy", "d MMMM yyyy", "dd/MM/yyyy")
-        for (locale in listOf(Locale("id", "ID"), Locale.ENGLISH)) {
-            for (pattern in formats) {
-                val format = SimpleDateFormat(pattern, locale).apply { isLenient = false }
-                val position = ParsePosition(0)
-                val date = format.parse(value, position)
-                if (date != null && position.index == value.length) return date
+    private val parserPool = ThreadLocal.withInitial {
+        val locales = listOf(Locale("id", "ID"), Locale.ENGLISH)
+        val patterns = listOf("yyyy-MM-dd", "d MMM yyyy", "d MMMM yyyy", "dd/MM/yyyy")
+        locales.flatMap { locale ->
+            patterns.map { pattern ->
+                SimpleDateFormat(pattern, locale).apply { isLenient = false }
             }
+        }
+    }
+
+    private val isoFormat = ThreadLocal.withInitial {
+        SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).apply { isLenient = false }
+    }
+
+    private fun parse(value: String): Date? {
+        for (format in parserPool.get()!!) {
+            val position = ParsePosition(0)
+            val date = format.parse(value, position)
+            if (date != null && position.index == value.length) return date
         }
         return null
     }
+
+    private fun todayStartMillis(): Long = Calendar.getInstance().apply {
+        set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+    }.timeInMillis
+
+    private fun daysRemainingFrom(dueDateStr: String, todayStart: Long): Long {
+        if (dueDateStr.isBlank()) return Long.MAX_VALUE
+        val date = parse(dueDateStr.trim()) ?: return Long.MAX_VALUE
+        // Round rather than truncate so DST changes cannot move a due date by a day.
+        return kotlin.math.round((date.time - todayStart) / 86400000.0).toLong()
+    }
+
     fun normalizeDeadline(value: String): String {
         val text = value.trim().lowercase(Locale.ROOT)
         if (text.isEmpty()) return ""
@@ -36,16 +58,11 @@ object TaskDateUtils {
         }
         val date = if (days != null) Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, days) }.time
             else parse(value.trim()) ?: throw IllegalArgumentException("Pilih tanggal deadline yang valid dan sertakan tahun.")
-        return SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(date)
+        return isoFormat.get()!!.format(date)
     }
     fun getDaysRemaining(dueDateStr: String, isUrgent: Boolean = false): Long {
         if (dueDateStr.isBlank()) return Long.MAX_VALUE
-        val date = parse(dueDateStr.trim()) ?: return Long.MAX_VALUE
-        val today = Calendar.getInstance().apply {
-            set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
-        }
-        // Round rather than truncate so DST changes cannot move a due date by a day.
-        return kotlin.math.round((date.time - today.timeInMillis) / 86400000.0).toLong()
+        return daysRemainingFrom(dueDateStr, todayStartMillis())
     }
     fun getDueStatusLabel(dueDateStr: String, isUrgent: Boolean = false, completed: Boolean = false): String {
         if (completed) return "Selesai"
@@ -60,7 +77,14 @@ object TaskDateUtils {
             else -> dueDateStr
         }
     }
-    fun sortTasksByPriorityAndDueDate(tasks: List<SubjectTaskItem>): List<SubjectTaskItem> =
-        tasks.sortedWith(compareBy<SubjectTaskItem> { it.completed }
-            .thenBy { getDaysRemaining(it.due) }.thenByDescending { it.isUrgent }.thenBy { it.title })
+    fun sortTasksByPriorityAndDueDate(tasks: List<SubjectTaskItem>): List<SubjectTaskItem> {
+        if (tasks.size <= 1) return tasks
+        val todayStart = todayStartMillis()
+        return tasks.map { it to daysRemainingFrom(it.due, todayStart) }
+            .sortedWith(compareBy<Pair<SubjectTaskItem, Long>> { it.first.completed }
+                .thenBy { it.second }
+                .thenByDescending { it.first.isUrgent }
+                .thenBy { it.first.title })
+            .map { it.first }
+    }
 }

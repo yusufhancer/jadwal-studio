@@ -22,7 +22,7 @@ class NavigationRulesTest {
         assertEquals(Screen.TASK_DETAIL, back(Screen.ADD_TASK_CHOICE, add = Screen.TASK_DETAIL))
     }
     @Test fun nestedGroupPagesReturnToDetail() {
-        listOf(Screen.GROUP_MEMBERS, Screen.GROUP_INVITE, Screen.GROUP_LOGS, Screen.ADD_TASK_GROUP).forEach {
+        listOf(Screen.GROUP_MEMBERS, Screen.GROUP_INVITE, Screen.GROUP_LOGS, Screen.ADD_TASK_GROUP, Screen.ALL_GROUP_TASKS).forEach {
             assertEquals(Screen.GROUP_DETAIL, back(it))
         }
     }
@@ -40,5 +40,6 @@ class NavigationRulesTest {
         assertEquals(ScreenTransitionKind.FORWARD, resolveScreenTransition(Screen.TASKS, Screen.TASK_DETAIL, false))
         assertEquals(ScreenTransitionKind.BACK, resolveScreenTransition(Screen.TASK_DETAIL, Screen.TASKS, true))
         assertEquals(ScreenTransitionKind.BACK, resolveScreenTransition(Screen.REGISTER, Screen.LOGIN, false))
+        assertEquals(Screen.LOGIN, back(Screen.FORGOT_PASSWORD))
     }
 }
