@@ -194,15 +194,8 @@ fun TaskScreen(
             val groupTaskCounts = remember(tasks) {
                 tasks.mapNotNull { it.groupId }.groupingBy { it }.eachCount()
             }
-            AnimatedContent(
-                targetState = selectedFilterIndex,
-                transitionSpec = {
-                    (fadeIn(tween(160, easing = androidx.compose.animation.core.FastOutSlowInEasing)) togetherWith
-                        fadeOut(tween(120, easing = androidx.compose.animation.core.FastOutSlowInEasing))) using
-                        SizeTransform(clip = false) { _, _ -> androidx.compose.animation.core.snap() }
-                },
-                label = "task_filter_transition"
-            ) { filterIdx ->
+            val filterIdx = selectedFilterIndex
+            run {
             val filteredTasks = remember(tasks, filterIdx) {
                 val base = when (filterIdx) {
                     1 -> tasks.filter { !it.isGroup }

@@ -277,16 +277,8 @@ fun TaskDetailScreen(
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            val filterEasing = remember { CubicBezierEasing(0.22f, 1f, 0.36f, 1f) }
-            AnimatedContent(
-                targetState = selectedFilterIndex,
-                transitionSpec = {
-                    (fadeIn(tween(160, easing = androidx.compose.animation.core.FastOutSlowInEasing)) togetherWith
-                        fadeOut(tween(120, easing = androidx.compose.animation.core.FastOutSlowInEasing))) using
-                        SizeTransform(clip = false) { _, _ -> snap() }
-                },
-                label = "detail_mapel_filter"
-            ) { filterIdx ->
+            val filterIdx = selectedFilterIndex
+            run {
             val filteredList = when (filterIdx) {
                 1 -> subjectTasks.filter { !it.completed }
                 2 -> subjectTasks.filter { it.completed }

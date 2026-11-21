@@ -15,6 +15,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
@@ -37,7 +38,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.jadwalstudio.app.R
+import com.jadwalstudio.app.data.TaskHistoryEntry
 import com.jadwalstudio.app.data.items
 import com.jadwalstudio.app.data.strings
 import com.jadwalstudio.app.data.json
@@ -652,7 +656,10 @@ fun ConnectedTaskEditor(task: JSONObject, group: JSONObject?, userId: String, on
                         localAttachments: List<JSONObject> = emptyList(),
                         onPreviewAttachment: ((String?, Long, String?) -> Unit)? = null,
                         onSaveMulti: ((JSONObject, List<TaskAttachmentItem>) -> Unit)? = null,
-                        onDeleteLocalAttachment: ((String) -> Unit)? = null) {
+                        onDeleteLocalAttachment: ((String) -> Unit)? = null,
+                        historyEntries: List<TaskHistoryEntry> = emptyList(),
+                        onAddHistory: ((String, String) -> Unit)? = null,
+                        onDeleteHistory: ((String) -> Unit)? = null) {
     val taskIdKey = task.optString("id")
     var status by rememberSaveable(taskIdKey) { mutableStateOf(task.optString("status", "To Do").ifBlank { "To Do" }) }
     var description by rememberSaveable(taskIdKey) { mutableStateOf(task.optString("description")) }
@@ -664,6 +671,7 @@ fun ConnectedTaskEditor(task: JSONObject, group: JSONObject?, userId: String, on
     var queuedAttachments by remember(taskIdKey) { mutableStateOf<List<TaskAttachmentItem>>(emptyList()) }
     var checkingAttachment by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
+    var showAddHistoryDialog by remember { mutableStateOf(false) }
     val createdBy = task.optString("created_by")
     val canEdit = if (group == null) {
         createdBy.isBlank() || createdBy == userId
@@ -899,6 +907,15 @@ fun ConnectedTaskEditor(task: JSONObject, group: JSONObject?, userId: String, on
                 }
             }
 
+            if (historyEntries.isNotEmpty() || (canEdit && onAddHistory != null)) {
+                TaskTrackHistoryCard(
+                    entries = historyEntries,
+                    canEdit = canEdit && onAddHistory != null,
+                    onClickUpdate = { showAddHistoryDialog = true },
+                    onDeleteEntry = if (canEdit && onDeleteHistory != null) onDeleteHistory else null
+                )
+            }
+
             task.items("attachments").forEach { file ->
                 Surface(
                     modifier = Modifier
@@ -1027,4 +1044,283 @@ fun ConnectedTaskEditor(task: JSONObject, group: JSONObject?, userId: String, on
         text = { Text("Tugas dan seluruh lampirannya akan dihapus.") },
         confirmButton = { TextButton(onClick = { confirmDelete = false; onDelete() }) { Text("Hapus", color = Color(0xFFD9534F)) } },
         dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Batal") } })
+
+    if (showAddHistoryDialog && onAddHistory != null) {
+        UpdateTaskHistoryDialog(
+            onDismiss = { showAddHistoryDialog = false },
+            onSave = { histTitle, histDate ->
+                onAddHistory(histTitle, histDate)
+                showAddHistoryDialog = false
+            }
+        )
+    }
+}
+
+@Composable
+private fun TaskTrackHistoryCard(
+    entries: List<TaskHistoryEntry>,
+    canEdit: Boolean,
+    onClickUpdate: () -> Unit,
+    onDeleteEntry: ((String) -> Unit)? = null
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(18.dp),
+        color = Color.White,
+        border = BorderStroke(1.dp, Color(0xFFE5E0D3))
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "History",
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold,
+                    fontFamily = LoraFontFamily,
+                    color = Color(0xFF1F2925)
+                )
+                if (canEdit) {
+                    Surface(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(15.dp))
+                            .clickable(onClick = onClickUpdate),
+                        shape = RoundedCornerShape(15.dp),
+                        color = Color(0xFFE8EFEA),
+                        border = BorderStroke(1.dp, Color(0xFFC7DCD0))
+                    ) {
+                        Text(
+                            text = "+ Update History",
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFF2E4841),
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                        )
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(14.dp))
+
+            entries.forEachIndexed { idx, entry ->
+                val isFirst = idx == 0
+                val isLast = idx == entries.lastIndex
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(IntrinsicSize.Min)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .width(28.dp)
+                            .fillMaxHeight()
+                    ) {
+                        if (!isFirst) {
+                            Box(
+                                modifier = Modifier
+                                    .width(4.dp)
+                                    .height(14.dp)
+                                    .align(Alignment.TopCenter)
+                                    .background(Color(0xFFCBCFC9))
+                            )
+                        }
+                        if (!isLast) {
+                            Box(
+                                modifier = Modifier
+                                    .width(4.dp)
+                                    .fillMaxHeight()
+                                    .padding(top = 14.dp)
+                                    .align(Alignment.TopCenter)
+                                    .background(Color(0xFFCBCFC9))
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .size(28.dp)
+                                .align(Alignment.TopCenter)
+                                .clip(CircleShape)
+                                .background(Color(0xFF4F7366)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Check,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
+                    }
+
+                    Spacer(Modifier.width(14.dp))
+
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(top = 2.dp, bottom = if (isLast) 4.dp else 20.dp)
+                    ) {
+                        Text(
+                            text = entry.title,
+                            fontSize = 13.5.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = Color(0xFF1F2925)
+                        )
+                        if (entry.dateLabel.isNotBlank()) {
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                text = entry.dateLabel,
+                                fontSize = 12.sp,
+                                color = Color(0xFF757D78)
+                            )
+                        }
+                    }
+
+                    if (canEdit && onDeleteEntry != null && entry.id != "origin") {
+                        IconButton(
+                            onClick = { onDeleteEntry(entry.id) },
+                            modifier = Modifier.size(26.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Close,
+                                contentDescription = "Hapus riwayat",
+                                tint = Color(0xFF8A928E),
+                                modifier = Modifier.size(14.dp)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun UpdateTaskHistoryDialog(
+    onDismiss: () -> Unit,
+    onSave: (title: String, dateLabel: String) -> Unit
+) {
+    val defaultDate = remember {
+        java.text.SimpleDateFormat("dd MMM yyyy", java.util.Locale("id", "ID")).format(java.util.Date())
+    }
+    var progressTitle by remember { mutableStateOf("") }
+    var dateLabel by remember { mutableStateOf(defaultDate) }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth(0.90f)
+                .clip(RoundedCornerShape(24.dp)),
+            shape = RoundedCornerShape(24.dp),
+            color = Color.White,
+            border = BorderStroke(1.dp, Color(0xFFE5E0D3))
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(20.dp)
+            ) {
+                Text(
+                    text = "Update Track History",
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Bold,
+                    fontFamily = LoraFontFamily,
+                    color = Color(0xFF2E4841)
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = "Tambahkan catatan progres pengerjaan tugas secara manual ke timeline history.",
+                    fontSize = 12.sp,
+                    color = Color(0xFF636B66)
+                )
+
+                Spacer(Modifier.height(16.dp))
+
+                OutlinedTextField(
+                    value = progressTitle,
+                    onValueChange = { progressTitle = it; errorMessage = null },
+                    label = { Text("Keterangan Progres") },
+                    placeholder = { Text("Contoh: Menyelesaikan revisi daftar pustaka") },
+                    modifier = Modifier.fillMaxWidth(),
+                    minLines = 2,
+                    shape = RoundedCornerShape(12.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = Color(0xFF4F7366),
+                        unfocusedBorderColor = Color(0xFFD6CEBF)
+                    )
+                )
+
+                Spacer(Modifier.height(12.dp))
+
+                OutlinedTextField(
+                    value = dateLabel,
+                    onValueChange = { dateLabel = it },
+                    label = { Text("Tanggal") },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Default.Schedule,
+                            contentDescription = null,
+                            tint = Color(0xFF4F7366),
+                            modifier = Modifier.size(18.dp)
+                        )
+                    },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = Color(0xFF4F7366),
+                        unfocusedBorderColor = Color(0xFFD6CEBF)
+                    )
+                )
+
+                if (errorMessage != null) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = errorMessage!!,
+                        fontSize = 12.sp,
+                        color = Color(0xFFD9534F)
+                    )
+                }
+
+                Spacer(Modifier.height(18.dp))
+
+                Button(
+                    onClick = {
+                        val trimmed = progressTitle.trim()
+                        if (trimmed.isBlank()) {
+                            errorMessage = "Keterangan progres tidak boleh kosong."
+                        } else {
+                            onSave(trimmed, dateLabel.trim().ifBlank { defaultDate })
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color(0xFF4F7366),
+                        contentColor = Color.White
+                    )
+                ) {
+                    Text("Simpan ke History", fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                }
+
+                Spacer(Modifier.height(8.dp))
+
+                Button(
+                    onClick = onDismiss,
+                    modifier = Modifier.fillMaxWidth().height(44.dp),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color(0xFFF0ECE5),
+                        contentColor = Color(0xFF5C5648)
+                    )
+                ) {
+                    Text("Batal", fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
+        }
+    }
 }

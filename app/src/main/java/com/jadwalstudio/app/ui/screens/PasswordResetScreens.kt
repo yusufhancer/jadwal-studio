@@ -76,121 +76,114 @@ fun OtpScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(BgCream)
-            .imePadding()
-            .navigationBarsPadding(),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.SpaceBetween
+            .navigationBarsPadding()
+            .imePadding(),
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f)
-                .verticalScroll(rememberScrollState()),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            AuthHeader()
+        AuthHeader()
 
-            if (onBack != null) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Kembali",
-                            tint = TextDark
-                        )
-                    }
-                }
-            } else {
-                Spacer(modifier = Modifier.height(32.dp))
-            }
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            Text(
-                text = "Masukkan Kode OTP",
-                color = SageGreen,
-                fontSize = 24.sp,
-                fontFamily = LoraFontFamily,
-                fontWeight = FontWeight.Bold,
-                textAlign = TextAlign.Center
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                text = if (email.isNotBlank()) "Kode 6 digit dikirim ke $email" else "Masukkan 6 digit kode verifikasi dari emailmu",
-                color = Color(0xFF5C5648),
-                fontSize = 13.sp,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.padding(horizontal = 32.dp)
-            )
-
-            Spacer(modifier = Modifier.height(48.dp))
-
-            // 6 Underline Garis Input OTP (Sesuai FigCraft Frame 771 + Supabase 6-digit OTP)
-            BasicTextField(
-                value = otpCode,
-                onValueChange = {
-                    if (it.length <= 6 && it.all { char -> char.isDigit() }) {
-                        otpCode = it
-                    }
-                },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-                modifier = Modifier.focusRequester(focusRequester),
-                decorationBox = {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.clickable(
-                            indication = null,
-                            interactionSource = remember { MutableInteractionSource() }
-                        ) { focusRequester.requestFocus() }
-                    ) {
-                        for (i in 0 until 6) {
-                            val char = otpCode.getOrNull(i)?.toString() ?: ""
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                modifier = Modifier.width(42.dp)
-                            ) {
-                                Text(
-                                    text = char,
-                                    fontSize = 26.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = TextDark,
-                                    textAlign = TextAlign.Center,
-                                    modifier = Modifier.height(36.dp)
-                                )
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(2.5.dp)
-                                        .background(if (i == otpCode.length) SageGreen else Color(0xFF333333))
-                                )
-                            }
-                        }
-                    }
-                }
-            )
-
-            if (onResendCode != null) {
-                Spacer(modifier = Modifier.height(28.dp))
-                TextButton(onClick = onResendCode) {
-                    Text(
-                        text = "Kirim Ulang Kode",
-                        color = SageGreen,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold
+        if (onBack != null) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 2.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(onClick = onBack) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = "Kembali",
+                        tint = TextDark
                     )
                 }
             }
         }
 
+        Spacer(modifier = Modifier.weight(0.55f))
+
+        Text(
+            text = "Masukkan Kode OTP",
+            color = SageGreen,
+            fontSize = 24.sp,
+            fontFamily = LoraFontFamily,
+            fontWeight = FontWeight.Bold,
+            textAlign = TextAlign.Center
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(
+            text = if (email.isNotBlank()) "Kode 6 digit dikirim ke $email" else "Masukkan 6 digit kode verifikasi dari emailmu",
+            color = Color(0xFF5C5648),
+            fontSize = 13.sp,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(horizontal = 28.dp)
+        )
+
+        Spacer(modifier = Modifier.height(32.dp))
+
+        // 6 Underline Garis Input OTP (Sesuai FigCraft Frame 771 + Supabase 6-digit OTP)
+        BasicTextField(
+            value = otpCode,
+            onValueChange = {
+                if (it.length <= 6 && it.all { char -> char.isDigit() }) {
+                    otpCode = it
+                }
+            },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+            modifier = Modifier.focusRequester(focusRequester),
+            decorationBox = {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.clickable(
+                        indication = null,
+                        interactionSource = remember { MutableInteractionSource() }
+                    ) { focusRequester.requestFocus() }
+                ) {
+                    for (i in 0 until 6) {
+                        val char = otpCode.getOrNull(i)?.toString() ?: ""
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            modifier = Modifier.width(40.dp)
+                        ) {
+                            Text(
+                                text = char,
+                                fontSize = 25.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = TextDark,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.height(34.dp)
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(2.5.dp)
+                                    .background(if (i == otpCode.length) SageGreen else Color(0xFF333333))
+                            )
+                        }
+                    }
+                }
+            }
+        )
+
+        if (onResendCode != null) {
+            Spacer(modifier = Modifier.height(20.dp))
+            TextButton(onClick = onResendCode) {
+                Text(
+                    text = "Kirim Ulang Kode",
+                    color = SageGreen,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.weight(1f))
+
         // Tombol MASUKKAN KODE di Bawah (FigCraft Node 772)
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 36.dp, vertical = 32.dp),
+                .padding(horizontal = 28.dp, vertical = 20.dp),
             contentAlignment = Alignment.Center
         ) {
             Button(
@@ -203,7 +196,7 @@ fun OtpScreen(
                 shape = RoundedCornerShape(12.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(52.dp)
+                    .height(48.dp)
             ) {
                 Text(
                     text = "MASUKKAN KODE",
@@ -232,142 +225,138 @@ fun ResetPasswordScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(BgCream)
-            .navigationBarsPadding(),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.SpaceBetween
+            .navigationBarsPadding()
+            .imePadding(),
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
+        AuthHeader()
+
+        Spacer(modifier = Modifier.height(18.dp))
+
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 24.dp)
         ) {
-            AuthHeader()
+            Text(
+                text = "Kata Sandi Baru",
+                color = SageGreen,
+                fontSize = 28.sp,
+                fontFamily = LoraFontFamily,
+                fontWeight = FontWeight.Bold
+            )
 
-            Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(6.dp))
 
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 28.dp)
-            ) {
-                Text(
-                    text = "Kata Sandi Baru",
-                    color = SageGreen,
-                    fontSize = 34.sp,
-                    fontFamily = LoraFontFamily,
-                    fontWeight = FontWeight.Bold
-                )
+            Text(
+                text = "Buat kata sandi baru yang kuat untuk melindungi akun Anda.",
+                color = Color(0xFF666666),
+                fontSize = 13.5.sp,
+                lineHeight = 20.sp
+            )
 
-                Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(22.dp))
 
-                Text(
-                    text = "Buat kata sandi baru yang kuat untuk melindungi akun Anda.",
-                    color = Color(0xFF666666),
-                    fontSize = 14.sp,
-                    lineHeight = 22.sp
-                )
-
-                Spacer(modifier = Modifier.height(30.dp))
-
-                Text(
-                    text = "KATA SANDI BARU",
-                    color = Color(0xFF444444),
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 1.sp
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-                OutlinedTextField(
-                    value = newPassword,
-                    onValueChange = { newPassword = it },
-                    placeholder = { Text("••••••••", color = Color.Gray) },
-                    singleLine = true,
-                    visualTransformation = if (isNewPasswordVisible) VisualTransformation.None else PasswordVisualTransformation(),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                    trailingIcon = {
-                        IconButton(onClick = { isNewPasswordVisible = !isNewPasswordVisible }) {
-                            Icon(
-                                imageVector = if (isNewPasswordVisible) Icons.Default.Visibility else Icons.Default.VisibilityOff,
-                                contentDescription = "Toggle password",
-                                tint = Color.Gray
-                            )
-                        }
-                    },
-                    shape = RoundedCornerShape(12.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = SageGreen,
-                        unfocusedBorderColor = SageGreen.copy(alpha = 0.5f),
-                        focusedContainerColor = White.copy(alpha = 0.35f),
-                        unfocusedContainerColor = White.copy(alpha = 0.35f)
-                    ),
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                Spacer(modifier = Modifier.height(6.dp))
-
-                // Info Minimal 8 Karakter
-                Row(
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(14.dp)
-                            .border(1.dp, Color(0xFF777777), CircleShape),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text("i", fontSize = 9.sp, color = Color(0xFF777777))
+            Text(
+                text = "KATA SANDI BARU",
+                color = Color(0xFF444444),
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.sp
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            OutlinedTextField(
+                value = newPassword,
+                onValueChange = { newPassword = it },
+                placeholder = { Text("••••••••", color = Color.Gray) },
+                singleLine = true,
+                visualTransformation = if (isNewPasswordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                trailingIcon = {
+                    IconButton(onClick = { isNewPasswordVisible = !isNewPasswordVisible }) {
+                        Icon(
+                            imageVector = if (isNewPasswordVisible) Icons.Default.Visibility else Icons.Default.VisibilityOff,
+                            contentDescription = "Toggle password",
+                            tint = Color.Gray
+                        )
                     }
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = "Minimal 8 karakter",
-                        color = Color(0xFF777777),
-                        fontSize = 12.sp
-                    )
+                },
+                shape = RoundedCornerShape(12.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = SageGreen,
+                    unfocusedBorderColor = SageGreen.copy(alpha = 0.5f),
+                    focusedContainerColor = White.copy(alpha = 0.35f),
+                    unfocusedContainerColor = White.copy(alpha = 0.35f)
+                ),
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            Spacer(modifier = Modifier.height(6.dp))
+
+            // Info Minimal 8 Karakter
+            Row(
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(14.dp)
+                        .border(1.dp, Color(0xFF777777), CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("i", fontSize = 9.sp, color = Color(0xFF777777))
                 }
-
-                Spacer(modifier = Modifier.height(20.dp))
-
+                Spacer(modifier = Modifier.width(6.dp))
                 Text(
-                    text = "KONFIRMASI KATA SANDI BARU",
-                    color = Color(0xFF444444),
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 1.sp
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-                OutlinedTextField(
-                    value = confirmPassword,
-                    onValueChange = { confirmPassword = it },
-                    placeholder = { Text("••••••••", color = Color.Gray) },
-                    singleLine = true,
-                    visualTransformation = if (isConfirmVisible) VisualTransformation.None else PasswordVisualTransformation(),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                    trailingIcon = {
-                        IconButton(onClick = { isConfirmVisible = !isConfirmVisible }) {
-                            Icon(
-                                imageVector = if (isConfirmVisible) Icons.Default.Visibility else Icons.Default.VisibilityOff,
-                                contentDescription = "Toggle confirm password",
-                                tint = Color.Gray
-                            )
-                        }
-                    },
-                    shape = RoundedCornerShape(12.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = SageGreen,
-                        unfocusedBorderColor = SageGreen.copy(alpha = 0.5f),
-                        focusedContainerColor = White.copy(alpha = 0.35f),
-                        unfocusedContainerColor = White.copy(alpha = 0.35f)
-                    ),
-                    modifier = Modifier.fillMaxWidth()
+                    text = "Minimal 8 karakter",
+                    color = Color(0xFF777777),
+                    fontSize = 12.sp
                 )
             }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            Text(
+                text = "KONFIRMASI KATA SANDI BARU",
+                color = Color(0xFF444444),
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.sp
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            OutlinedTextField(
+                value = confirmPassword,
+                onValueChange = { confirmPassword = it },
+                placeholder = { Text("••••••••", color = Color.Gray) },
+                singleLine = true,
+                visualTransformation = if (isConfirmVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                trailingIcon = {
+                    IconButton(onClick = { isConfirmVisible = !isConfirmVisible }) {
+                        Icon(
+                            imageVector = if (isConfirmVisible) Icons.Default.Visibility else Icons.Default.VisibilityOff,
+                            contentDescription = "Toggle confirm password",
+                            tint = Color.Gray
+                        )
+                    }
+                },
+                shape = RoundedCornerShape(12.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = SageGreen,
+                    unfocusedBorderColor = SageGreen.copy(alpha = 0.5f),
+                    focusedContainerColor = White.copy(alpha = 0.35f),
+                    unfocusedContainerColor = White.copy(alpha = 0.35f)
+                ),
+                modifier = Modifier.fillMaxWidth()
+            )
         }
+
+        Spacer(modifier = Modifier.weight(1f))
 
         // Tombol Konfirmasi Sandi di Bawah
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 36.dp, vertical = 36.dp),
+                .padding(horizontal = 28.dp, vertical = 20.dp),
             contentAlignment = Alignment.Center
         ) {
             Button(
@@ -382,7 +371,7 @@ fun ResetPasswordScreen(
                 shape = RoundedCornerShape(12.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(52.dp)
+                    .height(48.dp)
             ) {
                 Text(
                     text = "KONFIRMASI SANDI",

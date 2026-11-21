@@ -449,39 +449,8 @@ fun AppNavigation(
                         activeTabScreen = Screen.HOME
                     }
                 }
-                val stageTarget = if (screen in mainTabs) Screen.HOME else screen
-                AnimatedContent(
-                    targetState = stageTarget,
-                    modifier = Modifier.fillMaxSize(),
-                    transitionSpec = {
-                        val fromVisual = if (initialState == Screen.HOME) activeTabScreen else initialState
-                        val toVisual = if (targetState == Screen.HOME) activeTabScreen else targetState
-                        val content = when (resolveScreenTransition(fromVisual, toVisual, navigatingBack)) {
-                            ScreenTransitionKind.FADE,
-                            ScreenTransitionKind.TAB_NEXT,
-                            ScreenTransitionKind.TAB_PREV ->
-                                fadeIn(tween(200, easing = FastOutSlowInEasing)) togetherWith
-                                    fadeOut(tween(160, easing = FastOutSlowInEasing))
-                            ScreenTransitionKind.FORWARD -> (
-                                slideInHorizontally(tween(260, easing = FastOutSlowInEasing)) { it } +
-                                    fadeIn(tween(180, easing = FastOutSlowInEasing))
-                                ) togetherWith (
-                                slideOutHorizontally(tween(260, easing = FastOutSlowInEasing)) { -it / 4 } +
-                                    fadeOut(tween(220, easing = FastOutSlowInEasing))
-                                )
-                            ScreenTransitionKind.BACK -> (
-                                slideInHorizontally(tween(240, easing = FastOutSlowInEasing)) { -it / 4 } +
-                                    fadeIn(tween(180, easing = FastOutSlowInEasing))
-                                ) togetherWith (
-                                slideOutHorizontally(tween(240, easing = FastOutSlowInEasing)) { it } +
-                                    fadeOut(tween(200, easing = FastOutSlowInEasing))
-                                )
-                        }
-                        content using SizeTransform(clip = false) { _, _ -> snap() }
-                    },
-                    label = "screen_transition"
-                ) { activeStage ->
-                LaunchedEffect(activeStage, screen) { navigatingBack = false }
+                val activeStage = if (screen in mainTabs) Screen.HOME else screen
+                SideEffect { navigatingBack = false }
                 if (subjects.isEmpty() && activeStage in listOf(Screen.ADD_TASK_INDIVIDUAL, Screen.ADD_TASK_GROUP, Screen.ADD_SCHEDULE)) {
                     StudioPage("Tambahkan Mata Pelajaran", { back() }) {
                         Text("Buat mata pelajaran terlebih dahulu agar tugas dan jadwal terhubung dengan pelajaran yang benar.")
@@ -556,36 +525,16 @@ fun AppNavigation(
                             message = "Akun berhasil dibuat. Silakan masuk."
                         } }, onNavigateToLogin = { screen = Screen.LOGIN })
                     Screen.HOME -> {
-                        val activeTabIdx = when (activeTabScreen) {
-                            Screen.HOME -> 0
-                            Screen.TASKS -> 1
-                            else -> 2
-                        }
                         Box(Modifier.fillMaxSize()) {
-                            listOf(Screen.HOME, Screen.TASKS, Screen.SCHEDULE).forEachIndexed { tabIdx, tabScreen ->
+                            listOf(Screen.HOME, Screen.TASKS, Screen.SCHEDULE).forEach { tabScreen ->
                                 if (tabScreen in mountedTabs) {
                                     val isSelected = activeTabScreen == tabScreen
-                                    val tabAlpha by animateFloatAsState(
-                                        targetValue = if (isSelected) 1f else 0f,
-                                        animationSpec = tween(durationMillis = 190, easing = FastOutSlowInEasing),
-                                        label = "tab_alpha_$tabIdx"
-                                    )
-                                    val tabOffsetFrac by animateFloatAsState(
-                                        targetValue = when {
-                                            isSelected -> 0f
-                                            tabIdx < activeTabIdx -> -0.03f
-                                            else -> 0.03f
-                                        },
-                                        animationSpec = tween(durationMillis = 190, easing = FastOutSlowInEasing),
-                                        label = "tab_offset_$tabIdx"
-                                    )
                                     Box(
                                         modifier = Modifier
                                             .fillMaxSize()
                                             .zIndex(if (isSelected) 1f else 0f)
                                             .graphicsLayer {
-                                                alpha = tabAlpha
-                                                translationX = size.width * tabOffsetFrac
+                                                alpha = if (isSelected) 1f else 0f
                                             }
                                             .pointerInput(isSelected) {
                                                 if (!isSelected) {
@@ -683,8 +632,12 @@ fun AppNavigation(
                         if (task == null) StudioPage("Detail Tugas", { back() }) { Text("Tugas tidak tersedia. Muat ulang data atau kembali.") }
                         else {
                             var attRevision by remember(taskId) { mutableStateOf(0) }
+                            var historyRevision by remember(taskId) { mutableStateOf(0) }
                             val localAtts = remember(taskId, attRevision, rawTasks) { repository.localAttachments(taskId) }
                             val localAtt = localAtts.firstOrNull()
+                            val historyEntries = remember(taskId, historyRevision, rawTasks) {
+                                repository.taskHistory(taskId, task.optString("created_at"))
+                            }
                             var previewDialogTask by remember(taskId) { mutableStateOf<SubjectTaskItem?>(null) }
                             ConnectedTaskEditor(
                                 task = task,
@@ -717,6 +670,15 @@ fun AppNavigation(
                                 onDeleteLocalAttachment = { attId ->
                                     repository.removeLocalAttachment(taskId, attId)
                                     attRevision++
+                                },
+                                historyEntries = historyEntries,
+                                onAddHistory = { histTitle, histDate ->
+                                    repository.addTaskHistory(taskId, histTitle, histDate)
+                                    historyRevision++
+                                },
+                                onDeleteHistory = { entryId ->
+                                    repository.removeTaskHistory(taskId, entryId)
+                                    historyRevision++
                                 },
                                 onPreviewAttachment = { attName, attSize, pickedUri ->
                                     val combined = localAtts.map { loc ->
@@ -952,7 +914,6 @@ fun AppNavigation(
                             refreshAfterSave(); day = schedule.day; navigateTo(Screen.SCHEDULE, isBack = true)
                         } })
                 }
-                }
 
                 val bottomNavTab = when (screen) {
                     Screen.HOME -> BottomNavTab.DASHBOARD
@@ -960,13 +921,8 @@ fun AppNavigation(
                     Screen.SCHEDULE -> BottomNavTab.JADWAL
                     else -> null
                 }
-                AnimatedVisibility(
-                    visible = bottomNavTab != null,
-                    enter = slideInVertically(tween(200, easing = FastOutSlowInEasing)) { it } + fadeIn(tween(180)),
-                    exit = slideOutVertically(tween(160, easing = FastOutSlowInEasing)) { it } + fadeOut(tween(140)),
-                    modifier = Modifier.align(Alignment.BottomCenter)
-                ) {
-                    val activeTab = bottomNavTab ?: BottomNavTab.DASHBOARD
+                if (bottomNavTab != null) {
+                    val activeTab = bottomNavTab
                     AppBottomNavigationBar(
                         selectedTab = activeTab,
                         onNavigateToDashboard = { if (screen != Screen.HOME) navigateTo(Screen.HOME) },
@@ -977,7 +933,8 @@ fun AppNavigation(
                                 else -> navigateTo(Screen.TASKS)
                             }
                         },
-                        onNavigateToSchedule = { if (screen != Screen.SCHEDULE) navigateTo(Screen.SCHEDULE) }
+                        onNavigateToSchedule = { if (screen != Screen.SCHEDULE) navigateTo(Screen.SCHEDULE) },
+                        modifier = Modifier.align(Alignment.BottomCenter)
                     )
                 }
         }

@@ -86,8 +86,8 @@ fun AuthHeader() {
             .clip(ExactCurvedHeaderShape)
             .background(SageGreen)
             .statusBarsPadding()
-            .height(128.dp)
-            .padding(horizontal = 24.dp, vertical = 18.dp),
+            .height(104.dp)
+            .padding(horizontal = 24.dp, vertical = 14.dp),
         contentAlignment = Alignment.TopStart
     ) {
         Row(
@@ -96,21 +96,21 @@ fun AuthHeader() {
             Image(
                 painter = painterResource(id = R.drawable.logo_header),
                 contentDescription = "Logo Header",
-                modifier = Modifier.size(50.dp)
+                modifier = Modifier.size(44.dp)
             )
             Spacer(modifier = Modifier.width(12.dp))
             Column {
                 Text(
                     text = "JadwalStudio",
                     color = White,
-                    fontSize = 20.sp,
+                    fontSize = 19.sp,
                     fontWeight = FontWeight.SemiBold,
                     fontFamily = LoraFontFamily
                 )
                 Text(
                     text = "Personal planner",
                     color = White.copy(alpha = 0.85f),
-                    fontSize = 12.sp,
+                    fontSize = 11.5.sp,
                     fontFamily = LoraFontFamily,
                     fontStyle = FontStyle.Italic
                 )
@@ -135,9 +135,8 @@ fun LoginScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(BgCream)
-            .imePadding()
             .navigationBarsPadding()
-            .verticalScroll(rememberScrollState()),
+            .imePadding(),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         AuthHeader()
@@ -145,8 +144,8 @@ fun LoginScreen(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(300.dp)
-                .offset(y = (-14).dp),
+                .weight(1f, fill = true)
+                .padding(horizontal = 28.dp, vertical = 4.dp),
             contentAlignment = Alignment.Center
         ) {
             Image(
@@ -160,37 +159,33 @@ fun LoginScreen(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .offset(y = (-24).dp),
+                .padding(horizontal = 22.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(
                 text = "Selamat Datang",
                 color = SageGreen,
-                fontSize = 28.sp,
+                fontSize = 25.sp,
                 fontFamily = LoraFontFamily,
                 fontStyle = FontStyle.Italic,
                 fontWeight = FontWeight.SemiBold,
                 textAlign = TextAlign.Center
             )
 
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(10.dp))
 
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp)
-            ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
                 Text(
                     text = "Email",
                     color = TextDark,
-                    fontSize = 13.sp,
+                    fontSize = 12.5.sp,
                     fontWeight = FontWeight.SemiBold
                 )
-                Spacer(modifier = Modifier.height(5.dp))
+                Spacer(modifier = Modifier.height(4.dp))
                 OutlinedTextField(
                     value = email,
                     onValueChange = { email = it },
-                    placeholder = { Text("Masukkan email", color = Color.Gray, fontSize = 14.sp) },
+                    placeholder = { Text("Masukkan email", color = Color.Gray, fontSize = 13.5.sp) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                     shape = RoundedCornerShape(12.dp),
@@ -203,19 +198,19 @@ fun LoginScreen(
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(10.dp))
 
                 Text(
                     text = "Password",
                     color = TextDark,
-                    fontSize = 13.sp,
+                    fontSize = 12.5.sp,
                     fontWeight = FontWeight.SemiBold
                 )
-                Spacer(modifier = Modifier.height(5.dp))
+                Spacer(modifier = Modifier.height(4.dp))
                 OutlinedTextField(
                     value = password,
                     onValueChange = { password = it },
-                    placeholder = { Text("Masukkan password (min. 8 karakter)", color = Color.Gray, fontSize = 14.sp) },
+                    placeholder = { Text("Masukkan password (min. 8 karakter)", color = Color.Gray, fontSize = 13.5.sp) },
                     singleLine = true,
                     visualTransformation = if (isPasswordVisible) VisualTransformation.None else PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
@@ -238,7 +233,7 @@ fun LoginScreen(
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(4.dp))
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -257,19 +252,19 @@ fun LoginScreen(
                         Text(
                             text = "Ingat saya",
                             color = TextDark,
-                            fontSize = 13.sp
+                            fontSize = 12.5.sp
                         )
                     }
 
                     Text(
                         text = "Lupa Password?",
                         color = TextDark,
-                        fontSize = 13.sp,
+                        fontSize = 12.5.sp,
                         modifier = Modifier.clickable { onNavigateToForgotPassword() }
                     )
                 }
 
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(10.dp))
 
                 Button(
                     onClick = { onLoginSuccess(email.trim(), password, rememberMe) },
@@ -280,18 +275,18 @@ fun LoginScreen(
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(48.dp)
+                        .height(46.dp)
                 ) {
                     Text(
                         text = "MASUK",
                         color = White,
-                        fontSize = 15.sp,
+                        fontSize = 14.5.sp,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 1.sp
                     )
                 }
 
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(12.dp))
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -300,18 +295,18 @@ fun LoginScreen(
                     Text(
                         text = "Belum punya akun? ",
                         color = Color.DarkGray,
-                        fontSize = 14.sp
+                        fontSize = 13.5.sp
                     )
                     Text(
                         text = "Daftar",
                         color = SageGreen,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 14.sp,
+                        fontSize = 13.5.sp,
                         modifier = Modifier.clickable { onNavigateToRegister() }
                     )
                 }
 
-                Spacer(modifier = Modifier.height(28.dp))
+                Spacer(modifier = Modifier.height(16.dp))
             }
         }
     }
@@ -335,9 +330,8 @@ fun RegisterScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(BgCream)
-            .imePadding()
             .navigationBarsPadding()
-            .verticalScroll(rememberScrollState()),
+            .imePadding(),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         AuthHeader()
@@ -345,8 +339,8 @@ fun RegisterScreen(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(300.dp)
-                .offset(y = (-14).dp),
+                .weight(1f, fill = true)
+                .padding(horizontal = 36.dp),
             contentAlignment = Alignment.Center
         ) {
             Image(
@@ -360,32 +354,30 @@ fun RegisterScreen(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .offset(y = (-24).dp),
+                .padding(horizontal = 22.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(
                 text = "Buat Akun",
                 color = SageGreen,
-                fontSize = 28.sp,
+                fontSize = 23.sp,
                 fontFamily = LoraFontFamily,
                 fontStyle = FontStyle.Italic,
                 fontWeight = FontWeight.SemiBold,
                 textAlign = TextAlign.Center
             )
 
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(8.dp))
 
             Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp)
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text("Nama Lengkap", color = TextDark, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                Spacer(modifier = Modifier.height(5.dp))
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
-                    placeholder = { Text("Masukkan nama lengkap", color = Color.Gray, fontSize = 14.sp) },
+                    label = { Text("Nama Lengkap", fontSize = 12.sp) },
+                    placeholder = { Text("Masukkan nama lengkap", color = Color.Gray, fontSize = 13.sp) },
                     singleLine = true,
                     shape = RoundedCornerShape(12.dp),
                     colors = OutlinedTextFieldDefaults.colors(
@@ -397,14 +389,11 @@ fun RegisterScreen(
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                Spacer(modifier = Modifier.height(10.dp))
-
-                Text("Email", color = TextDark, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                Spacer(modifier = Modifier.height(5.dp))
                 OutlinedTextField(
                     value = email,
                     onValueChange = { email = it },
-                    placeholder = { Text("Masukkan email", color = Color.Gray, fontSize = 14.sp) },
+                    label = { Text("Email", fontSize = 12.sp) },
+                    placeholder = { Text("Masukkan email", color = Color.Gray, fontSize = 13.sp) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                     shape = RoundedCornerShape(12.dp),
@@ -417,14 +406,11 @@ fun RegisterScreen(
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                Spacer(modifier = Modifier.height(10.dp))
-
-                Text("Password", color = TextDark, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                Spacer(modifier = Modifier.height(5.dp))
                 OutlinedTextField(
                     value = password,
                     onValueChange = { password = it },
-                    placeholder = { Text("Masukkan password (min. 8 karakter)", color = Color.Gray, fontSize = 14.sp) },
+                    label = { Text("Password", fontSize = 12.sp) },
+                    placeholder = { Text("Minimal 8 karakter", color = Color.Gray, fontSize = 13.sp) },
                     singleLine = true,
                     visualTransformation = if (isPasswordVisible) VisualTransformation.None else PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
@@ -447,14 +433,11 @@ fun RegisterScreen(
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                Spacer(modifier = Modifier.height(10.dp))
-
-                Text("Konfirmasi Password", color = TextDark, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                Spacer(modifier = Modifier.height(5.dp))
                 OutlinedTextField(
                     value = confirmPassword,
                     onValueChange = { confirmPassword = it },
-                    placeholder = { Text("Masukkan kembali password", color = Color.Gray, fontSize = 14.sp) },
+                    label = { Text("Konfirmasi Password", fontSize = 12.sp) },
+                    placeholder = { Text("Ulangi password", color = Color.Gray, fontSize = 13.sp) },
                     singleLine = true,
                     visualTransformation = if (isConfirmVisible) VisualTransformation.None else PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
@@ -477,8 +460,6 @@ fun RegisterScreen(
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                Spacer(modifier = Modifier.height(8.dp))
-
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
@@ -494,12 +475,10 @@ fun RegisterScreen(
                     Text(
                         text = "Saya setuju dengan Syarat & Ketentuan dan Kebijakan Privasi",
                         color = TextDark,
-                        fontSize = 12.sp,
-                        lineHeight = 16.sp
+                        fontSize = 11.5.sp,
+                        lineHeight = 15.sp
                     )
                 }
-
-                Spacer(modifier = Modifier.height(16.dp))
 
                 Button(
                     onClick = { onRegisterSuccess(name.trim(), email.trim(), password, confirmPassword) },
@@ -511,34 +490,32 @@ fun RegisterScreen(
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(48.dp)
+                        .height(46.dp)
                 ) {
                     Text(
                         text = "DAFTAR",
                         color = White,
-                        fontSize = 15.sp,
+                        fontSize = 14.5.sp,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 1.sp
                     )
                 }
 
-                Spacer(modifier = Modifier.height(16.dp))
-
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 2.dp, bottom = 14.dp),
                     horizontalArrangement = Arrangement.Center
                 ) {
-                    Text("Sudah punya akun? ", color = Color.DarkGray, fontSize = 14.sp)
+                    Text("Sudah punya akun? ", color = Color.DarkGray, fontSize = 13.5.sp)
                     Text(
                         text = "Masuk",
                         color = SageGreen,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 14.sp,
+                        fontSize = 13.5.sp,
                         modifier = Modifier.clickable { onNavigateToLogin() }
                     )
                 }
-
-                Spacer(modifier = Modifier.height(28.dp))
             }
         }
     }
@@ -557,19 +534,17 @@ fun ForgotPasswordScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(BgCream)
-            .imePadding()
             .navigationBarsPadding()
-            .verticalScroll(rememberScrollState()),
+            .imePadding(),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         AuthHeader()
 
-        // Ukuran ilustrasi amplop tetap persis sama (360dp)
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(360.dp)
-                .offset(y = (-18).dp),
+                .weight(1f, fill = true)
+                .padding(horizontal = 28.dp, vertical = 4.dp),
             contentAlignment = Alignment.Center
         ) {
             Image(
@@ -580,47 +555,42 @@ fun ForgotPasswordScreen(
             )
         }
 
-        // Teks dan Form Lupa Password dinaikkan lebih tinggi lagi (-72dp) agar langsung menempel ke ilustrasi
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .offset(y = (-72).dp),
+                .padding(horizontal = 22.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(
                 text = "Lupa Password?",
                 color = SageGreen,
-                fontSize = 28.sp,
+                fontSize = 25.sp,
                 fontFamily = LoraFontFamily,
                 fontStyle = FontStyle.Italic,
                 fontWeight = FontWeight.SemiBold,
                 textAlign = TextAlign.Center
             )
 
-            Spacer(modifier = Modifier.height(4.dp))
+            Spacer(modifier = Modifier.height(6.dp))
 
             Text(
                 text = "Tenang, kami akan membantu kamu\nmendapatkan kembali akses ke akunmu.",
                 color = Color.DarkGray,
-                fontSize = 14.sp,
-                lineHeight = 21.sp,
+                fontSize = 13.5.sp,
+                lineHeight = 19.sp,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.padding(horizontal = 32.dp)
+                modifier = Modifier.padding(horizontal = 12.dp)
             )
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp)
-            ) {
-                Text("Email", color = TextDark, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                Spacer(modifier = Modifier.height(5.dp))
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Text("Email", color = TextDark, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
+                Spacer(modifier = Modifier.height(4.dp))
                 OutlinedTextField(
                     value = email,
                     onValueChange = { email = it },
-                    placeholder = { Text("Masukkan email", color = Color.Gray, fontSize = 14.sp) },
+                    placeholder = { Text("Masukkan email", color = Color.Gray, fontSize = 13.5.sp) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                     shape = RoundedCornerShape(12.dp),
@@ -633,7 +603,7 @@ fun ForgotPasswordScreen(
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(14.dp))
 
                 Button(
                     onClick = {
@@ -647,34 +617,34 @@ fun ForgotPasswordScreen(
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(48.dp)
+                        .height(46.dp)
                 ) {
                     Text(
                         text = "KIRIM KODE",
                         color = White,
-                        fontSize = 15.sp,
+                        fontSize = 14.5.sp,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 1.sp
                     )
                 }
 
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(14.dp))
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.Center
                 ) {
-                    Text("Sudah ingat password? ", color = Color.DarkGray, fontSize = 14.sp)
+                    Text("Sudah ingat password? ", color = Color.DarkGray, fontSize = 13.5.sp)
                     Text(
                         text = "Kembali",
                         color = SageGreen,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 14.sp,
+                        fontSize = 13.5.sp,
                         modifier = Modifier.clickable { onNavigateBack() }
                     )
                 }
 
-                Spacer(modifier = Modifier.height(30.dp))
+                Spacer(modifier = Modifier.height(18.dp))
             }
         }
     }

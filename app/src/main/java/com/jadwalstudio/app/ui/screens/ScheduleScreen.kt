@@ -313,16 +313,8 @@ fun ScheduleScreen(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            val schEasing = remember { CubicBezierEasing(0.22f, 1f, 0.36f, 1f) }
-            AnimatedContent(
-                targetState = viewMode,
-                transitionSpec = {
-                    (fadeIn(tween(180, easing = androidx.compose.animation.core.FastOutSlowInEasing)) togetherWith
-                        fadeOut(tween(140, easing = androidx.compose.animation.core.FastOutSlowInEasing))) using
-                        SizeTransform(clip = false) { _, _ -> snap() }
-                },
-                label = "schedule_view_mode"
-            ) { currentMode ->
+            val currentMode = viewMode
+            run {
             if (currentMode == ScheduleViewMode.MINGGUAN) {
                 Column(modifier = Modifier.fillMaxWidth()) {
                 // Day Selector Pills (Senin s/d Minggu - FigCraft Node 540)

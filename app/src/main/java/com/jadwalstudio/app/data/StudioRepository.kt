@@ -50,6 +50,12 @@ data class AppUpdate(
     val isMandatory: Boolean
 )
 
+data class TaskHistoryEntry(
+    val id: String,
+    val title: String,
+    val dateLabel: String
+)
+
 /** Server is the source of truth. Encrypted cache is read-only when disconnected. */
 class StudioRepository(private val context: Context) {
     private val sessionLock = Mutex()
@@ -183,6 +189,7 @@ class StudioRepository(private val context: Context) {
         withContext(Dispatchers.IO) {
             File(context.cacheDir, "attachments").deleteRecursively()
             File(context.filesDir, "task_attachments").deleteRecursively()
+            File(context.filesDir, "task_history").deleteRecursively()
         }
         Unit
     }
@@ -240,6 +247,96 @@ class StudioRepository(private val context: Context) {
                 meta.put(taskId, existing.getJSONObject(0))
                 attachmentMetaFile().writeText(meta.toString())
             }
+        }
+    }
+
+    private fun historyDir(): File = File(context.filesDir, "task_history").apply { mkdirs() }
+    private fun historyFile(): File = File(historyDir(), "history.json")
+
+    private fun readHistoryMeta(): JSONObject = runCatching {
+        val file = historyFile()
+        if (file.exists()) JSONObject(file.readText()) else JSONObject()
+    }.getOrDefault(JSONObject())
+
+    private fun formatCreatedDateLabel(createdAt: String): String {
+        val idLocale = java.util.Locale("id", "ID")
+        val outFmt = java.text.SimpleDateFormat("dd MMM yyyy", idLocale)
+        if (createdAt.isNotBlank()) {
+            val patterns = listOf(
+                "yyyy-MM-dd'T'HH:mm:ss.SSSXXX",
+                "yyyy-MM-dd'T'HH:mm:ssXXX",
+                "yyyy-MM-dd'T'HH:mm:ss",
+                "yyyy-MM-dd"
+            )
+            for (p in patterns) {
+                val parsed = runCatching {
+                    java.text.SimpleDateFormat(p, java.util.Locale.US).parse(createdAt.trim())
+                }.getOrNull()
+                if (parsed != null) return outFmt.format(parsed)
+            }
+        }
+        return outFmt.format(java.util.Date())
+    }
+
+    fun taskHistory(taskId: String, createdAt: String = ""): List<TaskHistoryEntry> {
+        if (taskId.isBlank()) return emptyList()
+        val meta = readHistoryMeta()
+        val array = meta.optJSONArray(taskId)
+        val entries = mutableListOf<TaskHistoryEntry>()
+        if (array != null) {
+            for (i in 0 until array.length()) {
+                val obj = array.optJSONObject(i) ?: continue
+                val id = obj.optString("id")
+                val title = obj.optString("title")
+                val dateLabel = obj.optString("dateLabel")
+                if (id.isNotBlank() && title.isNotBlank()) {
+                    entries += TaskHistoryEntry(id = id, title = title, dateLabel = dateLabel)
+                }
+            }
+        }
+        if (entries.none { it.id == "origin" }) {
+            entries += TaskHistoryEntry(
+                id = "origin",
+                title = "Tugas dibuat",
+                dateLabel = formatCreatedDateLabel(createdAt)
+            )
+        }
+        return entries
+    }
+
+    fun addTaskHistory(taskId: String, title: String, dateLabel: String) {
+        if (taskId.isBlank() || title.isBlank()) return
+        runCatching {
+            val meta = readHistoryMeta()
+            val existing = meta.optJSONArray(taskId) ?: JSONArray()
+            val updated = JSONArray()
+            updated.put(
+                json(
+                    "id" to java.util.UUID.randomUUID().toString(),
+                    "title" to title.trim(),
+                    "dateLabel" to dateLabel.trim()
+                )
+            )
+            for (i in 0 until existing.length()) {
+                existing.optJSONObject(i)?.let { updated.put(it) }
+            }
+            meta.put(taskId, updated)
+            historyFile().writeText(meta.toString())
+        }
+    }
+
+    fun removeTaskHistory(taskId: String, entryId: String) {
+        if (taskId.isBlank() || entryId.isBlank() || entryId == "origin") return
+        runCatching {
+            val meta = readHistoryMeta()
+            val existing = meta.optJSONArray(taskId) ?: return@runCatching
+            val kept = JSONArray()
+            for (i in 0 until existing.length()) {
+                val obj = existing.optJSONObject(i) ?: continue
+                if (obj.optString("id") != entryId) kept.put(obj)
+            }
+            meta.put(taskId, kept)
+            historyFile().writeText(meta.toString())
         }
     }
 
