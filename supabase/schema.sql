@@ -164,7 +164,7 @@ CREATE POLICY "Subjects isolation" ON public.subjects FOR ALL TO authenticated U
 
 -- Groups: Hanya member atau owner yang bisa lihat/akses
 CREATE POLICY "Groups select member" ON public.groups FOR SELECT TO authenticated
-    USING (id IN (SELECT group_id FROM public.group_members WHERE user_id = auth.uid()));
+    USING (owner_id = auth.uid() OR id IN (SELECT group_id FROM public.group_members WHERE user_id = auth.uid()));
 CREATE POLICY "Groups insert owner" ON public.groups FOR INSERT TO authenticated
     WITH CHECK (auth.uid() = owner_id);
 CREATE POLICY "Groups update owner" ON public.groups FOR UPDATE TO authenticated

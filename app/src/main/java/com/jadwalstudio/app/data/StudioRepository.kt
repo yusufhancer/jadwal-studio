@@ -99,6 +99,16 @@ class StudioRepository(private val context: Context) {
         cache.delete()
     }
 
+    fun installedVersionCode(): Long = runCatching {
+        val info = context.packageManager.getPackageInfo(context.packageName, 0)
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) info.longVersionCode
+        else @Suppress("DEPRECATION") info.versionCode.toLong()
+    }.getOrDefault(BuildConfig.VERSION_CODE.toLong())
+
+    fun installedVersionName(): String = runCatching {
+        context.packageManager.getPackageInfo(context.packageName, 0).versionName
+    }.getOrNull()?.takeIf { it.isNotBlank() } ?: BuildConfig.VERSION_NAME
+
     suspend fun checkForUpdate(): AppUpdate? = withContext(Dispatchers.IO) {
         val endpoint = "${BuildConfig.SUPABASE_URL}/rest/v1/app_versions?select=*&order=version_code.desc&limit=1"
         val connection = URL(endpoint).openConnection() as HttpURLConnection
@@ -108,7 +118,6 @@ class StudioRepository(private val context: Context) {
             connection.readTimeout = 12000
             connection.setRequestProperty("Accept", "application/json")
             connection.setRequestProperty("apikey", BuildConfig.SUPABASE_KEY)
-            if (token.isNotEmpty()) connection.setRequestProperty("Authorization", "Bearer $token")
 
             val status = connection.responseCode
             if (status in 200..299) {
@@ -117,7 +126,7 @@ class StudioRepository(private val context: Context) {
                 if (array.length() > 0) {
                     val item = array.getJSONObject(0)
                     val remoteCode = item.optInt("version_code", 0)
-                    if (remoteCode > BuildConfig.VERSION_CODE) {
+                    if (remoteCode.toLong() > installedVersionCode()) {
                         return@withContext AppUpdate(
                             versionCode = remoteCode,
                             versionName = item.optString("version_name", "Terbaru"),
@@ -719,6 +728,9 @@ class StudioRepository(private val context: Context) {
                     val uid = currentUid()
                     targetPath = "/rest/v1/groups"
                     outBody = JSONObject((body ?: JSONObject()).toString()).apply {
+                        if (optString("id").isBlank()) {
+                            put("id", java.util.UUID.randomUUID().toString())
+                        }
                         if (uid.isNotBlank()) put("owner_id", uid)
                         if (optString("invite_code").isBlank()) {
                             put("invite_code", generateInviteCode())
@@ -788,7 +800,9 @@ class StudioRepository(private val context: Context) {
                 } else {
                     connection.setRequestProperty("apikey", BuildConfig.SUPABASE_KEY)
                     if ((targetMethod == "POST" || targetMethod == "PATCH") && !targetPath.contains("/auth/") && !targetPath.contains("/rpc/")) {
-                        connection.setRequestProperty("Prefer", "return=representation")
+                        // Use return=minimal on /groups POST so INSERT avoids RETURNING * before AFTER INSERT trigger populates group_members
+                        val prefer = if (targetPath == "/rest/v1/groups" && targetMethod == "POST") "return=minimal" else "return=representation"
+                        connection.setRequestProperty("Prefer", prefer)
                     }
                     if (token.isNotEmpty()) connection.setRequestProperty("Authorization", "Bearer $token")
                 }
@@ -818,6 +832,9 @@ class StudioRepository(private val context: Context) {
             if (status !in 200..299) {
                 val errorMsg = parsedResult.optString("msg", parsedResult.optString("message", parsedResult.optString("error", "Permintaan gagal ($status).")))
                 throw ApiException(errorMsg, status)
+            }
+            if (isSupabase && path == "/groups" && method == "POST" && !parsedResult.has("id") && outBody != null) {
+                return@withContext outBody
             }
             if (isSupabase && path == "/auth/login") {
                 val accessToken = parsedResult.optString("access_token", "")

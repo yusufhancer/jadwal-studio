@@ -1,14 +1,23 @@
 package com.jadwalstudio.app
 
+import android.Manifest
 import android.app.Application
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SizeTransform
@@ -39,6 +48,9 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.FileProvider
 import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ViewModelProvider
 import com.jadwalstudio.app.data.*
 import com.jadwalstudio.app.ui.screens.*
@@ -127,7 +139,14 @@ fun AppNavigation(
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
     var availableUpdate by remember { mutableStateOf<AppUpdate?>(null) }
-    var checkedUpdateOnStart by rememberSaveable { mutableStateOf(false) }
+    var lastUpdateCheckMs by rememberSaveable { mutableStateOf(0L) }
+    var lastNotifiedVersionCode by rememberSaveable { mutableStateOf(0) }
+    var dismissedVersionCode by rememberSaveable { mutableStateOf(0) }
+    var askedNotificationPermission by rememberSaveable { mutableStateOf(false) }
+    var isDownloadingUpdate by remember { mutableStateOf(false) }
+    var updateDownloadProgress by remember { mutableStateOf<Float?>(null) }
+    var updateDownloadError by remember { mutableStateOf<String?>(null) }
+    var pendingInstallApkPath by rememberSaveable { mutableStateOf("") }
     var selectedCalendarDate by rememberSaveable { mutableStateOf("") }
     var recoveryEmail by rememberSaveable { mutableStateOf("") }
     var recoveryAccessToken by rememberSaveable { mutableStateOf("") }
@@ -297,6 +316,12 @@ fun AppNavigation(
                         attachments: List<TaskAttachmentItem>, description: String, notes: String, inGroup: Boolean) {
         work {
             require(title.isNotBlank()) { "Judul tugas wajib diisi." }
+            if (inGroup) {
+                val activeGroup = groups.firstOrNull { it.optString("id") == groupId }
+                require(activeGroup != null && activeGroup.optString("owner_id") == uid) {
+                    "Hanya Ketua Kelompok (Owner) yang dapat menambah tugas kelompok."
+                }
+            }
             val body = json("title" to title.trim(), "subjectId" to subjectId(subject),
                 "deadline" to TaskDateUtils.normalizeDeadline(deadline), "priority" to urgent,
                 "description" to description, "notes" to notes, "groupId" to if (inGroup) groupId else null,
@@ -393,14 +418,183 @@ fun AppNavigation(
         if (pendingInvite.isNotBlank() && repository.signedIn && screen != Screen.SPLASH) screen = Screen.GROUPS
     }
 
-    LaunchedEffect(Unit) {
-        if (!checkedUpdateOnStart) {
-            checkedUpdateOnStart = true
-            val update = repository.checkForUpdate()
-            if (update != null) {
-                availableUpdate = update
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { _ -> }
+
+    fun postUpdateNotification(update: AppUpdate) {
+        if (lastNotifiedVersionCode >= update.versionCode) return
+        if (Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            return
+        }
+        runCatching {
+            val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
+            val channelId = "jadwalstudio_updates"
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                val channel = NotificationChannel(
+                    channelId,
+                    "Pembaruan Aplikasi",
+                    NotificationManager.IMPORTANCE_HIGH
+                ).apply {
+                    description = "Notifikasi saat versi baru JadwalStudio tersedia"
+                }
+                nm.createNotificationChannel(channel)
+            }
+            val tapIntent = Intent(context, MainActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            val pendingIntent = PendingIntent.getActivity(
+                context,
+                update.versionCode,
+                tapIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                android.app.Notification.Builder(context, channelId)
+            } else {
+                @Suppress("DEPRECATION")
+                android.app.Notification.Builder(context)
+            }
+            val notif = builder
+                .setSmallIcon(R.drawable.logo_header)
+                .setContentTitle("Update JadwalStudio v${update.versionName} tersedia")
+                .setContentText(update.changelog.ifBlank { "Ketuk untuk mengunduh versi terbaru." })
+                .setAutoCancel(true)
+                .setContentIntent(pendingIntent)
+                .build()
+            nm.notify(9100 + update.versionCode, notif)
+            lastNotifiedVersionCode = update.versionCode
+        }
+    }
+
+    suspend fun runUpdateCheck(force: Boolean = false) {
+        val now = System.currentTimeMillis()
+        if (!force && now - lastUpdateCheckMs < 15_000L) return
+        val update = repository.checkForUpdate()
+        lastUpdateCheckMs = System.currentTimeMillis()
+        if (update != null && (force || update.isMandatory || update.versionCode > dismissedVersionCode)) {
+            availableUpdate = update
+            postUpdateNotification(update)
+        }
+    }
+
+    LaunchedEffect(screen) {
+        if (screen == Screen.HOME && !askedNotificationPermission && Build.VERSION.SDK_INT >= 33) {
+            askedNotificationPermission = true
+            if (ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
             }
         }
+    }
+
+    fun launchApkInstaller(apkFile: java.io.File) {
+        if (!apkFile.exists()) {
+            updateDownloadError = "File update tidak ditemukan, silakan coba ulang."
+            return
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !context.packageManager.canRequestPackageInstalls()) {
+            pendingInstallApkPath = apkFile.absolutePath
+            message = "Aktifkan izin \"Izinkan instalasi aplikasi\" untuk JadwalStudio, lalu kembali ke aplikasi agar pembaruan langsung dipasang."
+            runCatching {
+                val permIntent = Intent(
+                    android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                    android.net.Uri.parse("package:${context.packageName}")
+                ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                context.startActivity(permIntent)
+            }
+            return
+        }
+        runCatching {
+            val apkUri = FileProvider.getUriForFile(context, "${context.packageName}.files", apkFile)
+            val installIntent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(apkUri, "application/vnd.android.package-archive")
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            context.startActivity(installIntent)
+        }.onFailure { err ->
+            updateDownloadError = err.message ?: "Gagal membuka installer pembaruan."
+        }
+    }
+
+    fun startInAppUpdate(update: AppUpdate) {
+        if (update.apkUrl.isBlank()) {
+            updateDownloadError = "Tautan file pembaruan belum tersedia."
+            return
+        }
+        isDownloadingUpdate = true
+        updateDownloadError = null
+        updateDownloadProgress = 0f
+        scope.launch {
+            try {
+                val targetFile = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    val dir = java.io.File(context.cacheDir, "updates").apply { mkdirs() }
+                    dir.listFiles()?.forEach { if (it.name.endsWith(".apk")) it.delete() }
+                    val dest = java.io.File(dir, "JadwalStudio-v${update.versionName}.apk")
+                    val conn = java.net.URL(update.apkUrl).openConnection() as java.net.HttpURLConnection
+                    conn.instanceFollowRedirects = true
+                    conn.connectTimeout = 15000
+                    conn.readTimeout = 30000
+                    conn.connect()
+                    val code = conn.responseCode
+                    if (code !in 200..299) {
+                        conn.disconnect()
+                        throw IllegalStateException("Server unduhan gagal merespons ($code).")
+                    }
+                    val total = conn.contentLengthLong.takeIf { it > 0L } ?: -1L
+                    var downloaded = 0L
+                    conn.inputStream.use { input ->
+                        dest.outputStream().use { output ->
+                            val buf = ByteArray(16 * 1024)
+                            var read = input.read(buf)
+                            while (read != -1) {
+                                output.write(buf, 0, read)
+                                downloaded += read
+                                if (total > 0L) {
+                                    updateDownloadProgress = (downloaded.toFloat() / total.toFloat()).coerceIn(0f, 1f)
+                                } else {
+                                    updateDownloadProgress = null
+                                }
+                                read = input.read(buf)
+                            }
+                        }
+                    }
+                    conn.disconnect()
+                    require(dest.length() > 100_000L) { "File pembaruan tidak lengkap." }
+                    dest
+                }
+                isDownloadingUpdate = false
+                updateDownloadProgress = 1f
+                launchApkInstaller(targetFile)
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                isDownloadingUpdate = false
+                updateDownloadProgress = null
+                updateDownloadError = e.message ?: "Gagal mengunduh pembaruan."
+            }
+        }
+    }
+
+    val activityLifecycle = (context as? LifecycleOwner)?.lifecycle
+    DisposableEffect(activityLifecycle) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                if (pendingInstallApkPath.isNotBlank() &&
+                    (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || context.packageManager.canRequestPackageInstalls())
+                ) {
+                    val file = java.io.File(pendingInstallApkPath)
+                    pendingInstallApkPath = ""
+                    launchApkInstaller(file)
+                }
+                scope.launch { runUpdateCheck(force = false) }
+            }
+        }
+        activityLifecycle?.addObserver(observer)
+        onDispose { activityLifecycle?.removeObserver(observer) }
+    }
+
+    LaunchedEffect(Unit) {
+        runUpdateCheck(force = true)
     }
 
     LaunchedEffect(repository.signedIn) {
@@ -424,10 +618,12 @@ fun AppNavigation(
         onCheckUpdate = {
             work {
                 val update = repository.checkForUpdate()
+                lastUpdateCheckMs = System.currentTimeMillis()
                 if (update != null) {
                     availableUpdate = update
+                    postUpdateNotification(update)
                 } else {
-                    message = "Aplikasi Anda sudah versi terbaru (v${BuildConfig.VERSION_NAME})."
+                    message = "Aplikasi Anda sudah versi terbaru (v${repository.installedVersionName()})."
                 }
             }
         }
@@ -738,8 +934,14 @@ fun AppNavigation(
                     Screen.ADD_TASK_CHOICE -> AddTaskChoiceScreen({ back() }, { screen = Screen.ADD_TASK_INDIVIDUAL }, { openGroups() })
                     Screen.ADD_TASK_INDIVIDUAL -> AddIndividualTaskScreen(onNavigateBack = { back() }, availableSubjects = subjectNames,
                         onSaveWithAttachments = { a,b,c,d,atts,g,h -> createTaskMulti(a,b,c,d,atts,g,h,false) })
-                    Screen.ADD_TASK_GROUP -> AddGroupTaskScreen(onNavigateBack = { back() }, availableSubjects = subjectNames,
-                        onNavigateToNextWithAttachments = { a,b,c,d,atts,g,h -> createTaskMulti(a,b,c,d,atts,g,h,true) })
+                    Screen.ADD_TASK_GROUP -> if (group?.optString("owner_id") == uid) {
+                        AddGroupTaskScreen(onNavigateBack = { back() }, availableSubjects = subjectNames,
+                            onNavigateToNextWithAttachments = { a,b,c,d,atts,g,h -> createTaskMulti(a,b,c,d,atts,g,h,true) })
+                    } else {
+                        StudioPage("Tambah Tugas Kelompok", { back() }) {
+                            Text("Hanya Ketua Kelompok (Owner) yang dapat menambahkan tugas kelompok.")
+                        }
+                    }
                     Screen.GROUPS -> GroupHubScreen(
                         groups = groups,
                         onBack = { back() },
@@ -800,9 +1002,9 @@ fun AppNavigation(
                         onTransferOwnership = { screen = Screen.TRANSFER_OWNERSHIP },
                         onRemove = { mutate("DELETE", "/groups/$groupId/members/$it") }
                     ) else StudioPage("Anggota Kelompok", { back() }) { Text("Kelompok tidak tersedia atau akses telah dicabut.") }
-                    Screen.GROUP_INVITE -> {
+                    Screen.GROUP_INVITE -> if (group?.optString("owner_id") == uid) {
                         val currentInvite = inviteLink.ifBlank {
-                            group?.optString("invite_code")?.takeIf { it.isNotBlank() }?.let { "jadwalstudio://join/$it" } ?: ""
+                            group.optString("invite_code").takeIf { it.isNotBlank() }?.let { "jadwalstudio://join/$it" } ?: ""
                         }
                         ConnectedInviteScreen(currentInvite, { back() },
                             { mutate("POST", "/groups/$groupId/invite") {
@@ -811,6 +1013,10 @@ fun AppNavigation(
                             } },
                             { context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, currentInvite), "Bagikan undangan")) },
                             { (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("Undangan JadwalStudio", currentInvite)); message = "Link disalin." })
+                    } else {
+                        StudioPage("Invite Link", { back() }) {
+                            Text("Hanya Ketua Kelompok (Owner) yang dapat mengelola tautan undangan.")
+                        }
                     }
                     Screen.TRANSFER_OWNERSHIP -> {
                         val ownerId = group?.optString("owner_id").orEmpty()
@@ -850,17 +1056,19 @@ fun AppNavigation(
                         )
                     }
                     Screen.GROUP_LOGS -> {
+                        val isOwnerOfGroup = group?.optString("owner_id") == uid
                         val logs = state.items("logs").filter { it.optString("group_id") == groupId }.mapIndexed { index, row ->
                             GroupLogItem(id = row.optString("id"), groupName = group?.optString("name") ?: "", meetingNumber = "Meeting #${index + 1}",
                                 date = row.optString("date"), attendees = row.optString("attendees"), decisions = row.optString("decisions"),
                                 actionItems = row.optString("action_items"), nextMeetingDate = row.optString("next_meeting_date"),
-                                canDelete = row.optString("created_by") == uid || group?.optString("owner_id") == uid)
+                                canDelete = isOwnerOfGroup)
                         }
                         GroupLogScreen(
                             groupName = group?.optString("name") ?: "",
                             subjectName = group?.optString("subject_name", "") ?: "",
                             logs = logs,
                             onAddLog = { log, onSaved -> work {
+                                require(isOwnerOfGroup) { "Hanya Ketua Kelompok (Owner) yang dapat mencatat notulensi rapat." }
                                 repository.request("POST", "/groups/$groupId/logs", json("date" to TaskDateUtils.normalizeDeadline(log.date),
                                     "attendees" to log.attendees, "decisions" to log.decisions, "actionItems" to log.actionItems,
                                     "nextMeetingDate" to TaskDateUtils.normalizeDeadline(log.nextMeetingDate)))
@@ -883,12 +1091,13 @@ fun AppNavigation(
                                 onSaved()
                                 refreshAfterSave()
                             } },
-                            onDeleteLog = { mutate("DELETE", "/logs/$it") },
+                            onDeleteLog = { if (isOwnerOfGroup) mutate("DELETE", "/logs/$it") },
                             onNavigateBack = { back() },
                             onNavigateToDashboard = { navigateTo(Screen.HOME) },
                             onNavigateToTasks = { navigateTo(Screen.TASKS, isBack = true) },
                             onNavigateToSchedule = { navigateTo(Screen.SCHEDULE) },
-                            showBottomBar = false
+                            showBottomBar = false,
+                            canManageLogs = isOwnerOfGroup
                         )
                     }
                     Screen.ADD_EVENT -> {
@@ -954,34 +1163,18 @@ fun AppNavigation(
         val update = availableUpdate!!
         AppUpdateDialog(
             update = update,
-            onDismiss = { if (!update.isMandatory) availableUpdate = null },
-            onUpdate = {
-                if (update.apkUrl.isNotBlank()) {
-                    try {
-                        val intent = Intent(Intent.ACTION_VIEW, android.net.Uri.parse(update.apkUrl)).apply {
-                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                        }
-                        context.startActivity(intent)
-                    } catch (_: Exception) {
-                        try {
-                            val dm = context.getSystemService(Context.DOWNLOAD_SERVICE) as? android.app.DownloadManager
-                            val request = android.app.DownloadManager.Request(android.net.Uri.parse(update.apkUrl)).apply {
-                                setTitle("Pembaruan JadwalStudio v${update.versionName}")
-                                setDescription("Mengunduh file pembaruan...")
-                                setNotificationVisibility(android.app.DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-                                setDestinationInExternalPublicDir(android.os.Environment.DIRECTORY_DOWNLOADS, "JadwalStudio-${update.versionName}.apk")
-                                setMimeType("application/vnd.android.package-archive")
-                            }
-                            dm?.enqueue(request)
-                            message = "Mengunduh pembaruan. Silakan periksa notifikasi."
-                        } catch (err: Exception) {
-                            message = "Gagal memulai unduhan: ${err.message}"
-                        }
-                    }
-                } else {
-                    message = "Tautan file pembaruan belum tersedia."
+            onDismiss = {
+                if (!update.isMandatory && !isDownloadingUpdate) {
+                    dismissedVersionCode = update.versionCode
+                    availableUpdate = null
+                    updateDownloadError = null
+                    updateDownloadProgress = null
                 }
-            }
+            },
+            onUpdate = { startInAppUpdate(update) },
+            isDownloading = isDownloadingUpdate,
+            downloadProgress = updateDownloadProgress,
+            downloadError = updateDownloadError
         )
     }
 }

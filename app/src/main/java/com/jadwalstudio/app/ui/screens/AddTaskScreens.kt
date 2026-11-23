@@ -290,13 +290,15 @@ fun SubjectSelectField(
     selectedSubject: String,
     onSubjectSelected: (String) -> Unit,
     availableSubjects: List<String> = defaultSubjectsList,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    label: String = "Mata Pelajaran",
+    placeholder: String = "Pilih Mata Pelajaran"
 ) {
     var expanded by remember { mutableStateOf(false) }
 
     Column(modifier = modifier) {
         Text(
-            text = "Mata Pelajaran",
+            text = label,
             fontWeight = FontWeight.Bold,
             fontSize = 13.sp,
             color = Color(0xFF2D312E)
@@ -321,7 +323,7 @@ fun SubjectSelectField(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(
-                    text = selectedSubject.ifBlank { "Pilih Mata Pelajaran" },
+                    text = selectedSubject.ifBlank { placeholder },
                     fontSize = 15.sp,
                     color = if (selectedSubject.isNotBlank()) Color(0xFF1D1B20) else Color(0xFF79747E),
                     fontWeight = FontWeight.Medium
@@ -341,36 +343,50 @@ fun SubjectSelectField(
                     .fillMaxWidth(0.85f)
                     .background(Color.White)
             ) {
-                availableSubjects.forEach { subject ->
-                    val isChosen = subject.equals(selectedSubject, ignoreCase = true)
+                if (availableSubjects.isEmpty()) {
                     DropdownMenuItem(
                         text = {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = subject,
-                                    fontWeight = if (isChosen) FontWeight.Bold else FontWeight.Normal,
-                                    color = if (isChosen) Color(0xFF4F7366) else Color(0xFF2D312E),
-                                    fontSize = 14.sp
-                                )
-                                if (isChosen) {
-                                    Icon(
-                                        imageVector = Icons.Default.Check,
-                                        contentDescription = "Terpilih",
-                                        tint = Color(0xFF4F7366),
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                }
-                            }
+                            Text(
+                                text = "Belum ada mata pelajaran. Buat dulu di menu Tugas.",
+                                color = Color(0xFF79747E),
+                                fontSize = 13.sp
+                            )
                         },
-                        onClick = {
-                            onSubjectSelected(subject)
-                            expanded = false
-                        }
+                        enabled = false,
+                        onClick = {}
                     )
+                } else {
+                    availableSubjects.forEach { subject ->
+                        val isChosen = subject.equals(selectedSubject, ignoreCase = true)
+                        DropdownMenuItem(
+                            text = {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = subject,
+                                        fontWeight = if (isChosen) FontWeight.Bold else FontWeight.Normal,
+                                        color = if (isChosen) Color(0xFF4F7366) else Color(0xFF2D312E),
+                                        fontSize = 14.sp
+                                    )
+                                    if (isChosen) {
+                                        Icon(
+                                            imageVector = Icons.Default.Check,
+                                            contentDescription = "Terpilih",
+                                            tint = Color(0xFF4F7366),
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                }
+                            },
+                            onClick = {
+                                onSubjectSelected(subject)
+                                expanded = false
+                            }
+                        )
+                    }
                 }
             }
         }
@@ -1638,54 +1654,26 @@ fun CreateGroupScreen(
                     }
                 }
 
-                // Mata Pelajaran Kelompok * (FigCraft 885-887)
+                // Mata Pelajaran Kelompok * (Pilih dari daftar mata pelajaran seperti form tugas)
                 Column {
-                    Text(text = "Mata Pelajaran Kelompok *", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color(0xFF212621))
-                    Spacer(modifier = Modifier.height(6.dp))
-                    OutlinedTextField(
-                        value = description,
-                        onValueChange = { description = it; subjectError = "" },
-                        placeholder = { Text("Pilih mata pelajaran (cth: PPLG)", color = Color(0xFF63685E)) },
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            unfocusedContainerColor = Color.White,
-                            focusedContainerColor = Color.White
-                        ),
-                        singleLine = true
+                    SubjectSelectField(
+                        selectedSubject = description,
+                        onSubjectSelected = {
+                            description = it
+                            subjectError = ""
+                        },
+                        availableSubjects = availableSubjects,
+                        label = "Mata Pelajaran Kelompok *",
+                        placeholder = "Pilih mata pelajaran",
+                        modifier = Modifier.fillMaxWidth()
                     )
-                    if (availableSubjects.isNotEmpty()) {
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            availableSubjects.forEach { subj ->
-                                val selected = description.equals(subj, ignoreCase = true)
-                                Surface(
-                                    shape = RoundedCornerShape(16.dp),
-                                    color = if (selected) Color(0xFF4F7366) else Color.White,
-                                    border = BorderStroke(
-                                        1.dp,
-                                        if (selected) Color(0xFF4F7366) else Color(0xFFD6CEBE)
-                                    ),
-                                    modifier = Modifier.clickable {
-                                        description = subj
-                                        subjectError = ""
-                                    }
-                                ) {
-                                    Text(
-                                        text = subj,
-                                        fontSize = 12.sp,
-                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                        color = if (selected) Color.White else Color(0xFF2E4841),
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                                    )
-                                }
-                            }
-                        }
+                    if (availableSubjects.isEmpty()) {
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = "Belum ada mata pelajaran. Tambahkan mata pelajaran di menu Tugas terlebih dahulu.",
+                            color = Color(0xFF63685E),
+                            fontSize = 12.sp
+                        )
                     }
                     if (subjectError.isNotEmpty()) {
                         Spacer(modifier = Modifier.height(6.dp))

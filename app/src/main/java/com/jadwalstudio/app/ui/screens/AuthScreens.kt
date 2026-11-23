@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
@@ -145,11 +146,11 @@ fun LoginScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f, fill = true)
-                .padding(horizontal = 28.dp, vertical = 4.dp),
+                .padding(horizontal = 24.dp, vertical = 4.dp),
             contentAlignment = Alignment.Center
         ) {
             Image(
-                painter = painterResource(id = R.drawable.ilustrasi_auth),
+                painter = painterResource(id = R.drawable.ilustrasi_login),
                 contentDescription = "Ilustrasi Login",
                 modifier = Modifier.fillMaxSize(),
                 contentScale = ContentScale.Fit
@@ -340,11 +341,11 @@ fun RegisterScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f, fill = true)
-                .padding(horizontal = 36.dp),
+                .padding(horizontal = 26.dp, vertical = 4.dp),
             contentAlignment = Alignment.Center
         ) {
             Image(
-                painter = painterResource(id = R.drawable.ilustrasi_auth),
+                painter = painterResource(id = R.drawable.ilustrasi_register),
                 contentDescription = "Ilustrasi Register",
                 modifier = Modifier.fillMaxSize(),
                 contentScale = ContentScale.Fit
@@ -540,27 +541,32 @@ fun ForgotPasswordScreen(
     ) {
         AuthHeader()
 
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f, fill = true)
-                .padding(horizontal = 28.dp, vertical = 4.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Image(
-                painter = painterResource(id = R.drawable.ilustrasi_forgot_password),
-                contentDescription = "Ilustrasi Lupa Password",
-                modifier = Modifier.fillMaxSize(),
-                contentScale = ContentScale.Fit
-            )
-        }
-
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 22.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+                .weight(1f)
+                .padding(horizontal = 22.dp, vertical = 16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
         ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f, fill = false)
+                    .heightIn(min = 130.dp, max = 230.dp)
+                    .padding(horizontal = 20.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Image(
+                    painter = painterResource(id = R.drawable.ilustrasi_forgot_password),
+                    contentDescription = "Ilustrasi Lupa Password",
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Fit
+                )
+            }
+
+            Spacer(modifier = Modifier.height(18.dp))
+
             Text(
                 text = "Lupa Password?",
                 color = SageGreen,
@@ -582,7 +588,7 @@ fun ForgotPasswordScreen(
                 modifier = Modifier.padding(horizontal = 12.dp)
             )
 
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(16.dp))
 
             Column(modifier = Modifier.fillMaxWidth()) {
                 Text("Email", color = TextDark, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
@@ -603,7 +609,7 @@ fun ForgotPasswordScreen(
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                Spacer(modifier = Modifier.height(14.dp))
+                Spacer(modifier = Modifier.height(16.dp))
 
                 Button(
                     onClick = {
@@ -643,8 +649,6 @@ fun ForgotPasswordScreen(
                         modifier = Modifier.clickable { onNavigateBack() }
                     )
                 }
-
-                Spacer(modifier = Modifier.height(18.dp))
             }
         }
     }

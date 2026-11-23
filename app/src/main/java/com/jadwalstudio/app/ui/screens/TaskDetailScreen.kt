@@ -552,27 +552,34 @@ fun TaskDetailScreen(
             }
         }
 
-        // Floating Action Button Bulat Sage Green (+) di Kanan Bawah
-        Box(
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .padding(end = 24.dp, bottom = 96.dp)
-        ) {
-            Surface(
+        // Floating Action Button Bulat Sage Green (+) hanya tampil jika list tidak kosong (hindari duplikat dengan tombol empty state)
+        val isEmptyForCurrentFilter = when (selectedFilterIndex) {
+            1 -> activeCount == 0
+            2 -> doneCount == 0
+            else -> totalCount == 0
+        }
+        if (!isEmptyForCurrentFilter) {
+            Box(
                 modifier = Modifier
-                    .size(54.dp)
-                    .clip(CircleShape)
-                    .clickable { onNavigateToAddTask() },
-                color = IsiGreen,
-                shadowElevation = 6.dp
+                    .align(Alignment.BottomEnd)
+                    .padding(end = 24.dp, bottom = 96.dp)
             ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = Icons.Default.Add,
-                        contentDescription = "Tambah Tugas",
-                        tint = Color.White,
-                        modifier = Modifier.size(28.dp)
-                    )
+                Surface(
+                    modifier = Modifier
+                        .size(54.dp)
+                        .clip(CircleShape)
+                        .clickable { onNavigateToAddTask() },
+                    color = IsiGreen,
+                    shadowElevation = 6.dp
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Default.Add,
+                            contentDescription = "Tambah Tugas",
+                            tint = Color.White,
+                            modifier = Modifier.size(28.dp)
+                        )
+                    }
                 }
             }
         }

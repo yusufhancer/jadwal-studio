@@ -331,7 +331,7 @@ fun GroupHubScreen(
                                         shape = CircleShape
                                     ) {
                                         Text(
-                                            text = if (isOwner) "Owner" else "Member",
+                                            text = if (isOwner) "Owner (Ketua)" else "Member (Anggota)",
                                             fontSize = 10.5.sp,
                                             fontWeight = FontWeight.Bold,
                                             color = if (isOwner) Color.White else Color(0xFF5C5648),
@@ -673,10 +673,19 @@ fun ConnectedTaskEditor(task: JSONObject, group: JSONObject?, userId: String, on
     var confirmDelete by remember { mutableStateOf(false) }
     var showAddHistoryDialog by remember { mutableStateOf(false) }
     val createdBy = task.optString("created_by")
-    val canEdit = if (group == null) {
+    val isGroupOwner = group != null && group.optString("owner_id") == userId
+    val isGroupMember = group != null && group.items("members").any { it.optString("id") == userId }
+    // Ketua Kelompok (Owner) memegang wewenang penuh: hapus tugas, ubah instruksi utama, & bagi tugas anggota.
+    val canManageTask = if (group == null) {
         createdBy.isBlank() || createdBy == userId
     } else {
-        createdBy.isBlank() || createdBy == userId || group.optString("owner_id") == userId || userId in task.strings("assigneeIds")
+        isGroupOwner
+    }
+    // Anggota (Member) tetap dapat memperbarui status pengerjaan, catatan progres, lampiran, dan history.
+    val canEdit = if (group == null) {
+        canManageTask
+    } else {
+        isGroupOwner || isGroupMember || createdBy == userId
     }
     val deadlineText = com.jadwalstudio.app.utils.TaskDateUtils.getDueStatusLabel(
         task.optString("deadline"),
@@ -725,7 +734,7 @@ fun ConnectedTaskEditor(task: JSONObject, group: JSONObject?, userId: String, on
                         color = Color(0xFF2E4841)
                     )
                 }
-                if (canEdit) {
+                if (canManageTask) {
                     IconButton(onClick = { confirmDelete = true }) {
                         Icon(
                             imageVector = Icons.Default.Delete,
@@ -851,8 +860,8 @@ fun ConnectedTaskEditor(task: JSONObject, group: JSONObject?, userId: String, on
                     OutlinedTextField(
                         value = description,
                         onValueChange = { description = it },
-                        label = { Text("Deskripsi tugas") },
-                        readOnly = !canEdit,
+                        label = { Text(if (group != null && !canManageTask) "Deskripsi tugas (dikelola Ketua Kelompok)" else "Deskripsi tugas") },
+                        readOnly = !canManageTask,
                         modifier = Modifier.fillMaxWidth(),
                         minLines = 3,
                         shape = RoundedCornerShape(12.dp),
@@ -887,7 +896,7 @@ fun ConnectedTaskEditor(task: JSONObject, group: JSONObject?, userId: String, on
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
                         Text(
-                            text = "Ditugaskan Kepada",
+                            text = if (canManageTask) "Ditugaskan Kepada" else "Ditugaskan Kepada (diatur Ketua Kelompok)",
                             fontSize = 13.5.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color(0xFF2E4841)
@@ -899,7 +908,7 @@ fun ConnectedTaskEditor(task: JSONObject, group: JSONObject?, userId: String, on
                                 verticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier.fillMaxWidth()
                             ) {
-                                Checkbox(id in assignees, { checked -> assignees = if (checked) assignees + id else assignees - id }, enabled = canEdit)
+                                Checkbox(id in assignees, { checked -> assignees = if (checked) assignees + id else assignees - id }, enabled = canManageTask)
                                 Text(member.optString("name", "Anggota"), modifier = Modifier.weight(1f), color = Color(0xFF2D312E))
                             }
                         }

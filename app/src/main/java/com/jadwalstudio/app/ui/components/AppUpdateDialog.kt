@@ -27,13 +27,16 @@ import com.jadwalstudio.app.data.AppUpdate
 fun AppUpdateDialog(
     update: AppUpdate,
     onDismiss: () -> Unit,
-    onUpdate: () -> Unit
+    onUpdate: () -> Unit,
+    isDownloading: Boolean = false,
+    downloadProgress: Float? = null,
+    downloadError: String? = null
 ) {
     Dialog(
-        onDismissRequest = { if (!update.isMandatory) onDismiss() },
+        onDismissRequest = { if (!update.isMandatory && !isDownloading) onDismiss() },
         properties = DialogProperties(
-            dismissOnBackPress = !update.isMandatory,
-            dismissOnClickOutside = !update.isMandatory,
+            dismissOnBackPress = !update.isMandatory && !isDownloading,
+            dismissOnClickOutside = !update.isMandatory && !isDownloading,
             usePlatformDefaultWidth = false
         )
     ) {
@@ -120,11 +123,66 @@ fun AppUpdateDialog(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(20.dp))
+                Spacer(modifier = Modifier.height(16.dp))
+
+                if (isDownloading) {
+                    val pct = ((downloadProgress ?: 0f) * 100f).toInt().coerceIn(0, 100)
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        if (downloadProgress != null) {
+                            LinearProgressIndicator(
+                                progress = { downloadProgress.coerceIn(0f, 1f) },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(8.dp)
+                                    .clip(RoundedCornerShape(4.dp)),
+                                color = AppHeaderGreen,
+                                trackColor = Color(0xFFE2EBE7)
+                            )
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text(
+                                text = "Mengunduh pembaruan… $pct%",
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = AppHeaderGreen
+                            )
+                        } else {
+                            LinearProgressIndicator(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(8.dp)
+                                    .clip(RoundedCornerShape(4.dp)),
+                                color = AppHeaderGreen,
+                                trackColor = Color(0xFFE2EBE7)
+                            )
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text(
+                                text = "Menyiapkan pembaruan…",
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = AppHeaderGreen
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(14.dp))
+                }
+
+                if (!downloadError.isNullOrBlank()) {
+                    Text(
+                        text = downloadError,
+                        color = Color(0xFFB91C1C),
+                        fontSize = 12.sp,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(bottom = 10.dp)
+                    )
+                }
 
                 // Action Buttons
                 Button(
                     onClick = onUpdate,
+                    enabled = !isDownloading,
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(48.dp),
@@ -132,14 +190,18 @@ fun AppUpdateDialog(
                     colors = ButtonDefaults.buttonColors(containerColor = AppHeaderGreen)
                 ) {
                     Text(
-                        text = "Perbarui Sekarang",
+                        text = when {
+                            isDownloading -> "Mengunduh…"
+                            !downloadError.isNullOrBlank() -> "Coba Lagi"
+                            else -> "Update Sekarang"
+                        },
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color.White
                     )
                 }
 
-                if (!update.isMandatory) {
+                if (!update.isMandatory && !isDownloading) {
                     Spacer(modifier = Modifier.height(8.dp))
                     TextButton(
                         onClick = onDismiss,

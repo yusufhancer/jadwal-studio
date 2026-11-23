@@ -48,6 +48,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -70,7 +74,13 @@ fun OtpScreen(
 ) {
     var otpCode by remember { mutableStateOf("") }
     val focusRequester = remember { FocusRequester() }
-    LaunchedEffect(Unit) { runCatching { focusRequester.requestFocus() } }
+    val keyboardController = LocalSoftwareKeyboardController.current
+    LaunchedEffect(Unit) {
+        runCatching {
+            focusRequester.requestFocus()
+            keyboardController?.show()
+        }
+    }
 
     Column(
         modifier = Modifier
@@ -121,49 +131,62 @@ fun OtpScreen(
         Spacer(modifier = Modifier.height(32.dp))
 
         // 6 Underline Garis Input OTP (Sesuai FigCraft Frame 771 + Supabase 6-digit OTP)
-        BasicTextField(
-            value = otpCode,
-            onValueChange = {
-                if (it.length <= 6 && it.all { char -> char.isDigit() }) {
-                    otpCode = it
-                }
-            },
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-            modifier = Modifier.focusRequester(focusRequester),
-            decorationBox = {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.clickable(
-                        indication = null,
-                        interactionSource = remember { MutableInteractionSource() }
-                    ) { focusRequester.requestFocus() }
-                ) {
-                    for (i in 0 until 6) {
-                        val char = otpCode.getOrNull(i)?.toString() ?: ""
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            modifier = Modifier.width(40.dp)
-                        ) {
-                            Text(
-                                text = char,
-                                fontSize = 25.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = TextDark,
-                                textAlign = TextAlign.Center,
-                                modifier = Modifier.height(34.dp)
-                            )
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(2.5.dp)
-                                    .background(if (i == otpCode.length) SageGreen else Color(0xFF333333))
-                            )
+        Box(
+            modifier = Modifier
+                .padding(vertical = 8.dp)
+                .pointerInput(Unit) {
+                    awaitPointerEventScope {
+                        while (true) {
+                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                            if (event.changes.any { it.changedToUpIgnoreConsumed() }) {
+                                runCatching { focusRequester.requestFocus() }
+                                keyboardController?.show()
+                            }
+                        }
+                    }
+                },
+            contentAlignment = Alignment.Center
+        ) {
+            BasicTextField(
+                value = otpCode,
+                onValueChange = {
+                    if (it.length <= 6 && it.all { char -> char.isDigit() }) {
+                        otpCode = it
+                    }
+                },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                modifier = Modifier.focusRequester(focusRequester),
+                decorationBox = {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        for (i in 0 until 6) {
+                            val char = otpCode.getOrNull(i)?.toString() ?: ""
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                modifier = Modifier.width(40.dp)
+                            ) {
+                                Text(
+                                    text = char,
+                                    fontSize = 25.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = TextDark,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.height(34.dp)
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(2.5.dp)
+                                        .background(if (i == otpCode.length) SageGreen else Color(0xFF333333))
+                                )
+                            }
                         }
                     }
                 }
-            }
-        )
+            )
+        }
 
         if (onResendCode != null) {
             Spacer(modifier = Modifier.height(20.dp))

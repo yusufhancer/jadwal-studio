@@ -89,7 +89,8 @@ fun GroupLogScreen(
     onNavigateToDashboard: () -> Unit = {},
     onNavigateToTasks: () -> Unit = {},
     onNavigateToSchedule: () -> Unit = {},
-    showBottomBar: Boolean = true
+    showBottomBar: Boolean = true,
+    canManageLogs: Boolean = true
 ) {
     var showAddDialog by rememberSaveable { mutableStateOf(false) }
     var deleteId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -139,33 +140,7 @@ fun GroupLogScreen(
                 }
             }
 
-            // Top Action Button: "+ Catat Notulensi / Meeting Baru" (FigCraft Node 1217)
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 8.dp)
-            ) {
-                Surface(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(44.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .clickable { showAddDialog = true },
-                    color = Color(0xFFDBE0D4),
-                    shape = RoundedCornerShape(14.dp)
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Text(
-                            text = "+ Catat Notulensi / Meeting Baru",
-                            fontSize = 13.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color(0xFF4E7266)
-                        )
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(8.dp))
 
             // Konten: Empty State vs Daftar Log
             if (logs.isEmpty()) {
@@ -213,33 +188,39 @@ fun GroupLogScreen(
                         Spacer(modifier = Modifier.height(6.dp))
 
                         Text(
-                            text = "Catat hasil diskusi kelompok, pembagian tugas, dan tanggal pertemuan berikutnya.",
+                            text = if (canManageLogs) {
+                                "Catat hasil diskusi kelompok, pembagian tugas, dan tanggal pertemuan berikutnya."
+                            } else {
+                                "Belum ada catatan rapat yang ditambahkan oleh Ketua Kelompok (Owner)."
+                            },
                             fontSize = 12.5.sp,
                             color = Color(0xFF7A8680),
                             textAlign = androidx.compose.ui.text.style.TextAlign.Center
                         )
 
-                        Spacer(modifier = Modifier.height(22.dp))
+                        if (canManageLogs) {
+                            Spacer(modifier = Modifier.height(22.dp))
 
-                        Button(
-                            onClick = { showAddDialog = true },
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF4F7366)),
-                            shape = RoundedCornerShape(20.dp),
-                            modifier = Modifier.height(44.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Add,
-                                contentDescription = "Tambah Log",
-                                tint = Color.White,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = "Tambah Log",
-                                color = Color.White,
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.SemiBold
-                            )
+                            Button(
+                                onClick = { showAddDialog = true },
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF4F7366)),
+                                shape = RoundedCornerShape(20.dp),
+                                modifier = Modifier.height(44.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Add,
+                                    contentDescription = "Tambah Log",
+                                    tint = Color.White,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = "Tambah Log",
+                                    color = Color.White,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
                         }
                     }
                 }
@@ -261,8 +242,8 @@ fun GroupLogScreen(
             }
         }
 
-        // Floating Action Button Tambah Log (jika logs tidak kosong)
-        if (logs.isNotEmpty()) {
+        // Floating Action Button Tambah Log (hanya Owner & saat daftar log tidak kosong)
+        if (canManageLogs && logs.isNotEmpty()) {
             FloatingActionButton(
                 onClick = { showAddDialog = true },
                 containerColor = Color(0xFF4F7366),

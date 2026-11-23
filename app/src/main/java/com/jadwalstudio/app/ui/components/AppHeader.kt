@@ -359,8 +359,14 @@ fun AppHeader(
                                 shape = RoundedCornerShape(8.dp),
                                 color = Color(0xFFE8EFEA)
                             ) {
+                                val headerCtx = androidx.compose.ui.platform.LocalContext.current
+                                val pkgVersionName = remember(headerCtx) {
+                                    runCatching {
+                                        headerCtx.packageManager.getPackageInfo(headerCtx.packageName, 0).versionName
+                                    }.getOrNull()?.takeIf { it.isNotBlank() } ?: BuildConfig.VERSION_NAME
+                                }
                                 Text(
-                                    text = "v${BuildConfig.VERSION_NAME}",
+                                    text = "v$pkgVersionName",
                                     color = Color(0xFF2E4841),
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,

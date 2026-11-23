@@ -234,19 +234,20 @@ fun ScheduleScreen(
             .fillMaxSize()
             .background(SchBgCream)
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .navigationBarsPadding()
-                .padding(bottom = 100.dp)
-        ) {
+        // Header dipinned di atas + konten di bawahnya agar overscroll tidak memunculkan celah putih
+        Column(modifier = Modifier.fillMaxSize()) {
             // 1. Header JadwalStudio (Konsisten dengan FigCraft Node 529 & 1072)
             AppHeader(onLogout = onLogout)
 
-            Spacer(modifier = Modifier.height(14.dp))
-
-            // 2. SEGMENTED TAB SWITCHER (FigCraft Node 1081: 350x44dp, #DBE0D4)
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState())
+                    .navigationBarsPadding()
+                    .padding(top = 14.dp, bottom = 100.dp)
+            ) {
+                // 2. SEGMENTED TAB SWITCHER (FigCraft Node 1081: 350x44dp, #DBE0D4)
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -395,7 +396,7 @@ fun ScheduleScreen(
                         )
                     }
                 } else {
-                    // Card List Jadwal Pelajaran (FigCraft Node 2411)
+                    // Card List Jadwal Pelajaran (tanpa badge status Wajib/Praktik/Teori)
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -403,30 +404,11 @@ fun ScheduleScreen(
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         currentDaySchedules.forEachIndexed { index, item ->
-                            // Warna Strip Sesuai Indeks (FigCraft: Sage, Warm Gold, Pine, Slate)
                             val stripColor = when (index % 4) {
                                 0 -> Color(0xFF4F7266)
                                 1 -> Color(0xFF8C7C59)
                                 2 -> Color(0xFF386B60)
                                 else -> Color(0xFF5B6B72)
-                            }
-                            val badgeBg = when (index % 4) {
-                                0 -> Color(0xFFE8EFED)
-                                1 -> Color(0xFFF4F2E8)
-                                2 -> Color(0xFFE0EFEA)
-                                else -> Color(0xFFEAEFF2)
-                            }
-                            val badgeText = when (index % 4) {
-                                0 -> "Wajib"
-                                1 -> "Wajib"
-                                2 -> "Praktik"
-                                else -> "Teori"
-                            }
-                            val badgeColor = when (index % 4) {
-                                0 -> Color(0xFF2D5947)
-                                1 -> Color(0xFF665633)
-                                2 -> Color(0xFF1E5142)
-                                else -> Color(0xFF384751)
                             }
 
                             Card(
@@ -454,34 +436,13 @@ fun ScheduleScreen(
 
                                     // Content Detail (FigCraft Node 2413 & 2414)
                                     Column(modifier = Modifier.weight(1f)) {
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.SpaceBetween,
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            Text(
-                                                text = item.subject,
-                                                fontSize = 15.5.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                fontFamily = LoraFontFamily,
-                                                color = Color(0xFF1C1B17)
-                                            )
-
-                                            // Badge Kategori (FigCraft Node 2415)
-                                            Surface(
-                                                color = badgeBg,
-                                                shape = RoundedCornerShape(6.dp),
-                                                modifier = Modifier.padding(start = 6.dp)
-                                            ) {
-                                                Text(
-                                                    text = badgeText,
-                                                    fontSize = 11.sp,
-                                                    fontWeight = FontWeight.Bold,
-                                                    color = badgeColor,
-                                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                                                )
-                                            }
-                                        }
+                                        Text(
+                                            text = item.subject,
+                                            fontSize = 15.5.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            fontFamily = LoraFontFamily,
+                                            color = Color(0xFF1C1B17)
+                                        )
 
                                         Spacer(modifier = Modifier.height(4.dp))
 
@@ -951,6 +912,7 @@ fun ScheduleScreen(
                     }
                 }
                 }
+            }
             }
             }
         }

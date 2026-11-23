@@ -115,105 +115,107 @@ fun DashboardScreen(
             .fillMaxSize()
             .background(DashBgCream)
     ) {
-        // Konten Scrollable
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(bottom = 100.dp)
-        ) {
+        // Header dipinned di atas + konten di bawahnya agar tidak muncul celah saat overscroll ke atas
+        Column(modifier = Modifier.fillMaxSize()) {
             // 1. Header Lengkung
             AppHeader(onLogout = onLogout)
 
-            Spacer(modifier = Modifier.height(14.dp))
-
-            // 2. Daftar Kartu Konten
+            // Konten Scrollable
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp)
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState())
+                    .padding(top = 14.dp, bottom = 100.dp)
             ) {
-                // KARTU 1: Slider Projek Aktif (Horizontal Swipe per Projek Kelompok)
-                CurrentProjectSlider(
-                    groupTasks = groupTasks,
-                    groups = groups,
-                    onClick = onNavigateToGroupDetail
-                )
+                // 2. Daftar Kartu Konten
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp)
+                ) {
+                    // KARTU 1: Slider Projek Aktif (Horizontal Swipe per Projek Kelompok)
+                    CurrentProjectSlider(
+                        groupTasks = groupTasks,
+                        groups = groups,
+                        onClick = onNavigateToGroupDetail
+                    )
 
-                Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(12.dp))
 
-                // KARTU 2: Jadwal Berikutnya (Data Real dari Jadwal Pelajaran)
-                NextScheduleCard(
-                    schedules = schedules,
-                    onClick = onNavigateToSchedule
-                )
+                    // KARTU 2: Jadwal Berikutnya (Data Real dari Jadwal Pelajaran)
+                    NextScheduleCard(
+                        schedules = schedules,
+                        onClick = onNavigateToSchedule
+                    )
 
-                Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(12.dp))
 
-                // KARTU 3: Tambahkan tugas baru
-                AddTaskBanner(onClick = onAddNewTask)
+                    // KARTU 3: Tambahkan tugas baru
+                    AddTaskBanner(onClick = onAddNewTask)
 
-                Spacer(modifier = Modifier.height(16.dp))
+                    Spacer(modifier = Modifier.height(16.dp))
 
-                // Section Header: Tugas Mendesak
-                UrgentTasksHeader(onViewAll = onNavigateToTasks)
+                    // Section Header: Tugas Mendesak
+                    UrgentTasksHeader(onViewAll = onNavigateToTasks)
 
-                Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(12.dp))
 
-                if (urgentTasks.isEmpty()) {
-                    // Empty state Tugas Mendesak sesuai PRD Bagian 22
-                    Card(
-                        shape = RoundedCornerShape(16.dp),
-                        colors = CardDefaults.cardColors(containerColor = DashWhite),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 0.5.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .border(1.dp, Color(0xFFE5E0D3), RoundedCornerShape(16.dp))
-                    ) {
-                        Column(
+                    if (urgentTasks.isEmpty()) {
+                        // Empty state Tugas Mendesak sesuai PRD Bagian 22
+                        Card(
+                            shape = RoundedCornerShape(16.dp),
+                            colors = CardDefaults.cardColors(containerColor = DashWhite),
+                            elevation = CardDefaults.cardElevation(defaultElevation = 0.5.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(16.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally
+                                .border(1.dp, Color(0xFFE5E0D3), RoundedCornerShape(16.dp))
                         ) {
-                            Icon(
-                                imageVector = Icons.Default.Check,
-                                contentDescription = "Semua Selesai",
-                                tint = DashHeaderGreen,
-                                modifier = Modifier.size(28.dp)
-                            )
-                            Spacer(modifier = Modifier.height(8.dp))
-                            Text(
-                                text = "Belum Ada Deadline",
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.Bold,
-                                fontFamily = LoraFontFamily,
-                                color = DashTextDark
-                            )
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = "Tugas selesai atau belum ada tugas dengan deadline.",
-                                fontSize = 12.sp,
-                                color = Color(0xFF7A8680),
-                                textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(16.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Check,
+                                    contentDescription = "Semua Selesai",
+                                    tint = DashHeaderGreen,
+                                    modifier = Modifier.size(28.dp)
+                                )
+                                Spacer(modifier = Modifier.height(8.dp))
+                                Text(
+                                    text = "Belum Ada Deadline",
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    fontFamily = LoraFontFamily,
+                                    color = DashTextDark
+                                )
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Text(
+                                    text = "Tugas selesai atau belum ada tugas dengan deadline.",
+                                    fontSize = 12.sp,
+                                    color = Color(0xFF7A8680),
+                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                                )
+                            }
+                        }
+                    } else {
+                        urgentTasks.forEachIndexed { index, task ->
+                            if (index > 0) Spacer(modifier = Modifier.height(12.dp))
+                            val isOverdue = remember(task.due, task.completed) {
+                                !task.completed && TaskDateUtils.getDaysRemaining(task.due) < 0
+                            }
+                            UrgentTaskItem(
+                                tag1 = if (task.isUrgent) "PENTING" else "TUGAS",
+                                tag2 = if (task.isGroup) "KELOMPOK" else "INDIVIDU",
+                                title = task.title,
+                                dueText = TaskDateUtils.getDueStatusLabel(task.due, task.isUrgent, task.completed),
+                                isOverdueOrUrgent = isOverdue,
+                                showLeftStrip = isOverdue,
+                                onClick = { onOpenTask(task.id) }
                             )
                         }
-                    }
-                } else {
-                    urgentTasks.forEachIndexed { index, task ->
-                        if (index > 0) Spacer(modifier = Modifier.height(12.dp))
-                        val isOverdue = remember(task.due, task.completed) {
-                            !task.completed && TaskDateUtils.getDaysRemaining(task.due) < 0
-                        }
-                        UrgentTaskItem(
-                            tag1 = if (task.isUrgent) "PENTING" else "TUGAS",
-                            tag2 = if (task.isGroup) "KELOMPOK" else "INDIVIDU",
-                            title = task.title,
-                            dueText = TaskDateUtils.getDueStatusLabel(task.due, task.isUrgent, task.completed),
-                            isOverdueOrUrgent = isOverdue,
-                            showLeftStrip = isOverdue,
-                            onClick = { onOpenTask(task.id) }
-                        )
                     }
                 }
             }

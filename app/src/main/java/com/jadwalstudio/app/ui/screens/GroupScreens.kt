@@ -183,20 +183,20 @@ fun GroupDetailScreen(
                             )
                             Spacer(modifier = Modifier.height(4.dp))
                             Surface(
-                                color = Color(0xFFE2EAD9),
+                                color = if (isOwner) Color(0xFF4F7366) else Color(0xFFE8E2D5),
                                 shape = RoundedCornerShape(12.dp)
                             ) {
                                 Text(
-                                    text = if (isOwner) "Owner" else "Member",
-                                    color = Color(0xFF55694A),
+                                    text = if (isOwner) "Owner (Ketua Kelompok)" else "Member (Anggota)",
+                                    color = if (isOwner) Color.White else Color(0xFF5C5648),
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.SemiBold,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
                                 )
                             }
                             Spacer(modifier = Modifier.height(6.dp))
                             Text(
-                                text = "Owner: $ownerName",
+                                text = "Ketua (Owner): $ownerName",
                                 fontSize = 11.5.sp,
                                 color = Color(0xFF7A8680)
                             )
@@ -278,8 +278,16 @@ fun GroupDetailScreen(
 
                 Spacer(modifier = Modifier.height(10.dp))
 
-                Button(onClick = onAddTask, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF4F7366))) { Text("Tambah Tugas Kelompok") }
-                Spacer(modifier = Modifier.height(12.dp))
+                if (isOwner) {
+                    Button(
+                        onClick = onAddTask,
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF4F7366))
+                    ) {
+                        Text("Tambah Tugas Kelompok")
+                    }
+                    Spacer(modifier = Modifier.height(12.dp))
+                }
                 // Card 3: Daftar Tugas Kelompok List Sesuai preview.html
                 Card(
                     modifier = Modifier.fillMaxWidth(),
@@ -303,7 +311,7 @@ fun GroupDetailScreen(
                             )
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
-                                text = "Belum ada tugas kelompok yang dibuat.",
+                                text = if (isOwner) "Belum ada tugas kelompok yang dibuat." else "Menunggu Ketua Kelompok menambahkan tugas.",
                                 fontSize = 12.sp,
                                 color = Color(0xFF7A8680)
                             )
@@ -410,34 +418,36 @@ fun GroupDetailScreen(
                         }
                     }
 
-                    // Tombol Invite Link
-                    Surface(
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(82.dp)
-                            .clip(RoundedCornerShape(20.dp))
-                            .clickable(enabled = isOwner) { onNavigateToInviteLink() },
-                        color = Color.White,
-                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFE5E0D3))
-                    ) {
-                        Column(
-                            modifier = Modifier.fillMaxSize(),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center
+                    // Tombol Invite Link (khusus Ketua Kelompok / Owner)
+                    if (isOwner) {
+                        Surface(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(82.dp)
+                                .clip(RoundedCornerShape(20.dp))
+                                .clickable { onNavigateToInviteLink() },
+                            color = Color.White,
+                            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFE5E0D3))
                         ) {
-                            Icon(
-                                imageVector = Icons.Default.Link,
-                                contentDescription = "Invite Link",
-                                tint = if (isOwner) Color(0xFF1F2925) else Color(0xFFAAAAAA),
-                                modifier = Modifier.size(24.dp)
-                            )
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = "Invite Link",
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = if (isOwner) Color(0xFF1F2925) else Color(0xFFAAAAAA)
-                            )
+                            Column(
+                                modifier = Modifier.fillMaxSize(),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Link,
+                                    contentDescription = "Invite Link",
+                                    tint = Color(0xFF1F2925),
+                                    modifier = Modifier.size(24.dp)
+                                )
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Text(
+                                    text = "Invite Link",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = Color(0xFF1F2925)
+                                )
+                            }
                         }
                     }
 
@@ -746,19 +756,21 @@ fun GroupMembersScreen(
                     color = Color(0xFF1F2925)
                 )
 
-                Surface(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(10.dp))
-                        .clickable { onNavigateToInvite() },
-                    color = Color(0xFF4E6E5D)
-                ) {
-                    Text(
-                        text = "+ Undang",
-                        color = Color.White,
-                        fontSize = 12.5.sp,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
-                    )
+                if (canManageMembers) {
+                    Surface(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable { onNavigateToInvite() },
+                        color = Color(0xFF4E6E5D)
+                    ) {
+                        Text(
+                            text = "+ Undang",
+                            color = Color.White,
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
+                        )
+                    }
                 }
             }
 
@@ -805,20 +817,21 @@ fun GroupMembersScreen(
                             }
 
                             Row(verticalAlignment = Alignment.CenterVertically) {
+                                val isOwnerRole = role.startsWith("Owner", ignoreCase = true)
                                 Surface(
-                                    color = if (role == "Owner") Color(0xFFE0ECE5) else Color(0xFFEDECE1),
+                                    color = if (isOwnerRole) Color(0xFFE0ECE5) else Color(0xFFEDECE1),
                                     shape = CircleShape
                                 ) {
                                     Text(
-                                        text = role,
-                                        color = if (role == "Owner") Color(0xFF28563A) else Color(0xFF736F5D),
+                                        text = if (isOwnerRole) "Owner (Ketua)" else "Member (Anggota)",
+                                        color = if (isOwnerRole) Color(0xFF28563A) else Color(0xFF736F5D),
                                         fontSize = 11.sp,
                                         fontWeight = FontWeight.Bold,
                                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
                                     )
                                 }
 
-                                if (canManageMembers && role != "Owner") {
+                                if (canManageMembers && !isOwnerRole) {
                                     Spacer(modifier = Modifier.width(6.dp))
                                     IconButton(
                                         onClick = { memberToDelete = name },
@@ -884,31 +897,11 @@ fun GroupMembersScreen(
                             )
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
-                                text = "Kamu adalah owner kelompok ini. Bagikan link kelompok untuk mengundang teman!",
+                                text = if (canManageMembers) "Gunakan tombol + Undang di atas untuk membagikan link undangan ke teman!" else "Belum ada anggota lain di kelompok ini.",
                                 fontSize = 11.5.sp,
                                 color = Color(0xFF7A8680),
                                 textAlign = androidx.compose.ui.text.style.TextAlign.Center
                             )
-                            Spacer(modifier = Modifier.height(12.dp))
-                            Button(
-                                onClick = onNavigateToInvite,
-                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF4E6E5D)),
-                                shape = RoundedCornerShape(10.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Link,
-                                    contentDescription = "Link",
-                                    tint = Color.White,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(
-                                    text = "Bagikan Link Kelompok",
-                                    color = Color.White,
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
                         }
                     }
                 }
@@ -916,47 +909,7 @@ fun GroupMembersScreen(
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            // Tombol Kelola Kepemilikan (Transfer Ownership) Sesuai FigCraft Node 1256
-            val isCurrentUserOwner = members.any { it.second.equals("Owner", ignoreCase = true) && it.first.contains("Kamu", ignoreCase = true) }
-            if (isCurrentUserOwner && members.size > 1) {
-                Surface(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 24.dp)
-                        .height(48.dp)
-                        .clip(RoundedCornerShape(16.dp))
-                        .clickable { onNavigateToTransferOwnership() },
-                    color = Color.White,
-                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFE5E0D3))
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(horizontal = 16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.SwapHoriz,
-                            contentDescription = null,
-                            tint = Color(0xFF4F7366),
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = "Kelola Kepemilikan (Transfer Owner)",
-                            fontSize = 12.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color(0xFF4F7366)
-                        )
-                    }
-                }
-                Spacer(modifier = Modifier.height(14.dp))
-            } else {
-                Spacer(modifier = Modifier.height(6.dp))
-            }
-
-            // Hak Akses Card
+            // Hak Akses Card (Perbedaan Wewenang Ketua Kelompok vs Anggota)
             Column(modifier = Modifier.padding(horizontal = 24.dp)) {
                 Text(
                     text = "Hak Akses",
@@ -978,12 +931,20 @@ fun GroupMembersScreen(
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         Column {
-                            Text(text = "Owner", fontWeight = FontWeight.Bold, fontSize = 13.5.sp, color = Color(0xFF4F7366))
-                            Text(text = "Kelola anggota, undang anggota, dan kelola tugas kelompok.", fontSize = 12.sp, color = Color(0xFF666666))
+                            Text(text = "Owner (Ketua Kelompok)", fontWeight = FontWeight.Bold, fontSize = 13.5.sp, color = Color(0xFF4F7366))
+                            Text(
+                                text = "Wewenang penuh: tambah & hapus tugas kelompok, atur pembagian anggota, undang/keluarkan anggota, kelola log rapat, serta alihkan kepemilikan.",
+                                fontSize = 12.sp,
+                                color = Color(0xFF666666)
+                            )
                         }
                         Column {
-                            Text(text = "Member", fontWeight = FontWeight.Bold, fontSize = 13.5.sp, color = Color(0xFF2D312E))
-                            Text(text = "Melihat anggota dan mengerjakan tugas yang diberikan.", fontSize = 12.sp, color = Color(0xFF666666))
+                            Text(text = "Member (Anggota Kelompok)", fontWeight = FontWeight.Bold, fontSize = 13.5.sp, color = Color(0xFF2D312E))
+                            Text(
+                                text = "Melihat anggota & log rapat, serta memperbarui status, catatan, dan lampiran progres tugas yang dikerjakan.",
+                                fontSize = 12.sp,
+                                color = Color(0xFF666666)
+                            )
                         }
                     }
                 }
@@ -1089,71 +1050,38 @@ fun AllGroupTasksScreen(
 
             Spacer(modifier = Modifier.height(4.dp))
 
-            // 2. Search Box + Filter Button
-            Row(
+            // 2. Search Box
+            OutlinedTextField(
+                value = searchQuery,
+                onValueChange = { searchQuery = it },
+                placeholder = {
+                    Text(
+                        text = "Cari tugas kelompok...",
+                        fontSize = 13.5.sp,
+                        color = Color(0xFF888888)
+                    )
+                },
+                leadingIcon = {
+                    Icon(
+                        imageVector = Icons.Default.Search,
+                        contentDescription = "Search",
+                        tint = Color(0xFF666666),
+                        modifier = Modifier.size(22.dp)
+                    )
+                },
+                singleLine = true,
+                shape = RoundedCornerShape(16.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedContainerColor = Color.White,
+                    unfocusedContainerColor = Color.White,
+                    focusedBorderColor = Color(0xFF4F7366),
+                    unfocusedBorderColor = Color(0xFFE5E0D3)
+                ),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 20.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                OutlinedTextField(
-                    value = searchQuery,
-                    onValueChange = { searchQuery = it },
-                    placeholder = {
-                        Text(
-                            text = "Cari tugas kelompok...",
-                            fontSize = 13.5.sp,
-                            color = Color(0xFF888888)
-                        )
-                    },
-                    leadingIcon = {
-                        Icon(
-                            imageVector = Icons.Default.Search,
-                            contentDescription = "Search",
-                            tint = Color(0xFF666666),
-                            modifier = Modifier.size(22.dp)
-                        )
-                    },
-                    singleLine = true,
-                    shape = RoundedCornerShape(16.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedContainerColor = Color.White,
-                        unfocusedContainerColor = Color.White,
-                        focusedBorderColor = Color(0xFF4F7366),
-                        unfocusedBorderColor = Color(0xFFE5E0D3)
-                    ),
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(52.dp)
-                )
-
-                Spacer(modifier = Modifier.width(12.dp))
-
-                Surface(
-                    modifier = Modifier
-                        .size(52.dp)
-                        .clip(RoundedCornerShape(16.dp))
-                        .clickable {
-                            selectedFilterTab = when (selectedFilterTab) {
-                                "Semua" -> "On Progress"
-                                "On Progress" -> "Selesai"
-                                else -> "Semua"
-                            }
-                        },
-                    color = Color.White,
-                    shape = RoundedCornerShape(16.dp),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFE5E0D3))
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = Icons.Default.Tune,
-                            contentDescription = "Filter",
-                            tint = Color(0xFF2E4841),
-                            modifier = Modifier.size(22.dp)
-                        )
-                    }
-                }
-            }
+                    .padding(horizontal = 20.dp)
+                    .height(52.dp)
+            )
 
             Spacer(modifier = Modifier.height(14.dp))
 

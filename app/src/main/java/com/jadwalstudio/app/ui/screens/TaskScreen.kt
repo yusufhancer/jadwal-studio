@@ -135,19 +135,20 @@ fun TaskScreen(
             .fillMaxSize()
             .background(TaskBgCream)
     ) {
-        // Konten Utama
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(bottom = 164.dp)
-        ) {
+        // Header dipinned di atas + konten di bawahnya agar overscroll tidak memunculkan celah putih
+        Column(modifier = Modifier.fillMaxSize()) {
             // 1. Header Lengkung Hijau Sage (Logo Asli 64dp)
             AppHeader(onLogout = onLogout)
 
-            Spacer(modifier = Modifier.height(14.dp))
-
-            // 2. Judul "Tugas" (Font Lora / Serif)
+            // Konten Utama
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState())
+                    .padding(top = 14.dp, bottom = 164.dp)
+            ) {
+                // 2. Judul "Tugas" (Font Lora / Serif)
             Text(
                 text = "Tugas",
                 color = TaskTitleDark,
@@ -320,13 +321,46 @@ fun TaskScreen(
                     }
 
                     // Daftar Tugas Terkait Filter
-                    Text(
-                        text = "Daftar Tugas",
-                        fontSize = 17.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = TaskTitleDark,
-                        fontFamily = LoraFontFamily
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Daftar Tugas",
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = TaskTitleDark,
+                            fontFamily = LoraFontFamily
+                        )
+                        if (subjectList.isNotEmpty() && filterIdx != 2) {
+                            Surface(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable { onNavigateToAddTaskChoice() },
+                                color = Color(0xFFE2EAD9)
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Add,
+                                        contentDescription = "Tambah tugas",
+                                        tint = TaskHeaderGreen,
+                                        modifier = Modifier.size(13.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text(
+                                        text = "Tambah Tugas",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = TaskHeaderGreen
+                                    )
+                                }
+                            }
+                        }
+                    }
 
                     if (filteredTasks.isEmpty()) {
                         Box(
@@ -380,43 +414,16 @@ fun TaskScreen(
                             }
                         }
                     }
-                }
-                Button(onClick = onNavigateToGroupDetail, modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = TaskHeaderGreen)) {
-                    Text("Kelola Kelompok")
-                }
-                TextButton(onClick = { showJoinGroupDialog = true }, modifier = Modifier.fillMaxWidth()) {
-                    Text("Gabung dengan kode undangan", color = TaskHeaderGreen)
+                    Button(onClick = onNavigateToGroupDetail, modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = TaskHeaderGreen)) {
+                        Text("Kelola Kelompok")
+                    }
                 }
             }
             }
             }
             }
-        }
-
-        // 5. Floating Action Button Bulat Sage Green (+) di Kanan Bawah
-        Box(
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .padding(end = 24.dp, bottom = 96.dp)
-        ) {
-            Surface(
-                modifier = Modifier
-                    .size(56.dp)
-                    .clip(CircleShape)
-                    .clickable { showAddSubjectDialog = true },
-                color = TaskFabGreen,
-                shadowElevation = 6.dp
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = Icons.Default.Add,
-                        contentDescription = "Tambah Mata Pelajaran",
-                        tint = Color.White,
-                        modifier = Modifier.size(30.dp)
-                    )
-                }
             }
         }
 
