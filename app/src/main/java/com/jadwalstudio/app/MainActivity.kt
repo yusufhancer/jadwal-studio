@@ -53,6 +53,8 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ViewModelProvider
 import com.jadwalstudio.app.data.*
+import com.jadwalstudio.app.notifications.ReminderPlanner
+import com.jadwalstudio.app.notifications.ReminderScheduler
 import com.jadwalstudio.app.ui.screens.*
 import com.jadwalstudio.app.ui.components.AppBottomNavigationBar
 import com.jadwalstudio.app.ui.components.AppUpdateDialog
@@ -72,6 +74,8 @@ class StudioModel(application: Application) : AndroidViewModel(application) {
     val repository = StudioRepository(application)
     var pendingInvite by mutableStateOf("")
     var pendingRecoveryToken by mutableStateOf("")
+    var pendingNotificationTaskId by mutableStateOf("")
+    var pendingNotificationSchedule by mutableStateOf(false)
 }
 
 class MainActivity : ComponentActivity() {
@@ -83,6 +87,13 @@ class MainActivity : ComponentActivity() {
         return runCatching { java.net.URLDecoder.decode(found, "UTF-8") }.getOrDefault(found)
     }
     private fun acceptInvite(intent: Intent?) {
+        val taskExtra = intent?.getStringExtra(ReminderScheduler.EXTRA_TASK_ID).orEmpty()
+        if (taskExtra.isNotBlank()) {
+            model.pendingNotificationTaskId = taskExtra
+        }
+        if (intent?.getBooleanExtra(ReminderScheduler.EXTRA_OPEN_SCHEDULE, false) == true) {
+            model.pendingNotificationSchedule = true
+        }
         val uri = intent?.data ?: return
         if (uri.scheme == "jadwalstudio" && uri.host == "join") {
             val token = uri.lastPathSegment.orEmpty()
@@ -107,7 +118,13 @@ class MainActivity : ComponentActivity() {
                     repository = model.repository,
                     pendingInvite = model.pendingInvite,
                     pendingRecoveryToken = model.pendingRecoveryToken,
-                    onRecoveryConsumed = { model.pendingRecoveryToken = "" }
+                    onRecoveryConsumed = { model.pendingRecoveryToken = "" },
+                    pendingNotificationTaskId = model.pendingNotificationTaskId,
+                    pendingNotificationSchedule = model.pendingNotificationSchedule,
+                    onNotificationRouteConsumed = {
+                        model.pendingNotificationTaskId = ""
+                        model.pendingNotificationSchedule = false
+                    }
                 ) { model.pendingInvite = "" }
             }
         }
@@ -120,6 +137,9 @@ fun AppNavigation(
     pendingInvite: String = "",
     pendingRecoveryToken: String = "",
     onRecoveryConsumed: () -> Unit = {},
+    pendingNotificationTaskId: String = "",
+    pendingNotificationSchedule: Boolean = false,
+    onNotificationRouteConsumed: () -> Unit = {},
     onInviteConsumed: () -> Unit = {}
 ) {
     val context = LocalContext.current
@@ -143,6 +163,9 @@ fun AppNavigation(
     var lastNotifiedVersionCode by rememberSaveable { mutableStateOf(0) }
     var dismissedVersionCode by rememberSaveable { mutableStateOf(0) }
     var askedNotificationPermission by rememberSaveable { mutableStateOf(false) }
+    var pendingTestNotification by remember { mutableStateOf(false) }
+    var reminderPrefs by remember { mutableStateOf(ReminderScheduler.loadPreferences(context)) }
+    var reminderClockTick by remember { mutableStateOf(0) }
     var isDownloadingUpdate by remember { mutableStateOf(false) }
     var updateDownloadProgress by remember { mutableStateOf<Float?>(null) }
     var updateDownloadError by remember { mutableStateOf<String?>(null) }
@@ -420,7 +443,16 @@ fun AppNavigation(
 
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
-    ) { _ -> }
+    ) { granted ->
+        if (pendingTestNotification) {
+            pendingTestNotification = false
+            if (granted && ReminderScheduler.sendTestNotification(context)) {
+                message = "Notifikasi tes berhasil dikirim! Cek bilah notifikasi HP kamu."
+            } else if (!granted) {
+                message = "Izin notifikasi belum diaktifkan. Aktifkan di Pengaturan Aplikasi."
+            }
+        }
+    }
 
     fun postUpdateNotification(update: AppUpdate) {
         if (lastNotifiedVersionCode >= update.versionCode) return
@@ -579,6 +611,7 @@ fun AppNavigation(
     DisposableEffect(activityLifecycle) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
+                reminderClockTick++
                 if (pendingInstallApkPath.isNotBlank() &&
                     (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || context.packageManager.canRequestPackageInstalls())
                 ) {
@@ -607,6 +640,35 @@ fun AppNavigation(
             }
         }
     }
+    LaunchedEffect(repository.signedIn, tasks, schedules, calendarEvents.toList(), reminderPrefs) {
+        if (repository.signedIn) {
+            ReminderScheduler.syncAll(context, tasks, schedules, calendarEvents.toList(), reminderPrefs)
+        } else {
+            ReminderScheduler.syncAll(context, emptyList(), emptyList(), emptyList(), reminderPrefs)
+        }
+    }
+    LaunchedEffect(pendingNotificationTaskId, pendingNotificationSchedule, repository.signedIn, rawTasks) {
+        if (!repository.signedIn) return@LaunchedEffect
+        if (pendingNotificationTaskId.isNotBlank() && rawTasks.any { it.optString("id") == pendingNotificationTaskId }) {
+            taskId = pendingNotificationTaskId
+            returnFromTask = Screen.HOME
+            navigateTo(Screen.TASK_EDIT)
+            onNotificationRouteConsumed()
+        } else if (pendingNotificationSchedule) {
+            navigateTo(Screen.SCHEDULE)
+            onNotificationRouteConsumed()
+        }
+    }
+    val reminderAlerts = remember(repository.signedIn, tasks, schedules, calendarEvents.toList(), reminderPrefs, reminderClockTick) {
+        if (!repository.signedIn) emptyList()
+        else ReminderPlanner.buildInAppAlerts(
+            tasks = tasks,
+            schedules = schedules,
+            events = calendarEvents.toList(),
+            prefs = reminderPrefs,
+            nowMillis = System.currentTimeMillis()
+        )
+    }
     BackHandler(enabled = screen !in listOf(Screen.HOME, Screen.SPLASH, Screen.ONBOARDING, Screen.LOGIN) && !busy) { back() }
 
     CompositionLocalProvider(LocalHeaderUser provides HeaderUser(
@@ -615,6 +677,33 @@ fun AppNavigation(
         onRefresh = { work { repository.refresh() } },
         photo = user.optString("photo"),
         onPhotoSelected = { uri -> work { repository.updatePhoto(uri); refreshAfterSave() } },
+        notificationsReady = repository.signedIn,
+        alerts = reminderAlerts,
+        reminderPrefs = reminderPrefs,
+        onUpdateReminderPrefs = { updated ->
+            reminderPrefs = updated
+            ReminderScheduler.savePreferences(context, updated)
+        },
+        onSendTestNotification = {
+            if (Build.VERSION.SDK_INT >= 33 &&
+                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+            ) {
+                pendingTestNotification = true
+                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            } else if (ReminderScheduler.sendTestNotification(context)) {
+                message = "Notifikasi tes berhasil dikirim! Cek bilah notifikasi HP kamu."
+            } else {
+                message = "Gagal mengirim notifikasi tes."
+            }
+        },
+        onOpenTaskFromAlert = { id ->
+            taskId = id
+            returnFromTask = if (screen in listOf(Screen.HOME, Screen.TASKS, Screen.SCHEDULE)) screen else Screen.HOME
+            navigateTo(Screen.TASK_EDIT)
+        },
+        onOpenScheduleFromAlert = {
+            navigateTo(Screen.SCHEDULE)
+        },
         onCheckUpdate = {
             work {
                 val update = repository.checkForUpdate()

@@ -335,10 +335,11 @@ fun GroupDetailScreen(
                                             color = Color(0xFF2D312E)
                                         )
                                         Spacer(modifier = Modifier.height(3.dp))
+                                        val groupTaskDone = task.status.equals("Done", ignoreCase = true) || task.status.equals("Selesai", ignoreCase = true)
                                         Text(
-                                            text = "Deadline: ${task.dueText}",
+                                            text = "Deadline: ${com.jadwalstudio.app.utils.TaskDateUtils.formatDeadlineBadge(task.dueText, groupTaskDone)}",
                                             fontSize = 11.sp,
-                                            color = if (task.status != "Done" && com.jadwalstudio.app.utils.TaskDateUtils.getDaysRemaining(task.dueText) < 0) Color(0xFFD9534F) else Color(0xFF888888)
+                                            color = if (com.jadwalstudio.app.utils.TaskDateUtils.isOverdue(task.dueText, groupTaskDone)) Color(0xFFD9534F) else Color(0xFF888888)
                                         )
                                     }
 
@@ -1003,9 +1004,9 @@ fun AllGroupTasksScreen(
             val bDone = b.status.equals("Selesai", ignoreCase = true) || b.status.equals("Done", ignoreCase = true)
             if (aDone != bDone) return@sortedWith if (!aDone) -1 else 1
 
-            val daysA = TaskDateUtils.getDaysRemaining(a.date)
-            val daysB = TaskDateUtils.getDaysRemaining(b.date)
-            if (daysA != daysB) return@sortedWith daysA.compareTo(daysB)
+            val dueA = TaskDateUtils.parseDeadlineMillis(a.date) ?: Long.MAX_VALUE
+            val dueB = TaskDateUtils.parseDeadlineMillis(b.date) ?: Long.MAX_VALUE
+            if (dueA != dueB) return@sortedWith dueA.compareTo(dueB)
             a.title.compareTo(b.title, ignoreCase = true)
         }
         if (isSortDescending) sorted else sorted.reversed()
@@ -1239,17 +1240,14 @@ private fun GroupTaskCard(task: GroupTaskDetailItem, onClick: () -> Unit = {}) {
                         modifier = Modifier.size(13.dp)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
-                    val dueLabel = TaskDateUtils.getDueStatusLabel(task.date)
-                    val displayText = if (task.date.equals(dueLabel, ignoreCase = true) || dueLabel == "Selesai") {
-                        task.date
-                    } else {
-                        "${task.date} • $dueLabel"
-                    }
+                    val isDoneItem = task.status.equals("Selesai", ignoreCase = true) || task.status.equals("Done", ignoreCase = true)
+                    val displayText = TaskDateUtils.formatDeadlineBadge(task.date, isDoneItem)
+                    val isUrgentColor = TaskDateUtils.isOverdue(task.date, isDoneItem) || (!isDoneItem && TaskDateUtils.getDaysRemaining(task.date) <= 1)
                     Text(
                         text = displayText,
                         fontSize = 11.5.sp,
-                        color = if (TaskDateUtils.getDaysRemaining(task.date) <= 1) Color(0xFFD9534F) else Color(0xFF7A8680),
-                        fontWeight = if (TaskDateUtils.getDaysRemaining(task.date) <= 1) FontWeight.SemiBold else FontWeight.Normal
+                        color = if (isUrgentColor) Color(0xFFD9534F) else Color(0xFF7A8680),
+                        fontWeight = if (isUrgentColor) FontWeight.SemiBold else FontWeight.Normal
                     )
                 }
             }

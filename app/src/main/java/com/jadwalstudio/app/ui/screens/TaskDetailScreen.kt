@@ -354,8 +354,8 @@ fun TaskDetailScreen(
                 ) {
                     filteredList.forEach { task ->
                     val daysRemaining = TaskDateUtils.getDaysRemaining(task.due)
-                    val isOverdue = !task.completed && daysRemaining < 0
-                    val isNearDeadline = !task.completed && daysRemaining in 0L..3L
+                    val isOverdue = TaskDateUtils.isOverdue(task.due, task.completed)
+                    val isNearDeadline = !task.completed && !isOverdue && daysRemaining in 0L..3L
                     Card(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -457,12 +457,7 @@ fun TaskDetailScreen(
                                             modifier = Modifier.size(13.dp)
                                         )
                                         Spacer(modifier = Modifier.width(4.dp))
-                                        val dueLabel = TaskDateUtils.getDueStatusLabel(task.due, task.isUrgent, task.completed)
-                                        val displayText = if (task.due.equals(dueLabel, ignoreCase = true) || dueLabel == "Selesai") {
-                                            if (task.completed) "Selesai • ${task.due}" else task.due
-                                        } else {
-                                            "${task.due} • $dueLabel"
-                                        }
+                                        val displayText = TaskDateUtils.formatDeadlineBadge(task.due, task.completed)
                                         Text(
                                             text = displayText,
                                             fontSize = 11.5.sp,

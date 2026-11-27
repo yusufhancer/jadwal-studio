@@ -9,6 +9,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.material3.TextButton
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -18,6 +19,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -28,18 +30,28 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.filled.ArrowCircleUp
+import androidx.compose.material.icons.filled.Assignment
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Event
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.MaterialTheme
 import com.jadwalstudio.app.BuildConfig
+import com.jadwalstudio.app.notifications.AlertSeverity
+import com.jadwalstudio.app.notifications.InAppReminderAlert
+import com.jadwalstudio.app.notifications.ReminderCategory
+import com.jadwalstudio.app.notifications.ReminderPreferences
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -59,8 +71,21 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.jadwalstudio.app.R
 
-data class HeaderUser(val name: String = "", val email: String = "", val onRefresh: () -> Unit = {},
-    val photo: String = "", val onPhotoSelected: (android.net.Uri) -> Unit = {}, val onCheckUpdate: () -> Unit = {})
+data class HeaderUser(
+    val name: String = "",
+    val email: String = "",
+    val onRefresh: () -> Unit = {},
+    val photo: String = "",
+    val onPhotoSelected: (android.net.Uri) -> Unit = {},
+    val onCheckUpdate: () -> Unit = {},
+    val notificationsReady: Boolean = false,
+    val alerts: List<InAppReminderAlert> = emptyList(),
+    val reminderPrefs: ReminderPreferences = ReminderPreferences(),
+    val onUpdateReminderPrefs: (ReminderPreferences) -> Unit = {},
+    val onSendTestNotification: () -> Unit = {},
+    val onOpenTaskFromAlert: (String) -> Unit = {},
+    val onOpenScheduleFromAlert: () -> Unit = {}
+)
 val LocalHeaderUser = androidx.compose.runtime.staticCompositionLocalOf { HeaderUser() }
 
 val AppHeaderGreen = Color(0xFF4F7366)
@@ -90,6 +115,7 @@ fun AppHeader(
     onAvatarClick: (() -> Unit)? = null
 ) {
     var showProfileDialog by rememberSaveable { mutableStateOf(false) }
+    var showNotificationsDialog by rememberSaveable { mutableStateOf(false) }
     val headerUser = LocalHeaderUser.current
     val photo = remember(headerUser.photo) { AvatarBitmapCache.getOrDecode(headerUser.photo) }
     val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
@@ -140,7 +166,49 @@ fun AppHeader(
                 }
             }
 
-            Spacer(modifier = Modifier.width(12.dp))
+            if (headerUser.notificationsReady) {
+                Spacer(modifier = Modifier.width(8.dp))
+                val alertCount = headerUser.alerts.size
+                val hasCritical = headerUser.alerts.any {
+                    it.severity == AlertSeverity.OVERDUE || it.severity == AlertSeverity.URGENT
+                }
+                Box(
+                    modifier = Modifier
+                        .size(42.dp)
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.14f))
+                        .clickable { showNotificationsDialog = true },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Notifications,
+                        contentDescription = "Notifikasi",
+                        tint = Color.White,
+                        modifier = Modifier.size(21.dp)
+                    )
+                    if (alertCount > 0) {
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .padding(top = 4.dp, end = 4.dp)
+                                .size(17.dp)
+                                .clip(CircleShape)
+                                .background(if (hasCritical) Color(0xFFD9534F) else Color(0xFFF29933)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = if (alertCount > 9) "9+" else alertCount.toString(),
+                                color = Color.White,
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                }
+                Spacer(modifier = Modifier.width(4.dp))
+            } else {
+                Spacer(modifier = Modifier.width(12.dp))
+            }
             // Avatar A dengan status dot hijau di LUAR circle
             Box(
                 modifier = Modifier
@@ -432,5 +500,293 @@ fun AppHeader(
                 }
             }
         }
+    }
+
+    if (showNotificationsDialog) {
+        NotificationCenterDialog(
+            alerts = headerUser.alerts,
+            prefs = headerUser.reminderPrefs,
+            onDismiss = { showNotificationsDialog = false },
+            onUpdatePrefs = headerUser.onUpdateReminderPrefs,
+            onSendTestNotification = headerUser.onSendTestNotification,
+            onOpenTask = { id ->
+                showNotificationsDialog = false
+                headerUser.onOpenTaskFromAlert(id)
+            },
+            onOpenSchedule = {
+                showNotificationsDialog = false
+                headerUser.onOpenScheduleFromAlert()
+            }
+        )
+    }
+}
+
+@Composable
+private fun NotificationCenterDialog(
+    alerts: List<InAppReminderAlert>,
+    prefs: ReminderPreferences,
+    onDismiss: () -> Unit,
+    onUpdatePrefs: (ReminderPreferences) -> Unit,
+    onSendTestNotification: () -> Unit,
+    onOpenTask: (String) -> Unit,
+    onOpenSchedule: () -> Unit
+) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth(0.92f)
+                .heightIn(max = 620.dp)
+                .clip(RoundedCornerShape(24.dp))
+                .border(1.dp, Color(0xFFE5E0D3), RoundedCornerShape(24.dp)),
+            shape = RoundedCornerShape(24.dp),
+            color = Color(0xFFFAF9F6)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(18.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Pusat Notifikasi",
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Bold,
+                            fontFamily = LoraFontFamily,
+                            color = Color(0xFF2E4841)
+                        )
+                        Text(
+                            text = "Pengingat H-3, H-1, 1 jam deadline & 15 menit kelas",
+                            fontSize = 11.5.sp,
+                            color = Color(0xFF6B706B)
+                        )
+                    }
+                    IconButton(onClick = onDismiss) {
+                        Icon(
+                            imageVector = Icons.Default.Close,
+                            contentDescription = "Tutup",
+                            tint = Color(0xFF666666)
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+                HorizontalDivider(color = Color(0xFFE5E0D3))
+                Spacer(modifier = Modifier.height(12.dp))
+
+                Text(
+                    text = "Pengingat Aktif (${alerts.size})",
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFF2E4841)
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+
+                if (alerts.isEmpty()) {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(14.dp),
+                        color = Color.White,
+                        border = BorderStroke(1.dp, Color(0xFFE5E0D3))
+                    ) {
+                        Text(
+                            text = "Semua aman. Belum ada deadline dekat, event besok, atau kelas dalam 24 jam.",
+                            fontSize = 12.5.sp,
+                            color = Color(0xFF5C5648),
+                            modifier = Modifier.padding(14.dp)
+                        )
+                    }
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        alerts.take(10).forEach { alert ->
+                            val (accentBg, accentFg) = when (alert.severity) {
+                                AlertSeverity.OVERDUE -> Color(0xFFFDECEC) to Color(0xFFB91C1C)
+                                AlertSeverity.URGENT -> Color(0xFFFEF4E5) to Color(0xFFB45309)
+                                AlertSeverity.UPCOMING -> Color(0xFFE8EFEA) to Color(0xFF2E4841)
+                            }
+                            val catIcon = when (alert.category) {
+                                ReminderCategory.TASK -> Icons.Default.Assignment
+                                ReminderCategory.SCHEDULE -> Icons.Default.Schedule
+                                ReminderCategory.EVENT -> Icons.Default.Event
+                            }
+                            Surface(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .clickable {
+                                        if (!alert.targetTaskId.isNullOrBlank()) {
+                                            onOpenTask(alert.targetTaskId)
+                                        } else if (alert.openScheduleTab) {
+                                            onOpenSchedule()
+                                        }
+                                    },
+                                shape = RoundedCornerShape(14.dp),
+                                color = Color.White,
+                                border = BorderStroke(1.dp, Color(0xFFE5E0D3))
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(12.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Surface(
+                                        modifier = Modifier.size(34.dp),
+                                        shape = CircleShape,
+                                        color = accentBg
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Icon(
+                                                imageVector = catIcon,
+                                                contentDescription = null,
+                                                tint = accentFg,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        }
+                                    }
+                                    Spacer(modifier = Modifier.width(10.dp))
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = alert.title,
+                                            fontSize = 13.5.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color(0xFF1F2925),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        if (alert.subtitle.isNotBlank()) {
+                                            Text(
+                                                text = alert.subtitle,
+                                                fontSize = 11.5.sp,
+                                                color = Color(0xFF5C5648),
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                    }
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Surface(
+                                        shape = RoundedCornerShape(6.dp),
+                                        color = accentBg
+                                    ) {
+                                        Text(
+                                            text = alert.badgeText,
+                                            fontSize = 10.5.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = accentFg,
+                                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(14.dp))
+                Text(
+                    text = "Pengaturan Pengingat Otomatis",
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFF2E4841)
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp),
+                    color = Color.White,
+                    border = BorderStroke(1.dp, Color(0xFFE5E0D3))
+                ) {
+                    Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)) {
+                        ReminderToggleRow(
+                            title = "Deadline Tugas",
+                            subtitle = "H-3, H-1, 1 jam sebelum tenggat",
+                            checked = prefs.taskRemindersEnabled,
+                            onCheckedChange = { onUpdatePrefs(prefs.copy(taskRemindersEnabled = it)) }
+                        )
+                        HorizontalDivider(color = Color(0xFFF0ECE5))
+                        ReminderToggleRow(
+                            title = "Jadwal Pelajaran",
+                            subtitle = "15 menit sebelum pelajaran dimulai",
+                            checked = prefs.scheduleRemindersEnabled,
+                            onCheckedChange = { onUpdatePrefs(prefs.copy(scheduleRemindersEnabled = it)) }
+                        )
+                        HorizontalDivider(color = Color(0xFFF0ECE5))
+                        ReminderToggleRow(
+                            title = "Event Kalender",
+                            subtitle = "H-1 dan 1 jam sebelum acara",
+                            checked = prefs.eventRemindersEnabled,
+                            onCheckedChange = { onUpdatePrefs(prefs.copy(eventRemindersEnabled = it)) }
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(14.dp))
+                Button(
+                    onClick = onSendTestNotification,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(44.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF4F7366))
+                ) {
+                    Text(
+                        text = "Kirim Notifikasi Tes Sekarang",
+                        color = Color.White,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ReminderToggleRow(
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = Color(0xFF1F2925)
+            )
+            Text(
+                text = subtitle,
+                fontSize = 11.sp,
+                color = Color(0xFF6B706B)
+            )
+        }
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = Color.White,
+                checkedTrackColor = Color(0xFF4F7366),
+                uncheckedThumbColor = Color.White,
+                uncheckedTrackColor = Color(0xFFCCCCCC)
+            )
+        )
     }
 }

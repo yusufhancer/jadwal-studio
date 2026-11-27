@@ -662,6 +662,7 @@ fun ConnectedTaskEditor(task: JSONObject, group: JSONObject?, userId: String, on
                         onDeleteHistory: ((String) -> Unit)? = null) {
     val taskIdKey = task.optString("id")
     var status by rememberSaveable(taskIdKey) { mutableStateOf(task.optString("status", "To Do").ifBlank { "To Do" }) }
+    var deadline by rememberSaveable(taskIdKey) { mutableStateOf(task.optString("deadline")) }
     var description by rememberSaveable(taskIdKey) { mutableStateOf(task.optString("description")) }
     var notes by rememberSaveable(taskIdKey) { mutableStateOf(task.optString("notes")) }
     val initialAssignees = task.strings("assigneeIds").ifEmpty {
@@ -687,8 +688,12 @@ fun ConnectedTaskEditor(task: JSONObject, group: JSONObject?, userId: String, on
     } else {
         isGroupOwner || isGroupMember || createdBy == userId
     }
-    val deadlineText = com.jadwalstudio.app.utils.TaskDateUtils.getDueStatusLabel(
-        task.optString("deadline"),
+    val deadlineText = com.jadwalstudio.app.utils.TaskDateUtils.formatDeadlineBadge(
+        deadline,
+        completed = status == "Done"
+    )
+    val isDeadlineOverdue = com.jadwalstudio.app.utils.TaskDateUtils.isOverdue(
+        deadline,
         completed = status == "Done"
     )
     val canSave = (group == null || assignees.isNotEmpty() || group.items("members").isEmpty()) && !checkingAttachment
@@ -799,15 +804,14 @@ fun ConnectedTaskEditor(task: JSONObject, group: JSONObject?, userId: String, on
                         Icon(
                             imageVector = Icons.Default.Schedule,
                             contentDescription = null,
-                            tint = Color(0xFF5C5648),
+                            tint = if (isDeadlineOverdue) Color(0xFFD9534F) else Color(0xFF5C5648),
                             modifier = Modifier.size(14.dp)
                         )
                         Spacer(Modifier.width(6.dp))
-                        val rawDeadline = task.optString("deadline")
                         Text(
-                            text = if (rawDeadline.isNotBlank() && !rawDeadline.equals(deadlineText, ignoreCase = true)) "$rawDeadline • $deadlineText" else deadlineText,
+                            text = deadlineText,
                             fontSize = 12.5.sp,
-                            color = Color(0xFF5C5648),
+                            color = if (isDeadlineOverdue) Color(0xFFD9534F) else Color(0xFF5C5648),
                             fontWeight = FontWeight.Medium
                         )
                     }
@@ -884,6 +888,12 @@ fun ConnectedTaskEditor(task: JSONObject, group: JSONObject?, userId: String, on
                             unfocusedBorderColor = Color(0xFFD6CEBF)
                         )
                     )
+                    if (canManageTask) {
+                        TaskDeadlinePickerField(
+                            deadline = deadline,
+                            onDeadlineChange = { deadline = it }
+                        )
+                    }
                 }
             }
 
@@ -1022,7 +1032,12 @@ fun ConnectedTaskEditor(task: JSONObject, group: JSONObject?, userId: String, on
                 )
                 Button(
                     onClick = {
-                        val payload = json("status" to status, "description" to description, "notes" to notes, "assigneeIds" to assignees.toList())
+                        val normalizedDeadline = if (canManageTask && deadline.isNotBlank()) {
+                            runCatching { com.jadwalstudio.app.utils.TaskDateUtils.normalizeDeadline(deadline) }.getOrNull()
+                        } else null
+                        val payload = json("status" to status, "description" to description, "notes" to notes, "assigneeIds" to assignees.toList()).apply {
+                            if (!normalizedDeadline.isNullOrBlank()) put("deadline", normalizedDeadline)
+                        }
                         if (onSaveMulti != null) {
                             onSaveMulti(payload, queuedAttachments)
                         } else {

@@ -34,6 +34,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.AccessTime
 import androidx.compose.material.icons.filled.AttachFile
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.Check
@@ -845,57 +846,141 @@ fun TaskDeadlinePickerField(
 ) {
     val context = LocalContext.current
     val quickOptions = listOf("Hari Ini", "Besok", "Lusa", "3 Hari", "1 Minggu")
+    val dateIso = com.jadwalstudio.app.utils.TaskDateUtils.extractDatePart(deadline)
+    val timePart = com.jadwalstudio.app.utils.TaskDateUtils.extractTimePart(deadline).ifBlank { "23:59" }
+    val dateDisplay = if (dateIso.isNotBlank()) {
+        com.jadwalstudio.app.utils.TaskDateUtils.formatDateForPickerButton(dateIso)
+    } else {
+        "Pilih Tanggal"
+    }
 
     Column(modifier = modifier) {
         Text(
-            text = "Deadline Pengumpulan",
+            text = "Deadline Pengumpulan (Tanggal & Jam)",
             fontWeight = FontWeight.Bold,
             fontSize = 13.sp,
             color = Color(0xFF2D312E)
         )
         Spacer(modifier = Modifier.height(6.dp))
 
-        OutlinedTextField(
-            value = deadline,
-            onValueChange = onDeadlineChange,
-            placeholder = { Text("Pilih atau ketik tanggal") },
+        Row(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(12.dp),
-            colors = OutlinedTextFieldDefaults.colors(
-                unfocusedContainerColor = Color.White,
-                focusedContainerColor = Color.White
-            ),
-            trailingIcon = {
-                IconButton(onClick = {
-                    val cal = java.util.Calendar.getInstance()
-                    android.app.DatePickerDialog(
-                        context,
-                        { _, year, month, dayOfMonth ->
-                            val selectedCal = java.util.Calendar.getInstance().apply {
-                                set(year, month, dayOfMonth)
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            // Pilih Tanggal
+            Surface(
+                modifier = Modifier
+                    .weight(1.35f)
+                    .height(50.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .border(1.dp, Color(0xFFD6CEBF), RoundedCornerShape(12.dp))
+                    .clickable {
+                        val cal = java.util.Calendar.getInstance()
+                        if (dateIso.isNotBlank()) {
+                            val parts = dateIso.split("-")
+                            if (parts.size == 3) {
+                                cal.set(parts[0].toInt(), parts[1].toInt() - 1, parts[2].toInt())
                             }
-                            val sdf = java.text.SimpleDateFormat("d MMM yyyy", java.util.Locale("id", "ID"))
-                            onDeadlineChange(sdf.format(selectedCal.time))
-                        },
-                        cal.get(java.util.Calendar.YEAR),
-                        cal.get(java.util.Calendar.MONTH),
-                        cal.get(java.util.Calendar.DAY_OF_MONTH)
-                    ).show()
-                }) {
+                        }
+                        android.app.DatePickerDialog(
+                            context,
+                            { _, year, month, dayOfMonth ->
+                                val selectedCal = java.util.Calendar.getInstance().apply {
+                                    set(year, month, dayOfMonth)
+                                }
+                                val isoFmt = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ROOT)
+                                val pickedIso = isoFmt.format(selectedCal.time)
+                                onDeadlineChange(
+                                    com.jadwalstudio.app.utils.TaskDateUtils.combineDateAndTime(pickedIso, timePart)
+                                )
+                            },
+                            cal.get(java.util.Calendar.YEAR),
+                            cal.get(java.util.Calendar.MONTH),
+                            cal.get(java.util.Calendar.DAY_OF_MONTH)
+                        ).show()
+                    },
+                shape = RoundedCornerShape(12.dp),
+                color = Color.White
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = dateDisplay,
+                        fontSize = 13.5.sp,
+                        fontWeight = if (dateIso.isNotBlank()) FontWeight.SemiBold else FontWeight.Normal,
+                        color = if (dateIso.isNotBlank()) Color(0xFF2D312E) else Color(0xFF888888),
+                        maxLines = 1
+                    )
                     Icon(
                         imageVector = Icons.Default.CalendarToday,
-                        contentDescription = "Pilih Kalender",
+                        contentDescription = "Pilih Tanggal Deadline",
                         tint = Color(0xFF4F7366),
-                        modifier = Modifier.size(20.dp)
+                        modifier = Modifier.size(18.dp)
                     )
                 }
-            },
-            singleLine = true
-        )
+            }
+
+            // Pilih Jam
+            Surface(
+                modifier = Modifier
+                    .weight(0.95f)
+                    .height(50.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .border(1.dp, Color(0xFFD6CEBF), RoundedCornerShape(12.dp))
+                    .clickable {
+                        val (initHour, initMinute) = timePart.split(":")
+                            .let { (it.getOrNull(0)?.toIntOrNull() ?: 23) to (it.getOrNull(1)?.toIntOrNull() ?: 59) }
+                        android.app.TimePickerDialog(
+                            context,
+                            { _, hourOfDay, minute ->
+                                val formattedTime = String.format(java.util.Locale.ROOT, "%02d:%02d", hourOfDay, minute)
+                                val baseDate = dateIso.ifBlank {
+                                    com.jadwalstudio.app.utils.TaskDateUtils.normalizeDeadline("Hari Ini")
+                                }
+                                onDeadlineChange(
+                                    com.jadwalstudio.app.utils.TaskDateUtils.combineDateAndTime(baseDate, formattedTime)
+                                )
+                            },
+                            initHour,
+                            initMinute,
+                            true
+                        ).show()
+                    },
+                shape = RoundedCornerShape(12.dp),
+                color = Color.White
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = timePart,
+                        fontSize = 13.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color(0xFF2D312E),
+                        maxLines = 1
+                    )
+                    Icon(
+                        imageVector = Icons.Default.AccessTime,
+                        contentDescription = "Pilih Jam Deadline",
+                        tint = Color(0xFF4F7366),
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
+        }
 
         Spacer(modifier = Modifier.height(8.dp))
 
-        // Quick Choice Chips
+        // Quick Choice Chips (mempertahankan jam yang dipilih)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -903,11 +988,16 @@ fun TaskDeadlinePickerField(
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             quickOptions.forEach { opt ->
-                val isSelected = deadline.equals(opt, ignoreCase = true)
+                val chipDateIso = com.jadwalstudio.app.utils.TaskDateUtils.normalizeDeadline(opt)
+                val isSelected = dateIso == chipDateIso
                 Surface(
                     shape = RoundedCornerShape(8.dp),
                     color = if (isSelected) Color(0xFF4F7366) else Color(0xFFEFECE5),
-                    modifier = Modifier.clickable { onDeadlineChange(com.jadwalstudio.app.utils.TaskDateUtils.normalizeDeadline(opt)) }
+                    modifier = Modifier.clickable {
+                        onDeadlineChange(
+                            com.jadwalstudio.app.utils.TaskDateUtils.combineDateAndTime(opt, timePart)
+                        )
+                    }
                 ) {
                     Text(
                         text = opt,
@@ -936,7 +1026,9 @@ fun AddIndividualTaskScreen(
     var description by rememberSaveable { mutableStateOf("") }
     var notes by rememberSaveable { mutableStateOf("") }
     var subject by rememberSaveable { mutableStateOf(availableSubjects.firstOrNull() ?: "") }
-    var deadline by rememberSaveable { mutableStateOf("Besok") }
+    var deadline by rememberSaveable {
+        mutableStateOf(com.jadwalstudio.app.utils.TaskDateUtils.combineDateAndTime("Besok", "23:59"))
+    }
     var isUrgent by rememberSaveable { mutableStateOf(false) }
     var difficulty by rememberSaveable { mutableStateOf("Sedang") }
     var showInCalendar by rememberSaveable { mutableStateOf(false) }
@@ -1250,7 +1342,9 @@ fun AddGroupTaskScreen(
     var description by rememberSaveable { mutableStateOf("") }
     var notes by rememberSaveable { mutableStateOf("") }
     var subject by rememberSaveable { mutableStateOf(availableSubjects.firstOrNull() ?: "Projek PPLG") }
-    var deadline by rememberSaveable { mutableStateOf("3 hari") }
+    var deadline by rememberSaveable {
+        mutableStateOf(com.jadwalstudio.app.utils.TaskDateUtils.combineDateAndTime("3 hari", "23:59"))
+    }
     var isUrgent by rememberSaveable { mutableStateOf(false) }
     var difficulty by rememberSaveable { mutableStateOf("Sedang") }
     var showInCalendar by rememberSaveable { mutableStateOf(false) }

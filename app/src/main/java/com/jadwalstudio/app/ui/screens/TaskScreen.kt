@@ -614,7 +614,7 @@ private fun TaskRowCard(
         Row(
             modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min)
         ) {
-            if (!task.completed && TaskDateUtils.getDaysRemaining(task.due) < 0) {
+            if (TaskDateUtils.isOverdue(task.due, task.completed)) {
                 Box(
                     modifier = Modifier
                         .width(5.dp)
@@ -671,17 +671,12 @@ private fun TaskRowCard(
                         fontSize = 11.5.sp,
                         color = Color(0xFF666666)
                     )
-                    val dueLabel = TaskDateUtils.getDueStatusLabel(task.due, task.isUrgent, task.completed)
-                    val displayText = if (task.due.equals(dueLabel, ignoreCase = true) || dueLabel == "Selesai") {
-                        task.due
-                    } else {
-                        "${task.due} • $dueLabel"
-                    }
+                    val displayText = TaskDateUtils.formatDeadlineBadge(task.due, task.completed)
                     Text(
                         text = displayText,
                         fontSize = 11.5.sp,
                         fontWeight = FontWeight.Bold,
-                        color = if (!task.completed && TaskDateUtils.getDaysRemaining(task.due) < 0) Color(0xFFD9534F) else Color(0xFF666666)
+                        color = if (TaskDateUtils.isOverdue(task.due, task.completed)) Color(0xFFD9534F) else Color(0xFF666666)
                     )
                 }
                 val hasUrl = remember(task.description, task.notes) {

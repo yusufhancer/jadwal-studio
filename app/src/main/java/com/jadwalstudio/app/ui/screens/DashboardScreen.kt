@@ -204,13 +204,13 @@ fun DashboardScreen(
                         urgentTasks.forEachIndexed { index, task ->
                             if (index > 0) Spacer(modifier = Modifier.height(12.dp))
                             val isOverdue = remember(task.due, task.completed) {
-                                !task.completed && TaskDateUtils.getDaysRemaining(task.due) < 0
+                                TaskDateUtils.isOverdue(task.due, task.completed)
                             }
                             UrgentTaskItem(
                                 tag1 = if (task.isUrgent) "PENTING" else "TUGAS",
                                 tag2 = if (task.isGroup) "KELOMPOK" else "INDIVIDU",
                                 title = task.title,
-                                dueText = TaskDateUtils.getDueStatusLabel(task.due, task.isUrgent, task.completed),
+                                dueText = TaskDateUtils.formatDeadlineSummary(task.due, task.completed),
                                 isOverdueOrUrgent = isOverdue,
                                 showLeftStrip = isOverdue,
                                 onClick = { onOpenTask(task.id) }
