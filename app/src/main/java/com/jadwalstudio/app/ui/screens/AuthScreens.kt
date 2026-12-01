@@ -1,5 +1,6 @@
 package com.jadwalstudio.app.ui.screens
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -25,18 +26,22 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -56,11 +61,13 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.jadwalstudio.app.R
+import com.jadwalstudio.app.data.SchoolIdentityResult
 import com.jadwalstudio.app.ui.theme.BgCream
 import com.jadwalstudio.app.ui.theme.LoraFontFamily
 import com.jadwalstudio.app.ui.theme.SageGreen
 import com.jadwalstudio.app.ui.theme.TextDark
 import com.jadwalstudio.app.ui.theme.White
+import kotlinx.coroutines.delay
 
 val ExactCurvedHeaderShape = GenericShape { size, _ ->
     moveTo(0f, 0f)
@@ -177,7 +184,7 @@ fun LoginScreen(
 
             Column(modifier = Modifier.fillMaxWidth()) {
                 Text(
-                    text = "Email",
+                    text = "NIS / NIP atau Gmail",
                     color = TextDark,
                     fontSize = 12.5.sp,
                     fontWeight = FontWeight.SemiBold
@@ -186,9 +193,9 @@ fun LoginScreen(
                 OutlinedTextField(
                     value = email,
                     onValueChange = { email = it },
-                    placeholder = { Text("Masukkan email", color = Color.Gray, fontSize = 13.5.sp) },
+                    placeholder = { Text("Masukkan NIS, NIP, atau Gmail", color = Color.Gray, fontSize = 13.5.sp) },
                     singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
                     shape = RoundedCornerShape(12.dp),
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = SageGreen,
@@ -316,16 +323,38 @@ fun LoginScreen(
 // ---------------------- REGISTER SCREEN ----------------------
 @Composable
 fun RegisterScreen(
-    onRegisterSuccess: (String, String, String, String) -> Unit,
+    onRegisterSuccess: (String, String, String, String) -> Unit = { _, _, _, _ -> },
+    onRegisterFull: ((name: String, email: String, password: String, confirmation: String, role: String, identityNumber: String, className: String) -> Unit)? = null,
+    onLookupIdentity: suspend (String) -> SchoolIdentityResult? = { null },
     onNavigateToLogin: () -> Unit
 ) {
-    var name by remember { mutableStateOf("") }
+    var selectedRole by remember { mutableStateOf("student") }
+    var identityInput by remember { mutableStateOf("") }
+    var lookupResult by remember { mutableStateOf<SchoolIdentityResult?>(null) }
+    var lookingUp by remember { mutableStateOf(false) }
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var confirmPassword by remember { mutableStateOf("") }
     var isPasswordVisible by remember { mutableStateOf(false) }
     var isConfirmVisible by remember { mutableStateOf(false) }
     var agreeTerms by remember { mutableStateOf(true) }
+
+    LaunchedEffect(identityInput) {
+        val cleanDigits = identityInput.filter { it.isDigit() }
+        if (cleanDigits.length < 4) {
+            lookupResult = null
+            lookingUp = false
+            return@LaunchedEffect
+        }
+        lookingUp = true
+        delay(280)
+        val res = runCatching { onLookupIdentity(cleanDigits) }.getOrNull()
+        lookupResult = res
+        if (res != null) {
+            selectedRole = res.role
+        }
+        lookingUp = false
+    }
 
     Column(
         modifier = Modifier
@@ -337,29 +366,27 @@ fun RegisterScreen(
     ) {
         AuthHeader()
 
-        Box(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .weight(1f, fill = true)
-                .padding(horizontal = 26.dp, vertical = 4.dp),
-            contentAlignment = Alignment.Center
+                .weight(1f)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 22.dp, vertical = 10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Image(
                 painter = painterResource(id = R.drawable.ilustrasi_register),
                 contentDescription = "Ilustrasi Register",
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(108.dp),
                 contentScale = ContentScale.Fit
             )
-        }
 
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 22.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
+            Spacer(modifier = Modifier.height(6.dp))
+
             Text(
-                text = "Buat Akun",
+                text = "Buat Akun Sekolah",
                 color = SageGreen,
                 fontSize = 23.sp,
                 fontFamily = LoraFontFamily,
@@ -368,18 +395,81 @@ fun RegisterScreen(
                 textAlign = TextAlign.Center
             )
 
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(10.dp))
+
+            // Role Selector: Pelajar (NIS) vs Pengajar (NIP)
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp),
+                color = Color(0xFFEDE8DF)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    listOf("student" to "Pelajar / Pribadi (NIS)", "teacher" to "Pengajar / Guru (NIP)").forEach { (rVal, rLabel) ->
+                        val active = selectedRole == rVal
+                        Surface(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable {
+                                    if (selectedRole != rVal) {
+                                        selectedRole = rVal
+                                        if (lookupResult != null && lookupResult?.role != rVal) {
+                                            identityInput = ""
+                                            lookupResult = null
+                                        }
+                                    }
+                                },
+                            shape = RoundedCornerShape(10.dp),
+                            color = if (active) SageGreen else Color.Transparent
+                        ) {
+                            Text(
+                                text = rLabel,
+                                color = if (active) White else TextDark,
+                                fontSize = 11.5.sp,
+                                fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.padding(vertical = 9.dp, horizontal = 6.dp)
+                            )
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
 
             Column(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
+                val idLabel = if (selectedRole == "teacher") "NIP Guru SMKN 8" else "NIS Siswa SMKN 8"
+                val idPlaceholder = if (selectedRole == "teacher") "Masukkan NIP (tanpa/dengan spasi)" else "Contoh: 11834"
                 OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it },
-                    label = { Text("Nama Lengkap", fontSize = 12.sp) },
-                    placeholder = { Text("Masukkan nama lengkap", color = Color.Gray, fontSize = 13.sp) },
+                    value = identityInput,
+                    onValueChange = { identityInput = it },
+                    label = { Text(idLabel, fontSize = 12.sp) },
+                    placeholder = { Text(idPlaceholder, color = Color.Gray, fontSize = 13.sp) },
                     singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    trailingIcon = {
+                        if (lookingUp) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(18.dp),
+                                strokeWidth = 2.dp,
+                                color = SageGreen
+                            )
+                        } else if (lookupResult != null) {
+                            Icon(
+                                imageVector = Icons.Default.CheckCircle,
+                                contentDescription = "Terverifikasi",
+                                tint = SageGreen
+                            )
+                        }
+                    },
                     shape = RoundedCornerShape(12.dp),
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = SageGreen,
@@ -390,11 +480,47 @@ fun RegisterScreen(
                     modifier = Modifier.fillMaxWidth()
                 )
 
+                val digitsCount = identityInput.count { it.isDigit() }
+                if (lookupResult != null) {
+                    val res = lookupResult!!
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp),
+                        color = Color(0xFFE8EFEA),
+                        border = BorderStroke(1.dp, Color(0xFFC5D8CD))
+                    ) {
+                        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                text = res.fullName,
+                                fontSize = 13.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFF1F352E)
+                            )
+                            Text(
+                                text = if (res.role == "teacher") {
+                                    "Pengajar • ${res.classOrSubject}"
+                                } else {
+                                    "Pelajar • Kelas ${res.classOrSubject}"
+                                },
+                                fontSize = 12.sp,
+                                color = Color(0xFF4F7366),
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
+                } else if (digitsCount >= 4 && !lookingUp) {
+                    Text(
+                        text = "NIS / NIP belum terdaftar di data direktori SMKN 8 Semarang.",
+                        fontSize = 11.5.sp,
+                        color = Color(0xFFD9534F)
+                    )
+                }
+
                 OutlinedTextField(
                     value = email,
                     onValueChange = { email = it },
-                    label = { Text("Email", fontSize = 12.sp) },
-                    placeholder = { Text("Masukkan email", color = Color.Gray, fontSize = 13.sp) },
+                    label = { Text("Gmail (untuk Reset Password)", fontSize = 12.sp) },
+                    placeholder = { Text("Masukkan alamat Gmail aktif", color = Color.Gray, fontSize = 13.sp) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                     shape = RoundedCornerShape(12.dp),
@@ -482,8 +608,23 @@ fun RegisterScreen(
                 }
 
                 Button(
-                    onClick = { onRegisterSuccess(name.trim(), email.trim(), password, confirmPassword) },
-                    enabled = agreeTerms,
+                    onClick = {
+                        val verified = lookupResult
+                        if (onRegisterFull != null && verified != null) {
+                            onRegisterFull(
+                                verified.fullName,
+                                email.trim(),
+                                password,
+                                confirmPassword,
+                                verified.role,
+                                verified.identityNumber,
+                                verified.classOrSubject
+                            )
+                        } else if (verified != null) {
+                            onRegisterSuccess(verified.fullName, email.trim(), password, confirmPassword)
+                        }
+                    },
+                    enabled = agreeTerms && lookupResult != null && !lookingUp,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = SageGreen,
                         contentColor = White

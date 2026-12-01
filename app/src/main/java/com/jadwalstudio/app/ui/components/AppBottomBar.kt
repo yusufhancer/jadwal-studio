@@ -25,6 +25,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.GridView
+import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
@@ -69,7 +70,8 @@ fun AppBottomNavigationBar(
     onNavigateToSchedule: () -> Unit,
     modifier: Modifier = Modifier,
     hasTaskBadge: Boolean = false,
-    hasScheduleBadge: Boolean = false
+    hasScheduleBadge: Boolean = false,
+    isTeacher: Boolean = false
 ) {
     // Animasi pergeseran posisi X pil hijau aktif (Sliding Indicator Motion)
     val pillOffsetXDp by animateDpAsState(
@@ -130,13 +132,13 @@ fun AppBottomNavigationBar(
                 ) {
                     SlidingNavItem(
                         icon = Icons.Rounded.GridView,
-                        label = "Dashboard",
+                        label = if (isTeacher) "Beranda" else "Dashboard",
                         isSelected = selectedTab == BottomNavTab.DASHBOARD,
                         onClick = onNavigateToDashboard
                     )
                     SlidingNavItem(
-                        icon = Icons.Rounded.Timer,
-                        label = "Tugas",
+                        icon = if (isTeacher) Icons.Rounded.MenuBook else Icons.Rounded.Timer,
+                        label = if (isTeacher) "Kelas" else "Tugas",
                         isSelected = selectedTab == BottomNavTab.TUGAS,
                         onClick = onNavigateToTasks,
                         hasBadge = hasTaskBadge

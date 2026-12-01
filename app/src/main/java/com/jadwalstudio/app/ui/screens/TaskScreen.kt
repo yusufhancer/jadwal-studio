@@ -29,6 +29,7 @@ import com.jadwalstudio.app.ui.components.AppBottomNavigationBar
 import com.jadwalstudio.app.ui.components.AppHeader
 import com.jadwalstudio.app.ui.components.BottomNavTab
 import com.jadwalstudio.app.utils.TaskDateUtils
+import com.jadwalstudio.app.utils.TaskProgressUtils
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -121,12 +122,16 @@ fun TaskScreen(
     onNavigateToAddTaskChoice: () -> Unit = {},
     onDownloadAttachment: ((SubjectTaskItem) -> Unit)? = null,
     onLogout: () -> Unit = {},
-    showBottomBar: Boolean = true
+    showBottomBar: Boolean = true,
+    classrooms: List<ClassroomItem> = emptyList(),
+    onOpenClassroom: (String) -> Unit = {},
+    onJoinClassroomWithCode: (String, () -> Unit) -> Unit = { _, _ -> }
 ) {
-    // 0 = Semua, 1 = Tugas Individu, 2 = Tugas Kelompok
+    // 0 = Semua, 1 = Tugas Individu, 2 = Tugas Kelompok, 3 = Kelas Guru
     var selectedFilterIndex by remember { mutableIntStateOf(0) }
     var showAddSubjectDialog by rememberSaveable { mutableStateOf(false) }
     var showJoinGroupDialog by rememberSaveable { mutableStateOf(false) }
+    var showJoinClassDialog by rememberSaveable { mutableStateOf(false) }
     var subjectToDelete by remember { mutableStateOf<String?>(null) }
     var selectedTaskForPreview by remember { mutableStateOf<SubjectTaskItem?>(null) }
 
@@ -182,6 +187,11 @@ fun TaskScreen(
                     text = "Tugas Kelompok",
                     isSelected = selectedFilterIndex == 2,
                     onClick = { selectedFilterIndex = 2 }
+                )
+                TaskFilterChip(
+                    text = "Kelas Guru",
+                    isSelected = selectedFilterIndex == 3,
+                    onClick = { selectedFilterIndex = 3 }
                 )
             }
 
@@ -320,68 +330,70 @@ fun TaskScreen(
                         Spacer(modifier = Modifier.height(10.dp))
                     }
 
-                    // Daftar Tugas Terkait Filter
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "Daftar Tugas",
-                            fontSize = 17.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = TaskTitleDark,
-                            fontFamily = LoraFontFamily
-                        )
-                        if (subjectList.isNotEmpty() && filterIdx != 2) {
-                            Surface(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .clickable { onNavigateToAddTaskChoice() },
-                                color = Color(0xFFE2EAD9)
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                    verticalAlignment = Alignment.CenterVertically
+                    // Daftar Tugas Terkait Filter (disembunyikan saat tab khusus Kelas Guru dipilih)
+                    if (filterIdx != 3) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Daftar Tugas",
+                                fontSize = 17.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = TaskTitleDark,
+                                fontFamily = LoraFontFamily
+                            )
+                            if (subjectList.isNotEmpty() && filterIdx != 2) {
+                                Surface(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .clickable { onNavigateToAddTaskChoice() },
+                                    color = Color(0xFFE2EAD9)
                                 ) {
-                                    Icon(
-                                        imageVector = Icons.Default.Add,
-                                        contentDescription = "Tambah tugas",
-                                        tint = TaskHeaderGreen,
-                                        modifier = Modifier.size(13.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Text(
-                                        text = "Tambah Tugas",
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = TaskHeaderGreen
-                                    )
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Add,
+                                            contentDescription = "Tambah tugas",
+                                            tint = TaskHeaderGreen,
+                                            modifier = Modifier.size(13.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text(
+                                            text = "Tambah Tugas",
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = TaskHeaderGreen
+                                        )
+                                    }
                                 }
                             }
                         }
-                    }
 
-                    if (filteredTasks.isEmpty()) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 24.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = "Belum ada tugas pada kategori ini.",
-                                color = Color(0xFF777777),
-                                fontSize = 13.5.sp
-                            )
-                        }
-                    } else {
-                        filteredTasks.forEach { task ->
-                            TaskRowCard(
-                                task = task,
-                                onClick = { onOpenTask(task.id) },
-                                onPreviewAttachment = { selectedTaskForPreview = task }
-                            )
+                        if (filteredTasks.isEmpty()) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 24.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = "Belum ada tugas pada kategori ini.",
+                                    color = Color(0xFF777777),
+                                    fontSize = 13.5.sp
+                                )
+                            }
+                        } else {
+                            filteredTasks.forEach { task ->
+                                TaskRowCard(
+                                    task = task,
+                                    onClick = { onOpenTask(task.id) },
+                                    onPreviewAttachment = { selectedTaskForPreview = task }
+                                )
+                            }
                         }
                     }
                 }
@@ -390,7 +402,7 @@ fun TaskScreen(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                if (filterIdx != 1) {
+                if (filterIdx != 1 && filterIdx != 3) {
                     Text(
                         "Kelompok Saya (${groups.size})", fontSize = 19.sp,
                         fontFamily = LoraFontFamily, fontWeight = FontWeight.Bold, color = TaskTitleDark
@@ -418,6 +430,49 @@ fun TaskScreen(
                         shape = RoundedCornerShape(14.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = TaskHeaderGreen)) {
                         Text("Kelola Kelompok")
+                    }
+                }
+                if (filterIdx == 0 || filterIdx == 3) {
+                    Spacer(Modifier.height(6.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            "Kelas Guru (${classrooms.size})", fontSize = 19.sp,
+                            fontFamily = LoraFontFamily, fontWeight = FontWeight.Bold, color = TaskTitleDark
+                        )
+                        Surface(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable { showJoinClassDialog = true },
+                            color = Color(0xFFE2EAD9)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(Icons.Default.Link, contentDescription = null, tint = TaskHeaderGreen, modifier = Modifier.size(14.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text("Gabung Kelas", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = TaskHeaderGreen)
+                            }
+                        }
+                    }
+                    if (classrooms.isEmpty()) {
+                        Text(
+                            "Belum bergabung ke kelas pengajar. Masukkan kode/link dari guru untuk bergabung.",
+                            fontSize = 12.5.sp,
+                            color = TaskChipInactiveText
+                        )
+                    } else {
+                        classrooms.forEach { cls ->
+                            ClassroomSummaryCard(
+                                classroom = cls,
+                                isTeacher = false,
+                                onClick = { onOpenClassroom(cls.id) }
+                            )
+                        }
                     }
                 }
             }
@@ -454,6 +509,15 @@ fun TaskScreen(
                 onDismiss = { showJoinGroupDialog = false },
                 onJoin = { code ->
                     onJoinGroupWithCode(code) { showJoinGroupDialog = false }
+                }
+            )
+        }
+
+        if (showJoinClassDialog) {
+            JoinClassroomDialog(
+                onDismiss = { showJoinClassDialog = false },
+                onJoin = { code ->
+                    onJoinClassroomWithCode(code) { showJoinClassDialog = false }
                 }
             )
         }
@@ -678,6 +742,30 @@ private fun TaskRowCard(
                         fontWeight = FontWeight.Bold,
                         color = if (TaskDateUtils.isOverdue(task.due, task.completed)) Color(0xFFD9534F) else Color(0xFF666666)
                     )
+                }
+                if (task.isGroup) {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        androidx.compose.material3.LinearProgressIndicator(
+                            progress = { task.progress.coerceIn(0, 100) / 100f },
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(6.dp)
+                                .clip(RoundedCornerShape(3.dp)),
+                            color = Color(0xFF4F7366),
+                            trackColor = Color(0xFFEDE8DF)
+                        )
+                        Text(
+                            text = "${task.progress}% • ${TaskProgressUtils.statusLabelForProgress(task.progress)}",
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFF2E4841)
+                        )
+                    }
                 }
                 val hasUrl = remember(task.description, task.notes) {
                     task.description.contains("http://") || task.description.contains("https://") ||

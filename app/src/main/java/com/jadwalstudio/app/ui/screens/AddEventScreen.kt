@@ -1,5 +1,7 @@
 package com.jadwalstudio.app.ui.screens
 
+import com.jadwalstudio.app.R
+import com.jadwalstudio.app.ui.components.ReminderPickerField
 import com.jadwalstudio.app.ui.theme.LoraFontFamily
 import android.app.DatePickerDialog
 import android.app.TimePickerDialog
@@ -70,7 +72,8 @@ data class CalendarEventItem(
     val endTime: String? = null,
     val marker: String = "#4E7266", // Hex color: Sage Green, Blue, Orange, Purple
     val notes: String? = null,
-    val createdBy: String? = null
+    val createdBy: String? = null,
+    val reminderOffsetsMinutes: List<Int> = listOf(1440, 60)
 )
 
 // Pilihan Marker Warna sesuai FigCraft Node 1173
@@ -129,8 +132,9 @@ fun AddEventScreen(
     // Marker Warna (Default Biru Event Grup sesuai FigCraft Node 1200)
     var selectedMarkerHex by remember { mutableStateOf("#498EE2") }
 
-    // Catatan
+    // Catatan & Pengingat Kustom
     var notes by remember { mutableStateOf("") }
+    var reminderOffsets by remember { mutableStateOf(listOf(1440, 60)) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
     // Date Picker Dialog
@@ -600,7 +604,15 @@ fun AddEventScreen(
                 )
             )
 
-            Spacer(modifier = Modifier.height(28.dp))
+            Spacer(modifier = Modifier.height(18.dp))
+
+            ReminderPickerField(
+                selectedOffsetsMinutes = reminderOffsets,
+                onOffsetsChange = { reminderOffsets = it },
+                title = "INGATKAN SAYA SEBELUM EVENT *"
+            )
+
+            Spacer(modifier = Modifier.height(22.dp))
 
             // SUBMIT BUTTON (FigCraft Node 1207: "SIMPAN EVENT")
             Button(
@@ -623,7 +635,8 @@ fun AddEventScreen(
                             startTime = startTime,
                             endTime = endTime.takeIf { it.isNotBlank() },
                             marker = selectedMarkerHex,
-                            notes = notes.trim().takeIf { it.isNotBlank() }
+                            notes = notes.trim().takeIf { it.isNotBlank() },
+                            reminderOffsetsMinutes = reminderOffsets
                         )
                     )
                 },

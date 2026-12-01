@@ -1,5 +1,6 @@
 package com.jadwalstudio.app.ui.screens
 
+import com.jadwalstudio.app.ui.components.ReminderPickerField
 import com.jadwalstudio.app.ui.theme.LoraFontFamily
 import androidx.compose.runtime.saveable.rememberSaveable
 
@@ -1020,7 +1021,8 @@ fun AddIndividualTaskScreen(
     onNavigateBack: () -> Unit = {},
     availableSubjects: List<String> = defaultSubjectsList,
     onSaveSuccess: (title: String, subject: String, deadline: String, isUrgent: Boolean, imageUri: String?, imageName: String?, description: String, notes: String) -> Unit = { _, _, _, _, _, _, _, _ -> },
-    onSaveWithAttachments: ((title: String, subject: String, deadline: String, isUrgent: Boolean, attachments: List<TaskAttachmentItem>, description: String, notes: String) -> Unit)? = null
+    onSaveWithAttachments: ((title: String, subject: String, deadline: String, isUrgent: Boolean, attachments: List<TaskAttachmentItem>, description: String, notes: String) -> Unit)? = null,
+    onSaveWithOptions: ((title: String, subject: String, deadline: String, isUrgent: Boolean, attachments: List<TaskAttachmentItem>, description: String, notes: String, reminderOffsets: List<Int>) -> Unit)? = null
 ) {
     var title by rememberSaveable { mutableStateOf("") }
     var description by rememberSaveable { mutableStateOf("") }
@@ -1029,6 +1031,7 @@ fun AddIndividualTaskScreen(
     var deadline by rememberSaveable {
         mutableStateOf(com.jadwalstudio.app.utils.TaskDateUtils.combineDateAndTime("Besok", "23:59"))
     }
+    var reminderOffsets by rememberSaveable { mutableStateOf(listOf(4320, 1440, 60)) }
     var isUrgent by rememberSaveable { mutableStateOf(false) }
     var difficulty by rememberSaveable { mutableStateOf("Sedang") }
     var showInCalendar by rememberSaveable { mutableStateOf(false) }
@@ -1109,10 +1112,16 @@ fun AddIndividualTaskScreen(
                     availableSubjects = availableSubjects
                 )
 
-                // Deadline Pengumpulan dengan Kalender & Quick Chips
+                // Deadline Pengumpulan dengan Kalender, Jam & Quick Chips
                 TaskDeadlinePickerField(
                     deadline = deadline,
                     onDeadlineChange = { deadline = it }
+                )
+
+                ReminderPickerField(
+                    selectedOffsetsMinutes = reminderOffsets,
+                    onOffsetsChange = { reminderOffsets = it },
+                    title = "Ingatkan Saya Dalam..."
                 )
 
                 // Tingkat Prioritas (Prioritas vs Biasa)
@@ -1303,10 +1312,10 @@ fun AddIndividualTaskScreen(
                 // Button: Simpan Tugas
                 Button(
                     onClick = {
-                        if (onSaveWithAttachments != null) {
-                            onSaveWithAttachments(title, subject, deadline, isUrgent, attachedFiles, description, notes)
-                        } else {
-                            onSaveSuccess(title, subject, deadline, isUrgent, attachedFiles.firstOrNull()?.uri, attachedFiles.firstOrNull()?.name, description, notes)
+                        when {
+                            onSaveWithOptions != null -> onSaveWithOptions(title, subject, deadline, isUrgent, attachedFiles, description, notes, reminderOffsets)
+                            onSaveWithAttachments != null -> onSaveWithAttachments(title, subject, deadline, isUrgent, attachedFiles, description, notes)
+                            else -> onSaveSuccess(title, subject, deadline, isUrgent, attachedFiles.firstOrNull()?.uri, attachedFiles.firstOrNull()?.name, description, notes)
                         }
                     },
                     enabled = !checkingAttachment,
@@ -1336,7 +1345,8 @@ fun AddGroupTaskScreen(
     onNavigateBack: () -> Unit = {},
     availableSubjects: List<String> = defaultSubjectsList,
     onNavigateToNext: (title: String, subject: String, deadline: String, isUrgent: Boolean, imageUri: String?, imageName: String?, description: String, notes: String) -> Unit = { _, _, _, _, _, _, _, _ -> },
-    onNavigateToNextWithAttachments: ((title: String, subject: String, deadline: String, isUrgent: Boolean, attachments: List<TaskAttachmentItem>, description: String, notes: String) -> Unit)? = null
+    onNavigateToNextWithAttachments: ((title: String, subject: String, deadline: String, isUrgent: Boolean, attachments: List<TaskAttachmentItem>, description: String, notes: String) -> Unit)? = null,
+    onNavigateToNextWithOptions: ((title: String, subject: String, deadline: String, isUrgent: Boolean, attachments: List<TaskAttachmentItem>, description: String, notes: String, reminderOffsets: List<Int>) -> Unit)? = null
 ) {
     var title by rememberSaveable { mutableStateOf("") }
     var description by rememberSaveable { mutableStateOf("") }
@@ -1345,6 +1355,7 @@ fun AddGroupTaskScreen(
     var deadline by rememberSaveable {
         mutableStateOf(com.jadwalstudio.app.utils.TaskDateUtils.combineDateAndTime("3 hari", "23:59"))
     }
+    var reminderOffsets by rememberSaveable { mutableStateOf(listOf(4320, 1440, 60)) }
     var isUrgent by rememberSaveable { mutableStateOf(false) }
     var difficulty by rememberSaveable { mutableStateOf("Sedang") }
     var showInCalendar by rememberSaveable { mutableStateOf(false) }
@@ -1425,10 +1436,16 @@ fun AddGroupTaskScreen(
                     availableSubjects = availableSubjects
                 )
 
-                // Deadline Pengumpulan dengan Kalender & Quick Chips
+                // Deadline Pengumpulan dengan Kalender, Jam & Quick Chips
                 TaskDeadlinePickerField(
                     deadline = deadline,
                     onDeadlineChange = { deadline = it }
+                )
+
+                ReminderPickerField(
+                    selectedOffsetsMinutes = reminderOffsets,
+                    onOffsetsChange = { reminderOffsets = it },
+                    title = "Ingatkan Saya Dalam..."
                 )
 
                 // Tingkat Prioritas
@@ -1622,10 +1639,10 @@ fun AddGroupTaskScreen(
                 // Button: Selanjutnya (mengarah ke Buat Kelompok)
                 Button(
                     onClick = {
-                        if (onNavigateToNextWithAttachments != null) {
-                            onNavigateToNextWithAttachments(title, subject, deadline, isUrgent, attachedFiles, description, notes)
-                        } else {
-                            onNavigateToNext(title, subject, deadline, isUrgent, attachedFiles.firstOrNull()?.uri, attachedFiles.firstOrNull()?.name, description, notes)
+                        when {
+                            onNavigateToNextWithOptions != null -> onNavigateToNextWithOptions(title, subject, deadline, isUrgent, attachedFiles, description, notes, reminderOffsets)
+                            onNavigateToNextWithAttachments != null -> onNavigateToNextWithAttachments(title, subject, deadline, isUrgent, attachedFiles, description, notes)
+                            else -> onNavigateToNext(title, subject, deadline, isUrgent, attachedFiles.firstOrNull()?.uri, attachedFiles.firstOrNull()?.name, description, notes)
                         }
                     },
                     enabled = !checkingAttachment,

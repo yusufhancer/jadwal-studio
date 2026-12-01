@@ -172,9 +172,29 @@ object ReminderScheduler {
             context = context,
             notificationId = 9901,
             title = "Pengingat JadwalStudio Aktif",
-            body = "Pengingat deadline tugas (H-3, H-1, 1 jam sebelum tenggat) dan jadwal kelas siap berjalan otomatis.",
+            body = "Pengingat deadline tugas (kustom/otomatis) dan jadwal kelas siap berjalan.",
             category = ReminderCategory.TASK,
             targetTaskId = null,
+            openScheduleTab = false
+        )
+    }
+
+    fun postWarningNotification(
+        context: Context,
+        warningId: String,
+        taskTitle: String,
+        senderName: String,
+        message: String,
+        taskId: String
+    ): Boolean {
+        val notifId = 800000 + ((warningId.hashCode() and 0x7fffffff) % 90000)
+        return postReminderNotification(
+            context = context,
+            notificationId = notifId,
+            title = "Peringatan Tugas: $taskTitle",
+            body = "$senderName: $message",
+            category = ReminderCategory.WARNING,
+            targetTaskId = taskId,
             openScheduleTab = false
         )
     }

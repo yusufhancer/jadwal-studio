@@ -28,15 +28,16 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.height
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Assignment
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.filled.ArrowCircleUp
-import androidx.compose.material.icons.filled.Assignment
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -613,7 +614,8 @@ private fun NotificationCenterDialog(
                                 AlertSeverity.UPCOMING -> Color(0xFFE8EFEA) to Color(0xFF2E4841)
                             }
                             val catIcon = when (alert.category) {
-                                ReminderCategory.TASK -> Icons.Default.Assignment
+                                ReminderCategory.WARNING -> Icons.Default.Warning
+                                ReminderCategory.TASK -> Icons.AutoMirrored.Filled.Assignment
                                 ReminderCategory.SCHEDULE -> Icons.Default.Schedule
                                 ReminderCategory.EVENT -> Icons.Default.Event
                             }

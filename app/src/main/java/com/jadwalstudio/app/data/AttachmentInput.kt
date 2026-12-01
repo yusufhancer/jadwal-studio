@@ -31,3 +31,28 @@ suspend fun validateAttachmentInput(context: Context, uri: Uri): String = withCo
     runCatching { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
     name
 }
+
+/** Validate any file type (document, image, video, audio, etc.) up to maxBytes (default 25 MB). */
+suspend fun validateAnySubmissionFile(
+    context: Context,
+    uri: Uri,
+    maxBytes: Long = 25L * 1024 * 1024
+): Triple<String, String, Long> = withContext(Dispatchers.IO) {
+    val name = context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
+        if (it.moveToFirst()) it.getString(0) else null
+    }?.takeIf { it.isNotBlank() } ?: "file_${System.currentTimeMillis()}"
+    val mime = context.contentResolver.getType(uri)?.takeIf { it.isNotBlank() } ?: "application/octet-stream"
+    var total = 0L
+    context.contentResolver.openInputStream(uri)?.use { input ->
+        val buffer = ByteArray(16384)
+        while (true) {
+            val read = input.read(buffer)
+            if (read < 0) break
+            total += read
+            require(total <= maxBytes) { "Ukuran file maksimal ${maxBytes / (1024 * 1024)} MB." }
+        }
+        require(total > 0L) { "File kosong." }
+    } ?: throw IllegalArgumentException("File tidak dapat dibaca.")
+    runCatching { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+    Triple(name, mime, total)
+}

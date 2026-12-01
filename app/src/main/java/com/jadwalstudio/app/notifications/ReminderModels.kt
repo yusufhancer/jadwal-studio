@@ -1,6 +1,7 @@
 package com.jadwalstudio.app.notifications
 
 enum class ReminderCategory {
+    WARNING,
     TASK,
     SCHEDULE,
     EVENT
@@ -16,6 +17,18 @@ data class ReminderPreferences(
     val taskRemindersEnabled: Boolean = true,
     val scheduleRemindersEnabled: Boolean = true,
     val eventRemindersEnabled: Boolean = true
+)
+
+data class TaskWarningAlert(
+    val id: String,
+    val taskId: String,
+    val taskTitle: String,
+    val groupName: String,
+    val senderName: String,
+    val targetUserId: String,
+    val message: String,
+    val createdAt: String,
+    val readAt: String = ""
 )
 
 data class PlannedReminder(

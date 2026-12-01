@@ -23,8 +23,8 @@ android {
         applicationId = "com.jadwalstudio.app"
         minSdk = 24
         targetSdk = 34
-        versionCode = 7
-        versionName = "1.1.5"
+        versionCode = 8
+        versionName = "1.2.0"
         buildConfigField("String", "SUPABASE_URL", "\"https://ppdsgwcdbdhplokzzkxu.supabase.co\"")
         buildConfigField("String", "SUPABASE_KEY", "\"sb_publishable_VWQYA3ijvPGTv2HOnpWUbA_vbOQdWbi\"")
         buildConfigField("String", "SUPABASE_SECRET_KEY", "\"$secretKey\"")

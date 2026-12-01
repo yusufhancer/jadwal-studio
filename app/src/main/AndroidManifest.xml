@@ -44,6 +44,12 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="jadwalstudio" android:host="reset-password" />
             </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="jadwalstudio" android:host="class" />
+            </intent-filter>
         </activity>
         <receiver
             android:name=".notifications.ReminderReceiver"

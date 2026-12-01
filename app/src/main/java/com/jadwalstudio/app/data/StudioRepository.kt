@@ -56,6 +56,15 @@ data class TaskHistoryEntry(
     val dateLabel: String
 )
 
+data class SchoolIdentityResult(
+    val identityNumber: String,
+    val rawIdentity: String,
+    val role: String,
+    val fullName: String,
+    val classOrSubject: String,
+    val gender: String = ""
+)
+
 /** Server is the source of truth. Encrypted cache is read-only when disconnected. */
 class StudioRepository(private val context: Context) {
     private val sessionLock = Mutex()
@@ -145,8 +154,95 @@ class StudioRepository(private val context: Context) {
         }
     }
 
-    suspend fun register(name: String, email: String, password: String, confirmation: String) {
-        request("POST", "/auth/register", json("name" to name, "email" to email, "password" to password, "confirmPassword" to confirmation))
+    suspend fun register(
+        name: String,
+        email: String,
+        password: String,
+        confirmation: String,
+        role: String = "student",
+        identityNumber: String = "",
+        className: String = ""
+    ) {
+        request(
+            "POST",
+            "/auth/register",
+            json(
+                "name" to name,
+                "email" to email,
+                "password" to password,
+                "confirmPassword" to confirmation,
+                "role" to role,
+                "identityNumber" to identityNumber,
+                "className" to className
+            )
+        )
+    }
+
+    suspend fun lookupSchoolIdentity(identity: String): SchoolIdentityResult? = withContext(Dispatchers.IO) {
+        val clean = identity.filter { it.isDigit() }
+        if (clean.isBlank()) return@withContext null
+        val conn = URL("$baseUrl/rest/v1/rpc/lookup_school_identity").openConnection() as HttpURLConnection
+        try {
+            conn.requestMethod = "POST"
+            conn.connectTimeout = 10000
+            conn.readTimeout = 15000
+            conn.setRequestProperty("Accept", "application/json")
+            conn.setRequestProperty("Content-Type", "application/json; charset=utf-8")
+            conn.setRequestProperty("apikey", BuildConfig.SUPABASE_KEY)
+            conn.doOutput = true
+            val bytes = json("p_identity" to clean).toString().toByteArray()
+            conn.setFixedLengthStreamingMode(bytes.size)
+            conn.outputStream.use { it.write(bytes) }
+            if (conn.responseCode !in 200..299) return@withContext null
+            val raw = conn.inputStream.bufferedReader().use { it.readText() }.trim()
+            if (raw.isBlank() || raw == "null") return@withContext null
+            val obj = JSONObject(raw)
+            if (obj.optString("full_name").isBlank()) return@withContext null
+            SchoolIdentityResult(
+                identityNumber = obj.optString("identity_number", clean),
+                rawIdentity = obj.optString("raw_identity", clean),
+                role = obj.optString("role", "student"),
+                fullName = obj.optString("full_name"),
+                classOrSubject = obj.optString("class_or_subject"),
+                gender = obj.optString("gender")
+            )
+        } catch (_: Exception) {
+            null
+        } finally {
+            conn.disconnect()
+        }
+    }
+
+    suspend fun resolveLoginEmail(identifier: String): Pair<String, String> = withContext(Dispatchers.IO) {
+        val trimmed = identifier.trim()
+        require(trimmed.isNotBlank()) { "Masukkan NIS, NIP, atau Email." }
+        if (trimmed.contains("@")) return@withContext trimmed to ""
+        val conn = URL("$baseUrl/rest/v1/rpc/resolve_login_email").openConnection() as HttpURLConnection
+        try {
+            conn.requestMethod = "POST"
+            conn.connectTimeout = 10000
+            conn.readTimeout = 15000
+            conn.setRequestProperty("Accept", "application/json")
+            conn.setRequestProperty("Content-Type", "application/json; charset=utf-8")
+            conn.setRequestProperty("apikey", BuildConfig.SUPABASE_KEY)
+            conn.doOutput = true
+            val bytes = json("p_identifier" to trimmed).toString().toByteArray()
+            conn.setFixedLengthStreamingMode(bytes.size)
+            conn.outputStream.use { it.write(bytes) }
+            val code = conn.responseCode
+            val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+            val raw = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+            val obj = runCatching { JSONObject(raw) }.getOrDefault(JSONObject())
+            if (code !in 200..299) {
+                val msg = obj.optString("message", obj.optString("msg", "NIS / NIP belum terdaftar."))
+                throw ApiException(msg, code)
+            }
+            val resolvedEmail = obj.optString("email")
+            require(resolvedEmail.isNotBlank()) { "NIS / NIP belum terdaftar." }
+            resolvedEmail to obj.optString("role", "student")
+        } finally {
+            conn.disconnect()
+        }
     }
 
     suspend fun updatePhoto(uri: android.net.Uri) = withContext(Dispatchers.IO) {
@@ -168,12 +264,20 @@ class StudioRepository(private val context: Context) {
         request("PUT", "/profile/photo", json("photo" to Base64.encodeToString(bytes, Base64.NO_WRAP)))
     }
 
-    suspend fun login(email: String, password: String, remember: Boolean) {
-        val result = request("POST", "/auth/login", json("email" to email, "password" to password))
+    suspend fun login(identifier: String, password: String, remember: Boolean): String {
+        val (resolvedEmail, resolvedRole) = if (baseUrl.contains("supabase.co")) {
+            resolveLoginEmail(identifier)
+        } else {
+            identifier.trim() to ""
+        }
+        val result = request("POST", "/auth/login", json("email" to resolvedEmail, "password" to password))
+        val userObj = result.getJSONObject("user")
+        val finalRole = userObj.optString("role").ifBlank { resolvedRole.ifBlank { "student" } }
+        userObj.put("role", finalRole)
         sessionLock.withLock {
             cache.delete()
             token = result.getString("token")
-            state = json("user" to result.getJSONObject("user"))
+            state = json("user" to userObj)
             signedIn = true
             hasSeenOnboarding = true
             preferences.edit().apply {
@@ -181,6 +285,7 @@ class StudioRepository(private val context: Context) {
                 if (remember) putString("session", vault.encrypt(token)) else remove("session")
             }.apply()
         }
+        return finalRole
     }
 
     suspend fun logout() {
@@ -197,10 +302,25 @@ class StudioRepository(private val context: Context) {
         cache.delete()
         withContext(Dispatchers.IO) {
             File(context.cacheDir, "attachments").deleteRecursively()
+            File(context.cacheDir, "classroom_downloads").deleteRecursively()
             File(context.filesDir, "task_attachments").deleteRecursively()
             File(context.filesDir, "task_history").deleteRecursively()
         }
         Unit
+    }
+
+    fun hasNotifiedWarning(warningId: String): Boolean {
+        if (warningId.isBlank()) return true
+        val set = preferences.getStringSet("notified_warnings", emptySet()) ?: emptySet()
+        return warningId in set
+    }
+
+    fun markWarningNotified(warningId: String) {
+        if (warningId.isBlank()) return
+        val existing = (preferences.getStringSet("notified_warnings", emptySet()) ?: emptySet()).toMutableSet()
+        if (existing.add(warningId)) {
+            preferences.edit().putStringSet("notified_warnings", existing).apply()
+        }
     }
 
     private fun attachmentsDir(): File = File(context.filesDir, "task_attachments").apply { mkdirs() }
@@ -586,6 +706,7 @@ class StudioRepository(private val context: Context) {
         var outBody = body
         var pendingAttachments = emptyList<JSONObject>()
         var pendingTaskIdForAttachment = ""
+        var pendingAssignees: List<String>? = null
 
         fun collectPendingAttachments(source: JSONObject): List<JSONObject> {
             val list = mutableListOf<JSONObject>()
@@ -594,6 +715,25 @@ class StudioRepository(private val context: Context) {
             }
             source.optJSONObject("attachment")?.let { list += it }
             return list
+        }
+
+        fun extractAssignees(source: JSONObject): List<String>? {
+            if (!source.has("assigneeIds")) return null
+            val arr = source.optJSONArray("assigneeIds") ?: return emptyList()
+            return (0 until arr.length()).mapNotNull { i ->
+                arr.optString(i).trim().takeIf { it.isNotBlank() }
+            }.distinct()
+        }
+
+        fun mapReminderOffsets(source: JSONObject) {
+            if (!source.has("reminderOffsets")) return
+            val rawOff = source.remove("reminderOffsets")
+            val offStr = when (rawOff) {
+                is JSONArray -> (0 until rawOff.length()).mapNotNull { rawOff.opt(it)?.toString()?.toIntOrNull() }.joinToString(",")
+                is String -> rawOff
+                else -> ""
+            }
+            source.put("reminder_offsets", offStr)
         }
 
         if (isSupabase) {
@@ -610,7 +750,12 @@ class StudioRepository(private val context: Context) {
                             "email" to body.optString("email"),
                             "password" to body.optString("password"),
                             "email_confirm" to true,
-                            "user_metadata" to json("name" to body.optString("name"))
+                            "user_metadata" to json(
+                                "name" to body.optString("name"),
+                                "role" to body.optString("role", "student"),
+                                "identity_number" to body.optString("identityNumber"),
+                                "class_name" to body.optString("className")
+                            )
                         )
                     }
                 }
@@ -661,7 +806,12 @@ class StudioRepository(private val context: Context) {
                             val p = opt("priority")
                             put("priority", if (p == true || p == 1 || p?.toString() == "true" || p?.toString() == "1") 1 else 0)
                         }
+                        if (has("progress")) {
+                            put("progress", optInt("progress").coerceIn(0, 100))
+                        }
+                        mapReminderOffsets(this)
                         pendingAttachments = collectPendingAttachments(this)
+                        pendingAssignees = extractAssignees(this)
                         remove("attachment")
                         remove("attachments")
                         remove("assigneeIds")
@@ -675,6 +825,7 @@ class StudioRepository(private val context: Context) {
                     if (body != null) {
                         val mapped = JSONObject(body.toString())
                         pendingAttachments = collectPendingAttachments(mapped)
+                        pendingAssignees = extractAssignees(mapped)
                         if (mapped.has("subjectId")) {
                             mapped.put("subject_id", mapped.remove("subjectId"))
                         }
@@ -688,6 +839,10 @@ class StudioRepository(private val context: Context) {
                             val p = mapped.opt("priority")
                             mapped.put("priority", if (p == true || p == 1 || p?.toString() == "true" || p?.toString() == "1") 1 else 0)
                         }
+                        if (mapped.has("progress")) {
+                            mapped.put("progress", mapped.optInt("progress").coerceIn(0, 100))
+                        }
+                        mapReminderOffsets(mapped)
                         mapped.remove("attachment")
                         mapped.remove("attachments")
                         mapped.remove("assigneeIds")
@@ -844,7 +999,10 @@ class StudioRepository(private val context: Context) {
                     json(
                         "id" to userObj.optString("id"),
                         "email" to userObj.optString("email"),
-                        "name" to (meta?.optString("name") ?: userObj.optString("email").substringBefore('@'))
+                        "name" to (meta?.optString("name")?.takeIf { it.isNotBlank() } ?: userObj.optString("email").substringBefore('@')),
+                        "role" to (meta?.optString("role")?.takeIf { it.isNotBlank() } ?: "student"),
+                        "identity_number" to (meta?.optString("identity_number") ?: ""),
+                        "class_name" to (meta?.optString("class_name") ?: "")
                     )
                 } else JSONObject()
                 return@withContext json("token" to accessToken, "user" to userMapped)
@@ -853,6 +1011,9 @@ class StudioRepository(private val context: Context) {
                 val createdId = parsedResult.optString("id")
                 val regName = body?.optString("name") ?: ""
                 val regEmail = body?.optString("email") ?: ""
+                val regRole = body?.optString("role", "student")?.takeIf { it == "teacher" } ?: "student"
+                val regIdentity = body?.optString("identityNumber").orEmpty().filter { it.isDigit() }
+                val regClass = body?.optString("className").orEmpty()
                 if (createdId.isNotBlank()) {
                     try {
                         val profileConn = URL("$baseUrl/rest/v1/profiles").openConnection() as HttpURLConnection
@@ -860,8 +1021,18 @@ class StudioRepository(private val context: Context) {
                         profileConn.setRequestProperty("apikey", BuildConfig.SUPABASE_SECRET_KEY)
                         profileConn.setRequestProperty("Authorization", "Bearer ${BuildConfig.SUPABASE_SECRET_KEY}")
                         profileConn.setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                        profileConn.setRequestProperty("Prefer", "resolution=merge-duplicates")
                         profileConn.doOutput = true
-                        val pBytes = json("id" to createdId, "name" to regName, "email" to regEmail).toString().toByteArray()
+                        val pJson = json(
+                            "id" to createdId,
+                            "name" to regName,
+                            "email" to regEmail,
+                            "role" to regRole,
+                            "class_name" to regClass
+                        ).apply {
+                            if (regIdentity.isNotBlank()) put("identity_number", regIdentity)
+                        }
+                        val pBytes = pJson.toString().toByteArray()
                         profileConn.setFixedLengthStreamingMode(pBytes.size)
                         profileConn.outputStream.use { it.write(pBytes) }
                         profileConn.responseCode
@@ -887,14 +1058,303 @@ class StudioRepository(private val context: Context) {
                     logsConn.disconnect()
                 } catch (_: Exception) {}
             }
-            if (pendingAttachments.isNotEmpty()) {
-                val savedTaskId = parsedResult.optString("id").ifBlank { pendingTaskIdForAttachment }
+            val savedTaskId = parsedResult.optString("id").ifBlank { pendingTaskIdForAttachment }
+            if (pendingAttachments.isNotEmpty() && savedTaskId.isNotBlank()) {
                 persistTaskAttachments(savedTaskId, pendingAttachments)
+            }
+            if (isSupabase && pendingAssignees != null && savedTaskId.isNotBlank()) {
+                syncTaskAssignees(savedTaskId, pendingAssignees)
             }
             parsedResult
         } catch (error: ApiException) { throw error }
         catch (error: Exception) { throw ApiException(error.message ?: "Tidak dapat menghubungi server. Periksa koneksi dan alamat server, lalu coba lagi.") }
         finally { connection.disconnect() }
+    }
+
+    private fun syncTaskAssignees(taskId: String, assigneeIds: List<String>) {
+        if (taskId.isBlank() || token.isBlank()) return
+        runCatching {
+            val delConn = URL("$baseUrl/rest/v1/task_members?task_id=eq.$taskId").openConnection() as HttpURLConnection
+            delConn.requestMethod = "DELETE"
+            delConn.setRequestProperty("apikey", BuildConfig.SUPABASE_KEY)
+            delConn.setRequestProperty("Authorization", "Bearer $token")
+            delConn.responseCode
+            delConn.disconnect()
+
+            if (assigneeIds.isNotEmpty()) {
+                val arr = JSONArray()
+                assigneeIds.distinct().forEach { uid ->
+                    arr.put(json("task_id" to taskId, "user_id" to uid))
+                }
+                val insConn = URL("$baseUrl/rest/v1/task_members").openConnection() as HttpURLConnection
+                insConn.requestMethod = "POST"
+                insConn.setRequestProperty("apikey", BuildConfig.SUPABASE_KEY)
+                insConn.setRequestProperty("Authorization", "Bearer $token")
+                insConn.setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                insConn.setRequestProperty("Prefer", "resolution=ignore-duplicates")
+                insConn.doOutput = true
+                val bytes = arr.toString().toByteArray()
+                insConn.setFixedLengthStreamingMode(bytes.size)
+                insConn.outputStream.use { it.write(bytes) }
+                insConn.responseCode
+                insConn.disconnect()
+            }
+        }
+    }
+
+    suspend fun syncSchoolSchedule(): Int = withContext(Dispatchers.IO) {
+        val res = request("POST", "/rest/v1/rpc/sync_school_schedule", JSONObject())
+        res.optInt("inserted", 0)
+    }
+
+    suspend fun sendTaskWarning(
+        taskId: String,
+        groupId: String,
+        targetUserIds: List<String>,
+        message: String
+    ) = withContext(Dispatchers.IO) {
+        val uid = currentUid()
+        require(uid.isNotBlank() && taskId.isNotBlank() && groupId.isNotBlank()) { "Data peringatan tidak lengkap." }
+        val cleanTargets = targetUserIds.distinct().filter { it.isNotBlank() }
+        require(cleanTargets.isNotEmpty()) { "Pilih minimal satu anggota yang ditugaskan." }
+        require(message.isNotBlank()) { "Pesan peringatan wajib diisi." }
+        val arr = JSONArray()
+        cleanTargets.forEach { tid ->
+            arr.put(
+                json(
+                    "task_id" to taskId,
+                    "group_id" to groupId,
+                    "sender_id" to uid,
+                    "target_user_id" to tid,
+                    "message" to message.trim()
+                )
+            )
+        }
+        val conn = URL("$baseUrl/rest/v1/task_warnings").openConnection() as HttpURLConnection
+        try {
+            conn.requestMethod = "POST"
+            conn.connectTimeout = 15000
+            conn.readTimeout = 20000
+            conn.setRequestProperty("Accept", "application/json")
+            conn.setRequestProperty("Content-Type", "application/json; charset=utf-8")
+            conn.setRequestProperty("apikey", BuildConfig.SUPABASE_KEY)
+            conn.setRequestProperty("Authorization", "Bearer $token")
+            conn.doOutput = true
+            val bytes = arr.toString().toByteArray()
+            conn.setFixedLengthStreamingMode(bytes.size)
+            conn.outputStream.use { it.write(bytes) }
+            val status = conn.responseCode
+            if (status !in 200..299) {
+                val err = conn.errorStream?.bufferedReader()?.use { it.readText() }.orEmpty()
+                val msg = runCatching { JSONObject(err).optString("message") }.getOrDefault("").ifBlank { "Gagal mengirim peringatan ($status)." }
+                throw ApiException(msg, status)
+            }
+        } finally {
+            conn.disconnect()
+        }
+    }
+
+    suspend fun markWarningRead(warningId: String) = withContext(Dispatchers.IO) {
+        if (warningId.isBlank() || token.isBlank()) return@withContext
+        runCatching {
+            val conn = URL("$baseUrl/rest/v1/task_warnings?id=eq.$warningId").openConnection() as HttpURLConnection
+            conn.requestMethod = "PATCH"
+            conn.setRequestProperty("apikey", BuildConfig.SUPABASE_KEY)
+            conn.setRequestProperty("Authorization", "Bearer $token")
+            conn.setRequestProperty("Content-Type", "application/json; charset=utf-8")
+            conn.doOutput = true
+            val nowIso = java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", java.util.Locale.US).apply {
+                timeZone = java.util.TimeZone.getTimeZone("UTC")
+            }.format(java.util.Date())
+            val bytes = json("read_at" to nowIso).toString().toByteArray()
+            conn.setFixedLengthStreamingMode(bytes.size)
+            conn.outputStream.use { it.write(bytes) }
+            conn.responseCode
+            conn.disconnect()
+        }
+    }
+
+    suspend fun uploadClassroomFile(
+        uri: android.net.Uri,
+        folder: String,
+        maxBytes: Long = 25L * 1024 * 1024
+    ): JSONObject = withContext(Dispatchers.IO) {
+        val (origName, mime, totalBytes) = validateAnySubmissionFile(context, uri, maxBytes)
+        val safeName = origName.replace(Regex("[^A-Za-z0-9._-]"), "_").ifBlank { "file" }
+        val cleanFolder = folder.trim('/').replace(Regex("[^A-Za-z0-9_/-]"), "_")
+        val objectPath = "$cleanFolder/${System.currentTimeMillis()}_${java.util.UUID.randomUUID().toString().take(8)}_$safeName"
+        val conn = URL("$baseUrl/storage/v1/object/classroom_files/$objectPath").openConnection() as HttpURLConnection
+        try {
+            conn.requestMethod = "POST"
+            conn.connectTimeout = 20000
+            conn.readTimeout = 120000
+            conn.setRequestProperty("apikey", BuildConfig.SUPABASE_KEY)
+            conn.setRequestProperty("Authorization", "Bearer $token")
+            conn.setRequestProperty("Content-Type", mime)
+            conn.setRequestProperty("x-upsert", "true")
+            conn.doOutput = true
+            conn.setChunkedStreamingMode(64 * 1024)
+            context.contentResolver.openInputStream(uri)?.use { input ->
+                conn.outputStream.use { output ->
+                    val buf = ByteArray(16384)
+                    var read = input.read(buf)
+                    while (read != -1) {
+                        output.write(buf, 0, read)
+                        read = input.read(buf)
+                    }
+                }
+            } ?: throw IllegalArgumentException("File tidak dapat dibuka untuk diunggah.")
+            val status = conn.responseCode
+            if (status !in 200..299) {
+                val err = conn.errorStream?.bufferedReader()?.use { it.readText() }.orEmpty()
+                val msg = runCatching { JSONObject(err).optString("message") }.getOrDefault("").ifBlank { "Gagal mengunggah file ($status)." }
+                throw ApiException(msg, status)
+            }
+            json(
+                "name" to origName,
+                "url" to "$baseUrl/storage/v1/object/public/classroom_files/$objectPath",
+                "mime" to mime,
+                "size" to totalBytes
+            )
+        } finally {
+            conn.disconnect()
+        }
+    }
+
+    suspend fun downloadRemoteFile(url: String, fileName: String, mime: String): Pair<File, String> = withContext(Dispatchers.IO) {
+        val dir = File(context.cacheDir, "classroom_downloads").apply { mkdirs() }
+        val safeName = fileName.replace(Regex("[^A-Za-z0-9._-]"), "_").ifBlank { "lampiran" }
+        val target = File(dir, "${url.hashCode().and(0x7fffffff)}_$safeName")
+        val conn = URL(url).openConnection() as HttpURLConnection
+        try {
+            conn.connectTimeout = 15000
+            conn.readTimeout = 60000
+            if (url.startsWith(baseUrl) && token.isNotBlank()) {
+                conn.setRequestProperty("apikey", BuildConfig.SUPABASE_KEY)
+                conn.setRequestProperty("Authorization", "Bearer $token")
+            }
+            val code = conn.responseCode
+            if (code !in 200..299) throw ApiException("Gagal mengunduh file ($code).", code)
+            conn.inputStream.use { input ->
+                target.outputStream().use { output ->
+                    val buf = ByteArray(16384)
+                    var read = input.read(buf)
+                    while (read != -1) {
+                        output.write(buf, 0, read)
+                        read = input.read(buf)
+                    }
+                }
+            }
+        } finally {
+            conn.disconnect()
+        }
+        val finalMime = mime.takeIf { it.isNotBlank() && it != "application/octet-stream" }
+            ?: mimeForExt(fileName.substringAfterLast('.', ""))
+        target to finalMime
+    }
+
+    suspend fun createClassroom(name: String, subjectName: String, description: String): JSONObject {
+        val uid = currentUid()
+        require(uid.isNotBlank()) { "Akun tidak valid." }
+        require(name.isNotBlank()) { "Nama kelas wajib diisi." }
+        return request(
+            "POST",
+            "/rest/v1/classrooms",
+            json(
+                "teacher_id" to uid,
+                "name" to name.trim(),
+                "subject_name" to subjectName.trim(),
+                "description" to description.trim(),
+                "invite_code" to "CLS" + generateInviteCode().take(6)
+            )
+        )
+    }
+
+    suspend fun deleteClassroom(classroomId: String) {
+        request("DELETE", "/rest/v1/classrooms?id=eq.$classroomId")
+    }
+
+    suspend fun joinClassroom(codeOrLink: String): JSONObject {
+        require(codeOrLink.isNotBlank()) { "Masukkan kode atau link kelas." }
+        return request("POST", "/rest/v1/rpc/join_classroom_by_code", json("p_code" to codeOrLink.trim()))
+    }
+
+    suspend fun createClassroomTask(
+        classroomId: String,
+        title: String,
+        description: String,
+        notes: String,
+        deadline: String,
+        reminderOffsets: List<Int>,
+        attachments: List<JSONObject>
+    ): JSONObject {
+        val uid = currentUid()
+        require(uid.isNotBlank() && classroomId.isNotBlank()) { "Data kelas tidak lengkap." }
+        require(title.isNotBlank()) { "Judul tugas kelas wajib diisi." }
+        val normalizedDeadline = com.jadwalstudio.app.utils.TaskDateUtils.normalizeDeadline(deadline)
+        require(normalizedDeadline.isNotBlank()) { "Deadline wajib diisi." }
+        val attArray = JSONArray().apply { attachments.forEach { put(it) } }
+        return request(
+            "POST",
+            "/rest/v1/classroom_tasks",
+            json(
+                "classroom_id" to classroomId,
+                "created_by" to uid,
+                "title" to title.trim(),
+                "description" to description.trim(),
+                "notes" to notes.trim(),
+                "deadline" to normalizedDeadline,
+                "reminder_offsets" to com.jadwalstudio.app.utils.TaskProgressUtils.formatReminderOffsets(reminderOffsets),
+                "attachments" to attArray
+            )
+        )
+    }
+
+    suspend fun deleteClassroomTask(taskId: String) {
+        request("DELETE", "/rest/v1/classroom_tasks?id=eq.$taskId")
+    }
+
+    suspend fun submitClassroomTask(
+        classroomTaskId: String,
+        submissionName: String,
+        notes: String,
+        uploadedFile: JSONObject,
+        isEdit: Boolean
+    ): JSONObject {
+        val uid = currentUid()
+        require(uid.isNotBlank()) { "Akun tidak valid." }
+        require(submissionName.isNotBlank()) { "Nama pengumpulan tugas wajib diisi." }
+        val fileUrl = uploadedFile.optString("url")
+        require(fileUrl.isNotBlank()) { "Pilih file tugas untuk diunggah." }
+        return if (isEdit) {
+            request(
+                "PATCH",
+                "/rest/v1/classroom_submissions?classroom_task_id=eq.$classroomTaskId&student_id=eq.$uid",
+                json(
+                    "submission_name" to submissionName.trim(),
+                    "notes" to notes.trim(),
+                    "file_name" to uploadedFile.optString("name", "tugas"),
+                    "file_url" to fileUrl,
+                    "file_mime" to uploadedFile.optString("mime", "application/octet-stream"),
+                    "file_size" to uploadedFile.optLong("size", 0L)
+                )
+            )
+        } else {
+            request(
+                "POST",
+                "/rest/v1/classroom_submissions",
+                json(
+                    "classroom_task_id" to classroomTaskId,
+                    "student_id" to uid,
+                    "submission_name" to submissionName.trim(),
+                    "notes" to notes.trim(),
+                    "file_name" to uploadedFile.optString("name", "tugas"),
+                    "file_url" to fileUrl,
+                    "file_mime" to uploadedFile.optString("mime", "application/octet-stream"),
+                    "file_size" to uploadedFile.optLong("size", 0L)
+                )
+            )
+        }
     }
 
     suspend fun attachment(uri: String, suppliedName: String?): JSONObject = withContext(Dispatchers.IO) {

@@ -56,6 +56,7 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import com.jadwalstudio.app.utils.TaskDateUtils
+import com.jadwalstudio.app.utils.TaskProgressUtils
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -76,7 +77,8 @@ data class GroupTaskItem(
     val id: String = java.util.UUID.randomUUID().toString(),
     val title: String,
     val dueText: String,
-    val status: String = "Progress"
+    val status: String = "Progress",
+    val progress: Int = if (status.equals("Done", true) || status.equals("Selesai", true)) 100 else 0
 )
 
 val defaultGroupTasks = emptyList<GroupTaskItem>()
@@ -335,21 +337,44 @@ fun GroupDetailScreen(
                                             color = Color(0xFF2D312E)
                                         )
                                         Spacer(modifier = Modifier.height(3.dp))
-                                        val groupTaskDone = task.status.equals("Done", ignoreCase = true) || task.status.equals("Selesai", ignoreCase = true)
+                                        val groupTaskDone = task.progress >= 100 || task.status.equals("Done", ignoreCase = true) || task.status.equals("Selesai", ignoreCase = true)
                                         Text(
                                             text = "Deadline: ${com.jadwalstudio.app.utils.TaskDateUtils.formatDeadlineBadge(task.dueText, groupTaskDone)}",
                                             fontSize = 11.sp,
                                             color = if (com.jadwalstudio.app.utils.TaskDateUtils.isOverdue(task.dueText, groupTaskDone)) Color(0xFFD9534F) else Color(0xFF888888)
                                         )
+                                        Spacer(modifier = Modifier.height(6.dp))
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            androidx.compose.material3.LinearProgressIndicator(
+                                                progress = { task.progress.coerceIn(0, 100) / 100f },
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .height(6.dp)
+                                                    .clip(RoundedCornerShape(3.dp)),
+                                                color = Color(0xFF4F7366),
+                                                trackColor = Color(0xFFEDE8DF)
+                                            )
+                                            Text(
+                                                text = "${task.progress}%",
+                                                fontSize = 10.5.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = Color(0xFF2E4841)
+                                            )
+                                        }
                                     }
 
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    val progLabel = TaskProgressUtils.statusLabelForProgress(task.progress)
                                     Surface(
                                         shape = RoundedCornerShape(12.dp),
-                                        color = if (task.status == "Done") Color(0xFFCEE7D0) else Color(0xFFF4E3BA)
+                                        color = if (task.progress >= 100) Color(0xFFCEE7D0) else if (task.progress > 0) Color(0xFFFCEFD2) else Color(0xFFEDE8DF)
                                     ) {
                                         Text(
-                                            text = task.status,
-                                            color = if (task.status == "Done") Color(0xFF3F6B43) else Color(0xFF8C6B1C),
+                                            text = progLabel,
+                                            color = if (task.progress >= 100) Color(0xFF3F6B43) else if (task.progress > 0) Color(0xFF8C6B1C) else Color(0xFF5C5648),
                                             fontSize = 11.sp,
                                             fontWeight = FontWeight.Bold,
                                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
@@ -963,6 +988,7 @@ data class GroupTaskDetailItem(
     val subject: String,
     val date: String,
     val status: String, // "On Progress", "Selesai", "Belum Dimulai"
+    val progress: Int = if (status.equals("Done", true) || status.equals("Selesai", true)) 100 else 0,
     val members: List<String> = listOf("A", "Y", "D"),
     val extraMembersCount: Int = 2
 )
@@ -1240,7 +1266,7 @@ private fun GroupTaskCard(task: GroupTaskDetailItem, onClick: () -> Unit = {}) {
                         modifier = Modifier.size(13.dp)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
-                    val isDoneItem = task.status.equals("Selesai", ignoreCase = true) || task.status.equals("Done", ignoreCase = true)
+                    val isDoneItem = task.progress >= 100 || task.status.equals("Selesai", ignoreCase = true) || task.status.equals("Done", ignoreCase = true)
                     val displayText = TaskDateUtils.formatDeadlineBadge(task.date, isDoneItem)
                     val isUrgentColor = TaskDateUtils.isOverdue(task.date, isDoneItem) || (!isDoneItem && TaskDateUtils.getDaysRemaining(task.date) <= 1)
                     Text(
@@ -1248,6 +1274,27 @@ private fun GroupTaskCard(task: GroupTaskDetailItem, onClick: () -> Unit = {}) {
                         fontSize = 11.5.sp,
                         color = if (isUrgentColor) Color(0xFFD9534F) else Color(0xFF7A8680),
                         fontWeight = if (isUrgentColor) FontWeight.SemiBold else FontWeight.Normal
+                    )
+                }
+                Spacer(modifier = Modifier.height(6.dp))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    androidx.compose.material3.LinearProgressIndicator(
+                        progress = { task.progress.coerceIn(0, 100) / 100f },
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(6.dp)
+                            .clip(RoundedCornerShape(3.dp)),
+                        color = Color(0xFF4F7366),
+                        trackColor = Color(0xFFEDE8DF)
+                    )
+                    Text(
+                        text = "${task.progress}%",
+                        fontSize = 10.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFF2E4841)
                     )
                 }
             }
@@ -1259,24 +1306,23 @@ private fun GroupTaskCard(task: GroupTaskDetailItem, onClick: () -> Unit = {}) {
                 horizontalAlignment = Alignment.End,
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                // Status Badge
-                val isDoneStatus = task.status.equals("Selesai", ignoreCase = true) || task.status.equals("Done", ignoreCase = true)
+                // Status Badge sesuai progress bar (0% Belum dikerjakan, 1-99% In Progress, 100% Selesai)
                 val (badgeBg, badgeTextColor) = when {
-                    isDoneStatus -> Pair(Color(0xFFCEE7D0), Color(0xFF3F6B43))
-                    task.status.equals("On Progress", ignoreCase = true) || task.status.equals("In Progress", ignoreCase = true) || task.status.equals("Review", ignoreCase = true) ->
-                        Pair(Color(0xFFFCEFD2), Color(0xFF9E7019))
+                    task.progress >= 100 -> Pair(Color(0xFFCEE7D0), Color(0xFF3F6B43))
+                    task.progress > 0 -> Pair(Color(0xFFFCEFD2), Color(0xFF9E7019))
                     else -> Pair(Color(0xFFE8E8E8), Color(0xFF666666))
                 }
+                val progText = TaskProgressUtils.statusLabelForProgress(task.progress)
                 Surface(
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(8.dp),
                     color = badgeBg
                 ) {
                     Text(
-                        text = task.status,
-                        color = badgeTextColor,
+                        text = progText,
                         fontSize = 10.5.sp,
                         fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                        color = badgeTextColor,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                     )
                 }
 

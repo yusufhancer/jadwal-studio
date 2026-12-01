@@ -160,4 +160,72 @@ class ReminderPlannerTest {
         assertEquals(AlertSeverity.URGENT, alerts[1].severity)
         assertEquals(AlertSeverity.UPCOMING, alerts[2].severity)
     }
+
+    @Test
+    fun supportsCustomReminderOffsetsOnTasksAndEventsAndPrioritizesWarnings() {
+        val now = calMillis(2026, Calendar.DECEMBER, 1, 8, 0)
+        val task = SubjectTaskItem(
+            id = "custom-1",
+            title = "Tugas Dengan 1 Minggu + 2 Jam",
+            isUrgent = false,
+            isGroup = false,
+            subject = "Matematika",
+            due = "2026-12-10 15:00",
+            completed = false,
+            reminderOffsetsMinutes = listOf(10080, 120)
+        )
+        val event = CalendarEventItem(
+            id = "ev-custom",
+            title = "Ujian Praktik",
+            eventDate = "2026-12-12",
+            startTime = "08:00",
+            reminderOffsetsMinutes = listOf(10080, 1440)
+        )
+        val planned = ReminderPlanner.buildPlannedReminders(
+            tasks = listOf(task),
+            schedules = emptyList(),
+            events = listOf(event),
+            prefs = ReminderPreferences(),
+            nowMillis = now
+        )
+        val taskTriggers = planned.filter { it.targetTaskId == "custom-1" }.map { it.triggerAtMillis }
+        assertEquals(
+            listOf(
+                calMillis(2026, Calendar.DECEMBER, 3, 15, 0),
+                calMillis(2026, Calendar.DECEMBER, 10, 13, 0),
+                calMillis(2026, Calendar.DECEMBER, 10, 15, 0)
+            ),
+            taskTriggers
+        )
+        val eventTriggers = planned.filter { it.category == ReminderCategory.EVENT }.map { it.triggerAtMillis }
+        assertEquals(
+            listOf(
+                calMillis(2026, Calendar.DECEMBER, 5, 8, 0),
+                calMillis(2026, Calendar.DECEMBER, 11, 8, 0)
+            ),
+            eventTriggers
+        )
+
+        val warning = TaskWarningAlert(
+            id = "w-1",
+            taskId = "custom-1",
+            taskTitle = "Tugas Kelompok",
+            groupName = "Tim PPLG",
+            senderName = "Ketua Tim",
+            targetUserId = "u1",
+            message = "Tolong segera update progres",
+            createdAt = "2026-12-01T08:00:00Z"
+        )
+        val alerts = ReminderPlanner.buildInAppAlerts(
+            tasks = listOf(task.copy(due = "2026-12-01 10:00")),
+            schedules = emptyList(),
+            events = emptyList(),
+            prefs = ReminderPreferences(),
+            nowMillis = now,
+            warnings = listOf(warning),
+            currentUserId = "u1"
+        )
+        assertEquals(ReminderCategory.WARNING, alerts.first().category)
+        assertEquals("PERINGATAN", alerts.first().badgeText)
+    }
 }

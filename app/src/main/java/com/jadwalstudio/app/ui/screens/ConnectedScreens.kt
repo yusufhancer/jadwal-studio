@@ -26,7 +26,10 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.*
+import com.jadwalstudio.app.ui.components.ReminderPickerField
+import com.jadwalstudio.app.utils.TaskProgressUtils
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -421,7 +424,11 @@ fun ConnectedGroupDetail(group: JSONObject, tasks: List<JSONObject>, userId: Str
     val owner = group.items("members").firstOrNull { it.optString("id") == group.optString("owner_id") }
     GroupDetailScreen(
         groupName = group.optString("name", "Kelompok"),
-        tasks = tasks.map { GroupTaskItem(it.optString("id"), it.optString("title"), it.optString("deadline"), it.optString("status")) },
+        tasks = tasks.map {
+            val statusStr = it.optString("status")
+            val prog = it.optInt("progress", if (statusStr == "Done") 100 else 0)
+            GroupTaskItem(it.optString("id"), it.optString("title"), it.optString("deadline"), statusStr, prog)
+        },
         onNavigateBack = onBack, onNavigateToAllGroupTasks = onAllTasks, onNavigateToMembers = onMembers, onNavigateToInviteLink = onInvite,
         onNavigateToLogs = onLogs, onNavigateToTransferOwnership = onTransferOwnership,
         onNavigateToDashboard = onDashboard, onNavigateToTasks = onTasks,
@@ -659,13 +666,23 @@ fun ConnectedTaskEditor(task: JSONObject, group: JSONObject?, userId: String, on
                         onDeleteLocalAttachment: ((String) -> Unit)? = null,
                         historyEntries: List<TaskHistoryEntry> = emptyList(),
                         onAddHistory: ((String, String) -> Unit)? = null,
-                        onDeleteHistory: ((String) -> Unit)? = null) {
+                        onDeleteHistory: ((String) -> Unit)? = null,
+                        taskWarnings: List<JSONObject> = emptyList(),
+                        onSendWarning: ((targetUserIds: List<String>, message: String) -> Unit)? = null) {
     val taskIdKey = task.optString("id")
     var status by rememberSaveable(taskIdKey) { mutableStateOf(task.optString("status", "To Do").ifBlank { "To Do" }) }
+    var progress by rememberSaveable(taskIdKey) {
+        val rawProg = task.optInt("progress", if (task.optString("status") == "Done") 100 else 0)
+        mutableIntStateOf(TaskProgressUtils.clampProgress(rawProg))
+    }
     var deadline by rememberSaveable(taskIdKey) { mutableStateOf(task.optString("deadline")) }
+    var reminderOffsets by remember(taskIdKey) {
+        mutableStateOf(TaskProgressUtils.parseReminderOffsets(task.optString("reminder_offsets")))
+    }
     var description by rememberSaveable(taskIdKey) { mutableStateOf(task.optString("description")) }
     var notes by rememberSaveable(taskIdKey) { mutableStateOf(task.optString("notes")) }
-    val initialAssignees = task.strings("assigneeIds").ifEmpty {
+    val savedAssignees = task.strings("assigneeIds")
+    val initialAssignees = savedAssignees.ifEmpty {
         if (userId.isNotBlank()) listOf(userId) else emptyList()
     }
     var assignees by rememberSaveable(taskIdKey) { mutableStateOf(initialAssignees) }
@@ -673,30 +690,33 @@ fun ConnectedTaskEditor(task: JSONObject, group: JSONObject?, userId: String, on
     var checkingAttachment by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
     var showAddHistoryDialog by remember { mutableStateOf(false) }
+    var showWarnDialog by remember { mutableStateOf(false) }
     val createdBy = task.optString("created_by")
     val isGroupOwner = group != null && group.optString("owner_id") == userId
-    val isGroupMember = group != null && group.items("members").any { it.optString("id") == userId }
-    // Ketua Kelompok (Owner) memegang wewenang penuh: hapus tugas, ubah instruksi utama, & bagi tugas anggota.
+    val isAssignee = userId.isNotBlank() && userId in savedAssignees
+    // Ketua Kelompok (Owner) memegang kendali metadata, deadline, pembagian tugas, hapus & kirim warn.
     val canManageTask = if (group == null) {
         createdBy.isBlank() || createdBy == userId
     } else {
         isGroupOwner
     }
-    // Anggota (Member) tetap dapat memperbarui status pengerjaan, catatan progres, lampiran, dan history.
-    val canEdit = if (group == null) {
+    // Sesuai revisi: HANYA anggota yang ditugaskan yang bisa mengubah progres bar & mengunggah dokumentasi.
+    val canEditProgressAndDocs = if (group == null) {
         canManageTask
     } else {
-        isGroupOwner || isGroupMember || createdBy == userId
+        isAssignee
     }
+    val effectiveDone = if (group != null) progress == 100 else status == "Done"
     val deadlineText = com.jadwalstudio.app.utils.TaskDateUtils.formatDeadlineBadge(
         deadline,
-        completed = status == "Done"
+        completed = effectiveDone
     )
     val isDeadlineOverdue = com.jadwalstudio.app.utils.TaskDateUtils.isOverdue(
         deadline,
-        completed = status == "Done"
+        completed = effectiveDone
     )
-    val canSave = (group == null || assignees.isNotEmpty() || group.items("members").isEmpty()) && !checkingAttachment
+    val canSave = (group == null || assignees.isNotEmpty() || group.items("members").isEmpty()) &&
+        !checkingAttachment && (canManageTask || canEditProgressAndDocs)
 
     Box(
         modifier = Modifier
@@ -818,6 +838,43 @@ fun ConnectedTaskEditor(task: JSONObject, group: JSONObject?, userId: String, on
                 }
             }
 
+            if (taskWarnings.isNotEmpty()) {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp),
+                    color = Color(0xFFFDECEC),
+                    border = BorderStroke(1.dp, Color(0xFFF5B7B1))
+                ) {
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = Icons.Default.Warning,
+                                contentDescription = null,
+                                tint = Color(0xFFB91C1C),
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = "Peringatan Ketua Kelompok (${taskWarnings.size})",
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFFB91C1C)
+                            )
+                        }
+                        taskWarnings.take(3).forEach { w ->
+                            Text(
+                                text = "• ${w.optString("sender_name", "Ketua")}: ${w.optString("message")}",
+                                fontSize = 12.sp,
+                                color = Color(0xFF7F1D1D)
+                            )
+                        }
+                    }
+                }
+            }
+
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(18.dp),
@@ -825,37 +882,88 @@ fun ConnectedTaskEditor(task: JSONObject, group: JSONObject?, userId: String, on
                 border = BorderStroke(1.dp, Color(0xFFE5E0D3))
             ) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(
-                        text = "Status Pengerjaan",
-                        fontSize = 13.5.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color(0xFF2E4841)
-                    )
-                    val statusOptions = listOf("To Do", "In Progress", "Review", "Done")
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        statusOptions.forEach { option ->
-                            val selected = status == option
-                            Surface(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(38.dp)
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .let { m -> if (canEdit) m.clickable { status = option } else m },
-                                color = if (selected) Color(0xFF4F7366) else Color(0xFFF5F3ED),
-                                shape = RoundedCornerShape(10.dp),
-                                border = BorderStroke(1.dp, if (selected) Color(0xFF4F7366) else Color(0xFFE5E0D3))
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Text(
-                                        text = option,
-                                        fontSize = 11.5.sp,
-                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                        color = if (selected) Color.White else Color(0xFF444444),
-                                        maxLines = 1
-                                    )
+                    if (group != null) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Progres Pengerjaan",
+                                fontSize = 13.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFF2E4841)
+                            )
+                            val progLabel = TaskProgressUtils.statusLabelForProgress(progress)
+                            val (pillBg, pillFg) = when {
+                                progress == 100 -> Color(0xFFCEE7D0) to Color(0xFF2E5C34)
+                                progress > 0 -> Color(0xFFFCEFD2) to Color(0xFF9E7019)
+                                else -> Color(0xFFF0ECE5) to Color(0xFF5C5648)
+                            }
+                            Surface(color = pillBg, shape = RoundedCornerShape(8.dp)) {
+                                Text(
+                                    text = "$progress% • $progLabel",
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = pillFg,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                )
+                            }
+                        }
+                        Slider(
+                            value = progress.toFloat(),
+                            onValueChange = { if (canEditProgressAndDocs) progress = it.toInt().coerceIn(0, 100) },
+                            valueRange = 0f..100f,
+                            enabled = canEditProgressAndDocs,
+                            colors = SliderDefaults.colors(
+                                thumbColor = Color(0xFF4F7366),
+                                activeTrackColor = Color(0xFF4F7366),
+                                inactiveTrackColor = Color(0xFFE5E0D3),
+                                disabledThumbColor = Color(0xFF9EABA4),
+                                disabledActiveTrackColor = Color(0xFF9EABA4)
+                            ),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        if (!canEditProgressAndDocs) {
+                            Text(
+                                text = "Hanya anggota yang ditugaskan pada tugas ini yang dapat menggeser progres bar atau mengunggah dokumentasi.",
+                                fontSize = 11.5.sp,
+                                color = Color(0xFF7A8680)
+                            )
+                        }
+                    } else {
+                        Text(
+                            text = "Status Pengerjaan",
+                            fontSize = 13.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFF2E4841)
+                        )
+                        val statusOptions = listOf("To Do", "In Progress", "Review", "Done")
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            statusOptions.forEach { option ->
+                                val selected = status == option
+                                Surface(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(38.dp)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .let { m -> if (canManageTask) m.clickable { status = option } else m },
+                                    color = if (selected) Color(0xFF4F7366) else Color(0xFFF5F3ED),
+                                    shape = RoundedCornerShape(10.dp),
+                                    border = BorderStroke(1.dp, if (selected) Color(0xFF4F7366) else Color(0xFFE5E0D3))
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Text(
+                                            text = option,
+                                            fontSize = 11.5.sp,
+                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                            color = if (selected) Color.White else Color(0xFF444444),
+                                            maxLines = 1
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -879,7 +987,7 @@ fun ConnectedTaskEditor(task: JSONObject, group: JSONObject?, userId: String, on
                         onValueChange = { notes = it },
                         label = { Text("Catatan / Tautan (URL)") },
                         placeholder = { Text("Tulis catatan atau tempel link Google Drive/dokumen") },
-                        readOnly = !canEdit,
+                        readOnly = !canEditProgressAndDocs,
                         modifier = Modifier.fillMaxWidth(),
                         minLines = 2,
                         shape = RoundedCornerShape(12.dp),
@@ -892,6 +1000,11 @@ fun ConnectedTaskEditor(task: JSONObject, group: JSONObject?, userId: String, on
                         TaskDeadlinePickerField(
                             deadline = deadline,
                             onDeadlineChange = { deadline = it }
+                        )
+                        ReminderPickerField(
+                            selectedOffsetsMinutes = reminderOffsets,
+                            onOffsetsChange = { reminderOffsets = it },
+                            title = "Ingatkan Saya Dalam..."
                         )
                     }
                 }
@@ -922,16 +1035,30 @@ fun ConnectedTaskEditor(task: JSONObject, group: JSONObject?, userId: String, on
                                 Text(member.optString("name", "Anggota"), modifier = Modifier.weight(1f), color = Color(0xFF2D312E))
                             }
                         }
+                        if (isGroupOwner && onSendWarning != null && savedAssignees.isNotEmpty()) {
+                            Spacer(Modifier.height(10.dp))
+                            OutlinedButton(
+                                onClick = { showWarnDialog = true },
+                                modifier = Modifier.fillMaxWidth().height(42.dp),
+                                shape = RoundedCornerShape(12.dp),
+                                border = BorderStroke(1.dp, Color(0xFFD9534F)),
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFD9534F))
+                            ) {
+                                Icon(Icons.Default.Warning, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("Kirim Peringatan (Warn) ke Anggota", fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
                     }
                 }
             }
 
-            if (historyEntries.isNotEmpty() || (canEdit && onAddHistory != null)) {
+            if (historyEntries.isNotEmpty() || (canEditProgressAndDocs && onAddHistory != null)) {
                 TaskTrackHistoryCard(
                     entries = historyEntries,
-                    canEdit = canEdit && onAddHistory != null,
+                    canEdit = canEditProgressAndDocs && onAddHistory != null,
                     onClickUpdate = { showAddHistoryDialog = true },
-                    onDeleteEntry = if (canEdit && onDeleteHistory != null) onDeleteHistory else null
+                    onDeleteEntry = if (canEditProgressAndDocs && onDeleteHistory != null) onDeleteHistory else null
                 )
             }
 
@@ -996,7 +1123,7 @@ fun ConnectedTaskEditor(task: JSONObject, group: JSONObject?, userId: String, on
                                 Icon(Icons.Default.Visibility, contentDescription = null, tint = Color(0xFF4F7366), modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(4.dp))
                                 Text("Pratinjau", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFF4F7366))
-                                if (canEdit && onDeleteLocalAttachment != null && localAttId.isNotBlank()) {
+                                if (canEditProgressAndDocs && onDeleteLocalAttachment != null && localAttId.isNotBlank()) {
                                     Spacer(Modifier.width(8.dp))
                                     IconButton(
                                         onClick = { onDeleteLocalAttachment(localAttId) },
@@ -1015,7 +1142,7 @@ fun ConnectedTaskEditor(task: JSONObject, group: JSONObject?, userId: String, on
                     }
                 }
             }
-            if (canEdit) {
+            if (canEditProgressAndDocs) {
                 TaskAttachmentPicker(
                     attachments = queuedAttachments,
                     onChecking = { checkingAttachment = it },
@@ -1030,18 +1157,38 @@ fun ConnectedTaskEditor(task: JSONObject, group: JSONObject?, userId: String, on
                         { item -> onPreviewAttachment(item.name, item.sizeBytes, item.uri) }
                     } else null
                 )
+            }
+            if (canManageTask || canEditProgressAndDocs) {
                 Button(
                     onClick = {
-                        val normalizedDeadline = if (canManageTask && deadline.isNotBlank()) {
-                            runCatching { com.jadwalstudio.app.utils.TaskDateUtils.normalizeDeadline(deadline) }.getOrNull()
-                        } else null
-                        val payload = json("status" to status, "description" to description, "notes" to notes, "assigneeIds" to assignees.toList()).apply {
-                            if (!normalizedDeadline.isNullOrBlank()) put("deadline", normalizedDeadline)
-                        }
-                        if (onSaveMulti != null) {
-                            onSaveMulti(payload, queuedAttachments)
+                        val payload = JSONObject()
+                        if (group != null) {
+                            if (canEditProgressAndDocs) {
+                                payload.put("progress", progress)
+                                payload.put("status", TaskProgressUtils.dbStatusForProgress(progress))
+                                payload.put("notes", notes)
+                            }
                         } else {
-                            val first = queuedAttachments.firstOrNull()
+                            payload.put("status", status)
+                            payload.put("progress", if (status == "Done") 100 else if (status == "To Do") 0 else 50)
+                            payload.put("notes", notes)
+                        }
+                        if (canManageTask) {
+                            val normalizedDeadline = if (deadline.isNotBlank()) {
+                                runCatching { com.jadwalstudio.app.utils.TaskDateUtils.normalizeDeadline(deadline) }.getOrNull()
+                            } else null
+                            payload.put("description", description)
+                            payload.put("reminderOffsets", TaskProgressUtils.formatReminderOffsets(reminderOffsets))
+                            if (group != null) {
+                                payload.put("assigneeIds", org.json.JSONArray(assignees.toList()))
+                            }
+                            if (!normalizedDeadline.isNullOrBlank()) payload.put("deadline", normalizedDeadline)
+                        }
+                        val docsToUpload = if (canEditProgressAndDocs) queuedAttachments else emptyList()
+                        if (onSaveMulti != null) {
+                            onSaveMulti(payload, docsToUpload)
+                        } else {
+                            val first = docsToUpload.firstOrNull()
                             onSave(payload, first?.uri, first?.name)
                         }
                     },
@@ -1057,7 +1204,7 @@ fun ConnectedTaskEditor(task: JSONObject, group: JSONObject?, userId: String, on
                 }
             } else {
                 Text(
-                    text = "Kamu dapat melihat tugas ini. Perubahan tersedia untuk owner, pembuat, atau anggota yang ditugaskan.",
+                    text = "Mode Lihat Saja. Progres bar dan unggah dokumentasi hanya tersedia untuk anggota yang ditugaskan.",
                     fontSize = 12.5.sp,
                     color = Color(0xFF5C5648)
                 )
@@ -1068,6 +1215,45 @@ fun ConnectedTaskEditor(task: JSONObject, group: JSONObject?, userId: String, on
         text = { Text("Tugas dan seluruh lampirannya akan dihapus.") },
         confirmButton = { TextButton(onClick = { confirmDelete = false; onDelete() }) { Text("Hapus", color = Color(0xFFD9534F)) } },
         dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Batal") } })
+
+    if (showWarnDialog && onSendWarning != null && group != null) {
+        val assigneeMembers = group.items("members").filter { it.optString("id") in savedAssignees }
+        var warnTargets by remember(taskIdKey) { mutableStateOf(assigneeMembers.map { it.optString("id") }) }
+        var warnText by remember { mutableStateOf("Deadline sudah dekat, mohon segera update progres tugas.") }
+        AlertDialog(
+            onDismissRequest = { showWarnDialog = false },
+            title = { Text("Kirim Peringatan ke Anggota") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Penerima (yang ditugaskan):", fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
+                    assigneeMembers.forEach { m ->
+                        val mid = m.optString("id")
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(checked = mid in warnTargets, onCheckedChange = { c -> warnTargets = if (c) warnTargets + mid else warnTargets - mid })
+                            Text(m.optString("name", "Anggota"), fontSize = 13.sp)
+                        }
+                    }
+                    OutlinedTextField(
+                        value = warnText,
+                        onValueChange = { warnText = it },
+                        label = { Text("Pesan Peringatan") },
+                        minLines = 2,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = warnTargets.isNotEmpty() && warnText.isNotBlank(),
+                    onClick = {
+                        showWarnDialog = false
+                        onSendWarning(warnTargets, warnText.trim())
+                    }
+                ) { Text("Kirim Warn", color = Color(0xFFD9534F), fontWeight = FontWeight.Bold) }
+            },
+            dismissButton = { TextButton(onClick = { showWarnDialog = false }) { Text("Batal") } }
+        )
+    }
 
     if (showAddHistoryDialog && onAddHistory != null) {
         UpdateTaskHistoryDialog(

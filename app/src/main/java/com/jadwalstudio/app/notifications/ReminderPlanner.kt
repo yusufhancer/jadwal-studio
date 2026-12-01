@@ -4,16 +4,16 @@ import com.jadwalstudio.app.ui.screens.CalendarEventItem
 import com.jadwalstudio.app.ui.screens.ScheduleItem
 import com.jadwalstudio.app.ui.screens.SubjectTaskItem
 import com.jadwalstudio.app.utils.TaskDateUtils
+import com.jadwalstudio.app.utils.TaskProgressUtils
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
 
 object ReminderPlanner {
     private const val MINUTE_MS = 60_000L
-    private const val HOUR_MS = 60 * MINUTE_MS
-    private const val DAY_MS = 24 * HOUR_MS
-    private const val LOOKAHEAD_TASK_MS = 3 * DAY_MS
-    private const val LOOKAHEAD_SCHEDULE_MS = 24 * HOUR_MS
+    private const val DAY_MS = 24 * 60 * MINUTE_MS
+    private const val LOOKAHEAD_TASK_MS = 7 * DAY_MS
+    private const val LOOKAHEAD_SCHEDULE_MS = DAY_MS
     private const val SCHEDULE_LEAD_MINUTES = 15
 
     fun buildPlannedReminders(
@@ -50,31 +50,38 @@ object ReminderPlanner {
                     task.subject.isNotBlank() -> task.subject
                     else -> if (task.isGroup) "Tugas Kelompok" else "Tugas Individu"
                 }
-                val offsets = if (timePart.isNotBlank()) {
-                    listOf(
-                        Triple(3 * DAY_MS, "H3", "Reminder Deadline H-3: ${task.title}"),
-                        Triple(1 * DAY_MS, "H1", "Reminder Deadline H-1: ${task.title}"),
-                        Triple(1 * HOUR_MS, "H1J", "1 Jam Lagi Deadline: ${task.title}"),
-                        Triple(0L, "DUE", "Deadline Sekarang: ${task.title}")
-                    )
-                } else {
-                    listOf(
-                        Triple(3 * DAY_MS, "H3", "Reminder Deadline H-3: ${task.title}"),
-                        Triple(1 * DAY_MS, "H1", "Reminder Deadline H-1: ${task.title}"),
-                        Triple(0L, "DUE", "Hari Ini Deadline: ${task.title}")
-                    )
-                }
 
-                offsets.forEach { (offsetMs, suffix, titleText) ->
+                val customOffsets = task.reminderOffsetsMinutes
+                    .filter { it > 0 }
+                    .distinct()
+                    .sortedDescending()
+
+                val triggers = customOffsets.map { mins ->
+                    val label = TaskProgressUtils.formatReminderChipLabel(mins)
+                    val titleText = when (mins) {
+                        4320 -> "Reminder Deadline H-3: ${task.title}"
+                        1440 -> "Reminder Deadline H-1: ${task.title}"
+                        60 -> "1 Jam Lagi Deadline: ${task.title}"
+                        else -> "Pengingat $label: ${task.title}"
+                    }
+                    Triple(
+                        mins * MINUTE_MS,
+                        "OFF_$mins",
+                        titleText to
+                            if (timePart.isNotBlank()) "$label sebelum tenggat (${task.due})" else "$label sebelum tenggat ($dateIso)"
+                    )
+                } + Triple(
+                    0L,
+                    "DUE",
+                    (if (timePart.isNotBlank()) "Deadline Sekarang: ${task.title}" else "Hari Ini Deadline: ${task.title}") to
+                        (if (timePart.isNotBlank()) "Batas akhir pukul $timePart hari ini" else "Tenggat hari ini ($dateIso)")
+                )
+
+                triggers.forEach { (offsetMs, suffix, titleAndWhen) ->
                     val triggerAt = anchorMillis - offsetMs
                     if (triggerAt <= nowMillis) return@forEach
+                    val (titleText, whenDesc) = titleAndWhen
                     val stableKey = "TASK:${task.id}:$suffix:$triggerAt"
-                    val whenDesc = when (suffix) {
-                        "H3" -> "3 hari lagi (${task.due})"
-                        "H1" -> if (timePart.isNotBlank()) "Besok pukul $timePart" else "Besok ($dateIso)"
-                        "H1J" -> "1 jam lagi pukul $timePart"
-                        else -> if (timePart.isNotBlank()) "Batas akhir pukul $timePart hari ini" else "Tenggat hari ini ($dateIso)"
-                    }
                     planned += PlannedReminder(
                         requestCode = nextUniqueCode(stableKey),
                         stableKey = stableKey,
@@ -118,15 +125,17 @@ object ReminderPlanner {
             events.forEach { event ->
                 val startMillis = parseDateTimeMillis(event.eventDate, event.startTime.ifBlank { "09:00" })
                     ?: return@forEach
-                val offsets = listOf(
-                    Triple(1 * DAY_MS, "EVH1", "Besok ada event: ${event.title}"),
-                    Triple(1 * HOUR_MS, "EV1J", "Event 1 jam lagi: ${event.title}")
-                )
-                offsets.forEach { (offsetMs, suffix, titleText) ->
-                    val triggerAt = startMillis - offsetMs
+                val offsets = event.reminderOffsetsMinutes
+                    .ifEmpty { listOf(1440, 60) }
+                    .filter { it > 0 }
+                    .distinct()
+                    .sortedDescending()
+                offsets.forEach { mins ->
+                    val triggerAt = startMillis - mins * MINUTE_MS
                     if (triggerAt <= nowMillis) return@forEach
-                    val stableKey = "EVENT:${event.id}:$suffix:$triggerAt"
-                    val label = buildList {
+                    val label = TaskProgressUtils.formatReminderChipLabel(mins)
+                    val stableKey = "EVENT:${event.id}:$mins:$triggerAt"
+                    val bodyLabel = buildList {
                         add("${event.eventDate} ${event.startTime}")
                         if (event.scope == "group" && !event.groupName.isNullOrBlank()) add(event.groupName)
                     }.joinToString(" • ")
@@ -135,8 +144,8 @@ object ReminderPlanner {
                         stableKey = stableKey,
                         category = ReminderCategory.EVENT,
                         triggerAtMillis = triggerAt,
-                        title = titleText,
-                        body = label.ifBlank { event.eventDate },
+                        title = "Pengingat Event ($label lagi): ${event.title}",
+                        body = bodyLabel.ifBlank { event.eventDate },
                         targetTaskId = null,
                         openScheduleTab = true
                     )
@@ -152,15 +161,34 @@ object ReminderPlanner {
         schedules: List<ScheduleItem>,
         events: List<CalendarEventItem>,
         prefs: ReminderPreferences,
-        nowMillis: Long = System.currentTimeMillis()
+        nowMillis: Long = System.currentTimeMillis(),
+        warnings: List<TaskWarningAlert> = emptyList(),
+        currentUserId: String = ""
     ): List<InAppReminderAlert> {
         val alerts = mutableListOf<InAppReminderAlert>()
+
+        warnings.filter { currentUserId.isBlank() || it.targetUserId == currentUserId }.forEachIndexed { idx, w ->
+            alerts += InAppReminderAlert(
+                id = "warn_${w.id}",
+                category = ReminderCategory.WARNING,
+                severity = AlertSeverity.OVERDUE,
+                title = "Peringatan: ${w.taskTitle}",
+                subtitle = "${w.senderName}: ${w.message}",
+                badgeText = "PERINGATAN",
+                targetTaskId = w.taskId,
+                openScheduleTab = false,
+                sortOrderMillis = idx.toLong()
+            )
+        }
 
         if (prefs.taskRemindersEnabled) {
             tasks.filter { !it.completed && it.due.isNotBlank() }.forEach { task ->
                 val deadlineMs = TaskDateUtils.parseDeadlineMillis(task.due) ?: return@forEach
                 val overdue = TaskDateUtils.isOverdue(task.due, completed = false, nowMillis = nowMillis)
-                val withinWindow = deadlineMs - nowMillis <= LOOKAHEAD_TASK_MS
+                val maxLeadMs = (task.reminderOffsetsMinutes.maxOrNull()?.times(MINUTE_MS) ?: 3 * DAY_MS)
+                    .coerceAtLeast(3 * DAY_MS)
+                    .coerceAtMost(LOOKAHEAD_TASK_MS)
+                val withinWindow = deadlineMs - nowMillis <= maxLeadMs
                 if (!overdue && !withinWindow) return@forEach
                 val diffMs = deadlineMs - nowMillis
                 val severity = when {
@@ -212,7 +240,10 @@ object ReminderPlanner {
             events.forEach { event ->
                 val eventMs = parseDateTimeMillis(event.eventDate, event.startTime.ifBlank { "09:00" }) ?: return@forEach
                 val diffMs = eventMs - nowMillis
-                if (diffMs < 0 || diffMs > 2 * DAY_MS) return@forEach
+                val maxLeadMs = (event.reminderOffsetsMinutes.maxOrNull()?.times(MINUTE_MS) ?: 2 * DAY_MS)
+                    .coerceAtLeast(DAY_MS)
+                    .coerceAtMost(7 * DAY_MS)
+                if (diffMs < 0 || diffMs > maxLeadMs) return@forEach
                 val severity = if (diffMs <= DAY_MS) AlertSeverity.URGENT else AlertSeverity.UPCOMING
                 alerts += InAppReminderAlert(
                     id = "event_${event.id}",
@@ -220,7 +251,7 @@ object ReminderPlanner {
                     severity = severity,
                     title = event.title,
                     subtitle = "${event.eventDate} • ${event.startTime}",
-                    badgeText = if (diffMs <= DAY_MS) "Hari ini/Besok" else "H-2 Event",
+                    badgeText = if (diffMs <= DAY_MS) "Hari ini/Besok" else "Event Dekat",
                     targetTaskId = null,
                     openScheduleTab = true,
                     sortOrderMillis = eventMs
@@ -229,7 +260,8 @@ object ReminderPlanner {
         }
 
         return alerts.sortedWith(
-            compareBy<InAppReminderAlert> { it.severity }
+            compareBy<InAppReminderAlert> { it.category != ReminderCategory.WARNING }
+                .thenBy { it.severity }
                 .thenBy { it.sortOrderMillis }
         )
     }

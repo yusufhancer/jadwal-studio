@@ -42,4 +42,14 @@ class NavigationRulesTest {
         assertEquals(ScreenTransitionKind.BACK, resolveScreenTransition(Screen.REGISTER, Screen.LOGIN, false))
         assertEquals(Screen.LOGIN, back(Screen.FORGOT_PASSWORD))
     }
+
+    @Test fun teacherAndClassroomNavigationReturnsCleanly() {
+        assertEquals(Screen.TEACHER_HOME, backDestination(Screen.TEACHER_CLASSES, Screen.TASK_DETAIL, Screen.TASKS, Screen.TASKS, Screen.TASKS, isTeacher = true))
+        assertEquals(Screen.TEACHER_SCHEDULE, backDestination(Screen.ADD_EVENT, Screen.TASK_DETAIL, Screen.TASKS, Screen.TASKS, Screen.TASKS, isTeacher = true))
+        assertEquals(Screen.CLASSROOM_DETAIL, backDestination(Screen.CREATE_CLASSROOM_TASK, Screen.TASK_DETAIL, Screen.TASKS, Screen.TASKS, Screen.TASKS, classroomOrigin = Screen.TEACHER_HOME, isTeacher = true))
+        assertEquals(Screen.CLASSROOM_DETAIL, backDestination(Screen.CLASSROOM_TASK_DETAIL, Screen.TASK_DETAIL, Screen.TASKS, Screen.TASKS, Screen.TASKS, classroomOrigin = Screen.TASKS, isTeacher = false))
+        assertEquals(Screen.TASKS, backDestination(Screen.CLASSROOM_DETAIL, Screen.TASK_DETAIL, Screen.TASKS, Screen.TASKS, Screen.TASKS, classroomOrigin = Screen.TASKS, isTeacher = false))
+        assertEquals(ScreenTransitionKind.TAB_NEXT, resolveScreenTransition(Screen.TEACHER_HOME, Screen.TEACHER_CLASSES, false))
+        assertEquals(ScreenTransitionKind.TAB_PREV, resolveScreenTransition(Screen.TEACHER_SCHEDULE, Screen.TEACHER_HOME, false))
+    }
 }

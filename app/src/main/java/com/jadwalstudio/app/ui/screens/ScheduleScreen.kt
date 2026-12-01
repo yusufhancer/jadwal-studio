@@ -153,7 +153,9 @@ fun ScheduleScreen(
     selectedDay: String = "Senin",
     onDaySelected: (String) -> Unit = {},
     onLogout: () -> Unit = {},
-    showBottomBar: Boolean = true
+    showBottomBar: Boolean = true,
+    onSyncSchoolSchedule: (() -> Unit)? = null,
+    isTeacher: Boolean = false
 ) {
     // Tab Segmented Switcher (FigCraft Node 1081: "Jadwal Mingguan" vs "Kalender Bulanan")
     var viewMode by rememberSaveable { mutableStateOf(ScheduleViewMode.MINGGUAN) }
@@ -352,15 +354,39 @@ fun ScheduleScreen(
 
                 Spacer(modifier = Modifier.height(18.dp))
 
-                // Section Title (FigCraft Node 2410)
-                Text(
-                    text = "Jadwal Pelajaran $selectedDay",
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.Bold,
-                    fontFamily = LoraFontFamily,
-                    color = Color(0xFF1C1B17),
-                    modifier = Modifier.padding(horizontal = 20.dp)
-                )
+                // Section Title + Sinkron SMKN 8
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = if (isTeacher) "Jadwal Mengajar $selectedDay" else "Jadwal Pelajaran $selectedDay",
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = LoraFontFamily,
+                        color = Color(0xFF1C1B17)
+                    )
+                    if (onSyncSchoolSchedule != null) {
+                        Surface(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable { onSyncSchoolSchedule() },
+                            shape = RoundedCornerShape(10.dp),
+                            color = Color(0xFFE2EAD9)
+                        ) {
+                            Text(
+                                text = "Sinkron SMKN 8",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = SchDeepGreen,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                            )
+                        }
+                    }
+                }
 
                 Spacer(modifier = Modifier.height(12.dp))
 

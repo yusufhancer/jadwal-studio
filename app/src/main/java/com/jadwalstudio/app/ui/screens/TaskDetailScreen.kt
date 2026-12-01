@@ -41,6 +41,7 @@ import com.jadwalstudio.app.R
 import com.jadwalstudio.app.ui.components.AppBottomNavigationBar
 import com.jadwalstudio.app.ui.components.BottomNavTab
 import com.jadwalstudio.app.utils.TaskDateUtils
+import com.jadwalstudio.app.utils.TaskProgressUtils
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
@@ -116,6 +117,9 @@ data class SubjectTaskItem(
     val attachedSizeBytes: Long = 0L,
     val attachments: List<TaskAttachmentItem> = emptyList(),
     val status: String = "To Do",
+    val progress: Int = if (completed || status == "Done") 100 else 0,
+    val assigneeIds: List<String> = emptyList(),
+    val reminderOffsetsMinutes: List<Int> = listOf(4320, 1440, 60),
     val groupId: String? = null,
     val groupName: String = "",
     val description: String = "",
@@ -493,6 +497,30 @@ fun TaskDetailScreen(
                                                 color = IsiGreen
                                             )
                                         }
+                                    }
+                                }
+
+                                if (task.isGroup) {
+                                    Spacer(modifier = Modifier.height(6.dp))
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        LinearProgressIndicator(
+                                            progress = { task.progress.coerceIn(0, 100) / 100f },
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .height(6.dp)
+                                                .clip(RoundedCornerShape(3.dp)),
+                                            color = IsiGreen,
+                                            trackColor = Color(0xFFEDE8DF)
+                                        )
+                                        Text(
+                                            text = "${task.progress}% • ${TaskProgressUtils.statusLabelForProgress(task.progress)}",
+                                            fontSize = 10.5.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = IsiTitleDark
+                                        )
                                     }
                                 }
                             }
