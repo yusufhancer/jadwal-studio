@@ -1,295 +1,271 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1560 2060" width="1560" height="2060">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1480 1980" width="1480" height="1980">
   <defs>
     <style>
-      .title { font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size: 24px; font-weight: bold; fill: #2C3E35; }
-      .subtitle { font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size: 13px; fill: #607268; }
-      .lane-title { font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size: 14px; font-weight: bold; fill: #FFFFFF; }
-      .node-text { font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size: 12px; fill: #263238; }
-      .node-bold { font-weight: bold; }
-      .desc-text { font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size: 11px; fill: #546E7A; }
-      .line { stroke: #546E7A; stroke-width: 1.9; fill: none; }
-      .line-accent { stroke: #2E7D32; stroke-width: 2.0; fill: none; }
-      .line-warn { stroke: #C62828; stroke-width: 1.9; stroke-dasharray: 5,4; fill: none; }
-      .line-blue { stroke: #1E3A8A; stroke-width: 2.0; fill: none; }
-      .badge-yes { font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size: 11px; font-weight: bold; fill: #2E7D32; }
-      .badge-no { font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size: 11px; font-weight: bold; fill: #C62828; }
-      .badge-blue { font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size: 11px; font-weight: bold; fill: #1E3A8A; }
+      .fc-box { fill: #FFFFFF; stroke: #1E293B; stroke-width: 1.6; }
+      .fc-term { fill: #FFFFFF; stroke: #1E293B; stroke-width: 1.8; }
+      .fc-group { fill: none; stroke: #E2E8F0; stroke-width: 1.4; }
+      .fc-group-title { font-family: 'Inter', 'Segoe UI', Arial, sans-serif; font-size: 16px; font-weight: 500; fill: #0F172A; }
+      .fc-txt { font-family: 'Inter', 'Segoe UI', Arial, sans-serif; font-size: 12px; fill: #0F172A; text-anchor: middle; }
+      .fc-lbl { font-family: 'Inter', 'Segoe UI', Arial, sans-serif; font-size: 11px; fill: #334155; text-anchor: middle; }
+      .fc-line { stroke: #1E293B; stroke-width: 1.5; fill: none; stroke-linejoin: round; stroke-linecap: round; }
     </style>
-    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-      <path d="M 0 1 L 10 5 L 0 9 z" fill="#546E7A" />
+    <marker id="fc-arrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5" fill="none" stroke="#1E293B" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
     </marker>
-    <marker id="arr-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-      <path d="M 0 1 L 10 5 L 0 9 z" fill="#2E7D32" />
-    </marker>
-    <marker id="arr-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-      <path d="M 0 1 L 10 5 L 0 9 z" fill="#C62828" />
-    </marker>
-    <marker id="arr-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-      <path d="M 0 1 L 10 5 L 0 9 z" fill="#1E3A8A" />
-    </marker>
-    <filter id="shadow" x="-5%" y="-5%" width="110%" height="110%">
-      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-opacity="0.08"/>
-    </filter>
   </defs>
-
-  <rect width="1560" height="2060" fill="#FBFBF9"/>
-
-  <!-- Banner -->
-  <rect x="30" y="20" width="1500" height="68" rx="8" fill="#E8EFEA" stroke="#C4D7CC" stroke-width="1.5"/>
-  <text x="50" y="50" class="title">Gambar 3.3 Flowchart Sistem JadwalStudio v1.2.8 (Multi-Role: Guru, Ketua &amp; Anggota)</text>
-  <text x="50" y="72" class="subtitle">Alur Sistem Terpadu: Auth NIS/NIP, Ruang Kelas Guru, Tugas &amp; Progres Bar 0–100%, Review Ketua (Pending/Accept/Deny/Batal), Notifikasi Latar Belakang &amp; Getar</text>
-
-  <!-- 4 Swimlanes -->
-  <rect x="30" y="105" width="330" height="1865" fill="#FFFFFF" stroke="#DCE4DF" stroke-width="1.5"/>
-  <rect x="30" y="105" width="330" height="44" fill="#3D5A80"/>
-  <text x="195" y="132" class="lane-title" text-anchor="middle">GURU (PENGAJAR)</text>
-
-  <rect x="360" y="105" width="380" height="1865" fill="#FFFFFF" stroke="#DCE4DF" stroke-width="1.5"/>
-  <rect x="360" y="105" width="380" height="44" fill="#5B7264"/>
-  <text x="550" y="132" class="lane-title" text-anchor="middle">SISWA (MANDIRI / KETUA / ANGGOTA)</text>
-
-  <rect x="740" y="105" width="440" height="1865" fill="#FFFFFF" stroke="#DCE4DF" stroke-width="1.5"/>
-  <rect x="740" y="105" width="440" height="44" fill="#4B6355"/>
-  <text x="960" y="132" class="lane-title" text-anchor="middle">APLIKASI ANDROID (CLIENT &amp; BACKGROUND SERVICE)</text>
-
-  <rect x="1180" y="105" width="350" height="1865" fill="#FFFFFF" stroke="#DCE4DF" stroke-width="1.5"/>
-  <rect x="1180" y="105" width="350" height="44" fill="#3D5346"/>
-  <text x="1355" y="132" class="lane-title" text-anchor="middle">SUPABASE CLOUD (AUTH, RLS, RPC &amp; STORAGE)</text>
-
-  <!-- 1. MULAI (Siswa/Guru membuka aplikasi) -->
-  <rect x="460" y="170" width="180" height="44" rx="22" fill="#E0EBE4" stroke="#5B7264" stroke-width="2" filter="url(#shadow)"/>
-  <text x="550" y="197" class="node-text node-bold" text-anchor="middle" fill="#2E4236">MULAI</text>
-  <path d="M 550 214 L 550 245" class="line" marker-end="url(#arr)"/>
-
-  <!-- Buka App -->
-  <rect x="430" y="245" width="240" height="52" rx="6" fill="#FFFFFF" stroke="#5B7264" stroke-width="1.5" filter="url(#shadow)"/>
-  <text x="550" y="268" class="node-text node-bold" text-anchor="middle">Buka Aplikasi JadwalStudio</text>
-  <text x="550" y="285" class="desc-text" text-anchor="middle">Guru atau Siswa masuk ke Splash</text>
-
-  <path d="M 670 271 L 820 271" class="line" marker-end="url(#arr)"/>
-
-  <!-- Client cek sesi & update -->
-  <rect x="820" y="242" width="280" height="58" rx="6" fill="#FFFFFF" stroke="#4B6355" stroke-width="1.5" filter="url(#shadow)"/>
-  <text x="960" y="265" class="node-text node-bold" text-anchor="middle">Cek Sesi (KeyStore AES-256)</text>
-  <text x="960" y="283" class="desc-text" text-anchor="middle">+ Cek Auto-Update (app_versions)</text>
-
-  <path d="M 960 300 L 960 332" class="line" marker-end="url(#arr)"/>
-
-  <!-- Decision Sesi Valid -->
-  <polygon points="960,332 1065,372 960,412 855,372" fill="#FFF8E7" stroke="#E0A93B" stroke-width="1.8" filter="url(#shadow)"/>
-  <text x="960" y="368" class="node-text node-bold" text-anchor="middle">Token Valid /</text>
-  <text x="960" y="384" class="node-text node-bold" text-anchor="middle">Auto-Refresh OK?</text>
-
-  <!-- Tidak -> Input NIS/NIP/Email -->
-  <path d="M 855 372 L 550 372 L 550 425" class="line" marker-end="url(#arr)"/>
-  <text x="690" y="364" class="badge-no">Tidak (Login / Daftar)</text>
-
-  <rect x="420" y="425" width="260" height="62" rx="6" fill="#FFFFFF" stroke="#5B7264" stroke-width="1.5" filter="url(#shadow)"/>
-  <text x="550" y="448" class="node-text node-bold" text-anchor="middle">Input NIS / NIP / Email &amp; Sandi</text>
-  <text x="550" y="466" class="desc-text" text-anchor="middle">Auto-deteksi Identitas Sekolah (SMKN 8)</text>
-  <text x="550" y="480" class="desc-text" text-anchor="middle">menentukan Role: teacher atau student</text>
-
-  <path d="M 680 456 L 1225 456" class="line" marker-end="url(#arr)"/>
-
-  <rect x="1225" y="424" width="260" height="64" rx="6" fill="#EDE7F6" stroke="#7E57C2" stroke-width="1.5" filter="url(#shadow)"/>
-  <text x="1355" y="446" class="node-text node-bold" text-anchor="middle" fill="#4527A0">Supabase Auth + lookup_school_identity()</text>
-  <text x="1355" y="464" class="desc-text" text-anchor="middle" fill="#512DA8">Terbitkan JWT + Refresh Token + Simpan Role</text>
-  <text x="1355" y="480" class="desc-text" text-anchor="middle" fill="#512DA8">&amp; Auto-Sinkron Jadwal SMKN 8</text>
-
-  <path d="M 1355 488 L 1355 520 L 1105 520" class="line" marker-end="url(#arr)"/>
-  <path d="M 960 412 L 960 492" class="line" marker-end="url(#arr)"/>
-  <text x="972" y="438" class="badge-yes">Ya</text>
-
-  <!-- Load state & start BackgroundSyncService -->
-  <rect x="815" y="492" width="290" height="68" rx="6" fill="#E8F5E9" stroke="#4CAF50" stroke-width="1.6" filter="url(#shadow)"/>
-  <text x="960" y="514" class="node-text node-bold" text-anchor="middle" fill="#1B5E20">Panggil RPC get_app_state() &amp;</text>
-  <text x="960" y="531" class="node-text node-bold" text-anchor="middle" fill="#1B5E20">Aktifkan BackgroundSyncService</text>
-  <text x="960" y="548" class="desc-text" text-anchor="middle">Polling 3.5s/5s + Alarm Eksak + Getaran Brutal _v3</text>
-
-  <path d="M 1105 526 L 1225 526" class="line" marker-end="url(#arr)"/>
-  <rect x="1225" y="498" width="260" height="56" rx="6" fill="#EDE7F6" stroke="#7E57C2" stroke-width="1.5"/>
-  <text x="1355" y="522" class="node-text node-bold" text-anchor="middle" fill="#4527A0">Query State Terfilter RLS</text>
-  <text x="1355" y="539" class="desc-text" text-anchor="middle" fill="#512DA8">Jadwal, Tugas, Kelompok &amp; Kelas Guru</text>
-
-  <path d="M 960 560 L 960 595" class="line" marker-end="url(#arr)"/>
-
-  <!-- Decision Role -->
-  <polygon points="960,595 1070,637 960,679 850,637" fill="#FFF8E7" stroke="#E0A93B" stroke-width="1.8" filter="url(#shadow)"/>
-  <text x="960" y="633" class="node-text node-bold" text-anchor="middle">Cek Role Akun</text>
-  <text x="960" y="649" class="node-text node-bold" text-anchor="middle">(teacher / student)?</text>
-
-  <!-- ==================== CABANG ROLE GURU ==================== -->
-  <path d="M 850 637 L 195 637 L 195 700" class="line-blue" marker-end="url(#arr-blue)"/>
-  <text x="290" y="628" class="badge-blue">Role = teacher (Guru)</text>
-
-  <rect x="60" y="700" width="270" height="72" rx="6" fill="#EBF3FF" stroke="#3D5A80" stroke-width="1.6" filter="url(#shadow)"/>
-  <text x="195" y="723" class="node-text node-bold" text-anchor="middle" fill="#1E3A8A">Dashboard Guru &amp; Kelola Kelas</text>
-  <text x="195" y="741" class="desc-text" text-anchor="middle">- Buat Kelas (Kode CLS... / Deep Link)</text>
-  <text x="195" y="757" class="desc-text" text-anchor="middle">- Kelola Jadwal Mengajar &amp; Mapel</text>
-
-  <path d="M 195 772 L 195 815" class="line-blue" marker-end="url(#arr-blue)"/>
-
-  <rect x="60" y="815" width="270" height="72" rx="6" fill="#FFFFFF" stroke="#3D5A80" stroke-width="1.5" filter="url(#shadow)"/>
-  <text x="195" y="838" class="node-text node-bold" text-anchor="middle">Tambah Tugas Kelas Guru</text>
-  <text x="195" y="856" class="desc-text" text-anchor="middle">Judul, Deadline, Pengingat Kustom,</text>
-  <text x="195" y="872" class="desc-text" text-anchor="middle">&amp; Lampiran Materi ke classroom_files</text>
-
-  <path d="M 330 872 L 1225 872" class="line-blue" marker-end="url(#arr-blue)"/>
-
-  <rect x="1225" y="815" width="260" height="72" rx="6" fill="#EDE7F6" stroke="#7E57C2" stroke-width="1.5" filter="url(#shadow)"/>
-  <text x="1355" y="838" class="node-text node-bold" text-anchor="middle" fill="#4527A0">Simpan classrooms / classroom_tasks</text>
-  <text x="1355" y="856" class="desc-text" text-anchor="middle" fill="#512DA8">Broadcast Sync Real-Time ke Murid</text>
-  <text x="1355" y="872" class="desc-text" text-anchor="middle" fill="#512DA8">anggota kelas (classroom_members)</text>
-
-  <!-- Supabase kirim Tugas Baru -> Client Murid Notif -->
-  <path d="M 1225 872 L 960 872 L 960 920" class="line-accent" marker-end="url(#arr-green)"/>
-  <rect x="815" y="920" width="290" height="62" rx="6" fill="#FFF8E1" stroke="#FFA000" stroke-width="1.5" filter="url(#shadow)"/>
-  <text x="960" y="942" class="node-text node-bold" text-anchor="middle" fill="#B45309">Deteksi Tugas Baru / Pengingat Kustom</text>
-  <text x="960" y="959" class="desc-text" text-anchor="middle">Notif Heads-Up di Dalam/Luar Aplikasi + Getar Brutal</text>
-  <text x="960" y="974" class="desc-text" text-anchor="middle">(Hari / Jam / Menit &amp; Tugas Kelas Baru)</text>
-
-  <!-- Guru Cek Pengumpulan Murid -->
-  <path d="M 195 887 L 195 1010" class="line-blue" marker-end="url(#arr-blue)"/>
-  <rect x="60" y="1010" width="270" height="76" rx="6" fill="#EBF3FF" stroke="#3D5A80" stroke-width="1.6" filter="url(#shadow)"/>
-  <text x="195" y="1034" class="node-text node-bold" text-anchor="middle" fill="#1E3A8A">Lihat &amp; Buka Pengumpulan Siswa</text>
-  <text x="195" y="1052" class="desc-text" text-anchor="middle">Unduh file classroom_submissions</text>
-  <text x="195" y="1068" class="desc-text" text-anchor="middle">via FileProvider (classroom_downloads/)</text>
-
-  <!-- ==================== CABANG ROLE SISWA ==================== -->
-  <path d="M 960 679 L 960 705 L 675 705" class="line-accent" marker-end="url(#arr-green)"/>
-  <text x="775" y="696" class="badge-yes">Role = student (Siswa)</text>
-
-  <rect x="415" y="675" width="260" height="64" rx="6" fill="#E8F5E9" stroke="#4CAF50" stroke-width="1.6" filter="url(#shadow)"/>
-  <text x="545" y="698" class="node-text node-bold" text-anchor="middle" fill="#1B5E20">Dashboard Siswa</text>
-  <text x="545" y="715" class="desc-text" text-anchor="middle">Ringkasan % Kelompok, Nama Tugas, Status,</text>
-  <text x="545" y="730" class="desc-text" text-anchor="middle">Deadline Terdekat &amp; Tugas Kelas Guru</text>
-
-  <path d="M 545 739 L 545 772" class="line" marker-end="url(#arr)"/>
-
-  <!-- Siswa: Gabung & Kumpul Tugas Kelas / Jadwal & Tugas Individu -->
-  <rect x="395" y="772" width="310" height="82" rx="6" fill="#FFFFFF" stroke="#5B7264" stroke-width="1.5" filter="url(#shadow)"/>
-  <text x="550" y="795" class="node-text node-bold" text-anchor="middle">Jadwal, Tugas Individu &amp; Tugas Kelas</text>
-  <text x="550" y="813" class="desc-text" text-anchor="middle">- Tambah Jadwal (Validasi Anti-Bentrok)</text>
-  <text x="550" y="829" class="desc-text" text-anchor="middle">- Join Kode CLS... &amp; Kumpul/Edit Tugas Kelas</text>
-  <text x="550" y="845" class="desc-text" text-anchor="middle">- Atur Pengingat Kustom (Minggu/Hari/Jam/Menit)</text>
-
-  <path d="M 550 854 L 550 1015" class="line" marker-end="url(#arr)"/>
-  <!-- Siswa kumpul tugas kelas terbaca Guru -->
-  <path d="M 395 813 L 350 813 L 350 1048 L 330 1048" class="line-blue" marker-end="url(#arr-blue)"/>
-
-  <!-- ==================== MODUL KELOMPOK & REVIEW v1.2.8 ==================== -->
-  <rect x="390" y="1015" width="320" height="84" rx="6" fill="#FFFFFF" stroke="#2E4841" stroke-width="1.7" filter="url(#shadow)"/>
-  <text x="550" y="1039" class="node-text node-bold" text-anchor="middle" fill="#2E4841">Kolaborasi Kelompok (Owner &amp; Member)</text>
-  <text x="550" y="1057" class="desc-text" text-anchor="middle">- Buat Grup / Gabung Link &amp; Transfer Owner (RPC)</text>
-  <text x="550" y="1073" class="desc-text" text-anchor="middle">- Ketua Wajib Pilih Anggota Assignee Saat Buat Tugas</text>
-  <text x="550" y="1089" class="desc-text" text-anchor="middle">- Anggota/Ketua Non-Assignee Hanya View Saja</text>
-
-  <path d="M 550 1099 L 550 1135" class="line" marker-end="url(#arr)"/>
-
-  <!-- Assignee geser slider & upload doc -->
-  <rect x="390" y="1135" width="320" height="86" rx="6" fill="#FFFFFF" stroke="#4B6355" stroke-width="1.5" filter="url(#shadow)"/>
-  <text x="550" y="1158" class="node-text node-bold" text-anchor="middle">Assignee Geser Progres Bar &amp; Dokumentasi</text>
-  <text x="550" y="1176" class="desc-text" text-anchor="middle">0%: Belum dikerjakan | 1–99%: In Progress | 100%: Selesai</text>
-  <text x="550" y="1192" class="desc-text" text-anchor="middle">+ Upload Dokumentasi (PDF/JPG/DOCX) + Track History</text>
-  <text x="550" y="1208" class="desc-text" text-anchor="middle">Ketua dapat kirim Peringatan (Warn) -&gt; Notif Anggota</text>
-
-  <path d="M 710 1178 L 820 1178" class="line" marker-end="url(#arr)"/>
-
-  <!-- Cek Simpan di 100%? -->
-  <polygon points="960,1135 1070,1178 960,1221 850,1178" fill="#FFF8E7" stroke="#E0A93B" stroke-width="1.8" filter="url(#shadow)"/>
-  <text x="960" y="1174" class="node-text node-bold" text-anchor="middle">Simpan Perubahan</text>
-  <text x="960" y="1190" class="node-text node-bold" text-anchor="middle">di Progres 100%?</text>
-
-  <!-- < 100% -->
-  <path d="M 960 1135 L 960 1070 L 1225 1070" class="line" marker-end="url(#arr)"/>
-  <text x="1030" y="1062" class="desc-text" font-weight="bold">Belum (0–99%)</text>
-
-  <!-- 100% -> Pending & Notif Ketua -->
-  <path d="M 1070 1178 L 1225 1178" class="line-accent" marker-end="url(#arr-green)"/>
-  <text x="1092" y="1169" class="badge-yes">Ya (100%)</text>
-
-  <rect x="1225" y="1040" width="260" height="62" rx="6" fill="#EDE7F6" stroke="#7E57C2" stroke-width="1.5"/>
-  <text x="1355" y="1064" class="node-text node-bold" text-anchor="middle" fill="#4527A0">Update tasks &amp; task_warnings</text>
-  <text x="1355" y="1082" class="desc-text" text-anchor="middle" fill="#512DA8">Simpan % ke DB + Push Lampiran ke Storage</text>
-
-  <rect x="1225" y="1142" width="260" height="72" rx="6" fill="#FFF8E1" stroke="#FFA000" stroke-width="1.6" filter="url(#shadow)"/>
-  <text x="1355" y="1165" class="node-text node-bold" text-anchor="middle" fill="#B45309">Status = Pending + Notif Ketua</text>
-  <text x="1355" y="1183" class="desc-text" text-anchor="middle">Set approval_status='pending', submitted_by</text>
-  <text x="1355" y="1199" class="desc-text" text-anchor="middle">&amp; kirim notif getar ke HP Ketua</text>
-
-  <!-- Review Ketua Flow -->
-  <path d="M 1355 1214 L 1355 1280 L 710 1280" class="line" marker-end="url(#arr)"/>
-
-  <rect x="390" y="1250" width="320" height="76" rx="6" fill="#FFFFFF" stroke="#2E4841" stroke-width="1.6" filter="url(#shadow)"/>
-  <text x="550" y="1273" class="node-text node-bold" text-anchor="middle">Ketua Review Tugas (Pending) &amp; Note Ketua</text>
-  <text x="550" y="1291" class="desc-text" text-anchor="middle">Hanya Ketua yang dapat edit "Note Ketua"</text>
-  <text x="550" y="1307" class="desc-text" text-anchor="middle">(Anggota hanya lihat) &amp; pilih Accept atau Deny</text>
-
-  <path d="M 710 1288 L 850 1335" class="line" marker-end="url(#arr)"/>
-
-  <polygon points="960,1295 1070,1338 960,1381 850,1338" fill="#FFF8E7" stroke="#E0A93B" stroke-width="1.8" filter="url(#shadow)"/>
-  <text x="960" y="1334" class="node-text node-bold" text-anchor="middle">Keputusan</text>
-  <text x="960" y="1350" class="node-text node-bold" text-anchor="middle">Ketua?</text>
-
-  <!-- ACCEPT -->
-  <path d="M 1070 1338 L 1225 1338" class="line-accent" marker-end="url(#arr-green)"/>
-  <text x="1105" y="1329" class="badge-yes">Accept</text>
-
-  <rect x="1225" y="1300" width="260" height="80" rx="6" fill="#E8F5E9" stroke="#2E7D32" stroke-width="1.6" filter="url(#shadow)"/>
-  <text x="1355" y="1322" class="node-text node-bold" text-anchor="middle" fill="#1B5E20">Status = Diterima (Approved)</text>
-  <text x="1355" y="1340" class="desc-text" text-anchor="middle">RPC review_group_task('accept')</text>
-  <text x="1355" y="1356" class="desc-text" text-anchor="middle">Kunci progres + Notif Anggota Disetujui</text>
-  <text x="1355" y="1371" class="desc-text" text-anchor="middle">(Tombol Batal -&gt; kembali ke Pending)</text>
-
-  <!-- DENY -->
-  <path d="M 960 1381 L 960 1455 L 1225 1455" class="line-warn" marker-end="url(#arr-red)"/>
-  <text x="1030" y="1446" class="badge-no">Deny (Tolak + Note Ketua)</text>
-
-  <rect x="1225" y="1416" width="260" height="78" rx="6" fill="#FFEBEE" stroke="#C62828" stroke-width="1.6" filter="url(#shadow)"/>
-  <text x="1355" y="1439" class="node-text node-bold" text-anchor="middle" fill="#B91C1C">Status = Ditolak, Progres Turun 0%</text>
-  <text x="1355" y="1457" class="desc-text" text-anchor="middle">RPC review_group_task('deny', note)</text>
-  <text x="1355" y="1473" class="desc-text" text-anchor="middle">Simpan Note Ketua + Notif Perbaikan</text>
-  <text x="1355" y="1487" class="desc-text" text-anchor="middle">ke Anggota agar dikerjakan ulang</text>
-
-  <!-- Loop back after Deny to Anggota -->
-  <path d="M 1225 1470 L 375 1470 L 375 1178 L 390 1178" class="line-warn" marker-end="url(#arr-red)"/>
-
-  <!-- ==================== LOG RAPAT & KALENDER ==================== -->
-  <path d="M 550 1326 L 550 1560" class="line" marker-end="url(#arr)"/>
-  <rect x="390" y="1560" width="320" height="66" rx="6" fill="#FFFFFF" stroke="#5B7264" stroke-width="1.5" filter="url(#shadow)"/>
-  <text x="550" y="1583" class="node-text node-bold" text-anchor="middle">Log Rapat Kelompok &amp; Kalender Event</text>
-  <text x="550" y="1601" class="desc-text" text-anchor="middle">Notulen rapat + Auto-Event next_meeting_date</text>
-  <text x="550" y="1617" class="desc-text" text-anchor="middle">tersinkron ke tabel group_logs</text>
-
-  <path d="M 710 1593 L 1225 1593" class="line" marker-end="url(#arr)"/>
-  <rect x="1225" y="1562" width="260" height="62" rx="6" fill="#EDE7F6" stroke="#7E57C2" stroke-width="1.5"/>
-  <text x="1355" y="1587" class="node-text node-bold" text-anchor="middle" fill="#4527A0">Simpan group_logs &amp; Sinkron Kalender</text>
-  <text x="1355" y="1606" class="desc-text" text-anchor="middle" fill="#512DA8">Kontribusi &amp; progres langsung diperbarui</text>
-
-  <!-- ==================== LOGOUT & SELESAI ==================== -->
-  <path d="M 550 1626 L 550 1690" class="line" marker-end="url(#arr)"/>
-  <path d="M 195 1086 L 195 1720 L 420 1720" class="line" marker-end="url(#arr)"/>
-
-  <rect x="420" y="1690" width="260" height="60" rx="6" fill="#FFFFFF" stroke="#5B7264" stroke-width="1.5" filter="url(#shadow)"/>
-  <text x="550" y="1713" class="node-text node-bold" text-anchor="middle">Keluar Akun (Logout)</text>
-  <text x="550" y="1731" class="desc-text" text-anchor="middle">Guru / Siswa menekan tombol keluar</text>
-
-  <path d="M 680 1720 L 825 1720" class="line" marker-end="url(#arr)"/>
-  <rect x="825" y="1688" width="270" height="64" rx="6" fill="#FFFFFF" stroke="#4B6355" stroke-width="1.5" filter="url(#shadow)"/>
-  <text x="960" y="1711" class="node-text node-bold" text-anchor="middle">Hapus Sesi KeyStore &amp; Cache Lokal</text>
-  <text x="960" y="1729" class="desc-text" text-anchor="middle">Hentikan BackgroundSyncService + Batalkan</text>
-  <text x="960" y="1744" class="desc-text" text-anchor="middle">Alarm Latar Belakang &amp; Revoke Session</text>
-
-  <path d="M 960 1752 L 960 1800" class="line" marker-end="url(#arr)"/>
-  <rect x="870" y="1800" width="180" height="46" rx="23" fill="#E0EBE4" stroke="#5B7264" stroke-width="2" filter="url(#shadow)"/>
-  <text x="960" y="1828" class="node-text node-bold" text-anchor="middle" fill="#2E4236">SELESAI</text>
-
-  <!-- Footer -->
-  <rect x="30" y="1988" width="1500" height="54" rx="6" fill="#E8F5E9" stroke="#C8E6C9"/>
-  <text x="50" y="2011" class="desc-text" fill="#1B5E20">
-    <tspan font-weight="bold">Arsitektur Sistem v1.2.8:</tspan> Autentikasi multi-role (teacher &amp; student) tervalidasi school_directory (NIS/NIP), eksekusi transaksi sensitif via RPC SECURITY DEFINER
-  </text>
-  <text x="50" y="2029" class="desc-text" fill="#1B5E20">
-    (transfer_group_ownership, review_group_task, join_classroom_by_code), penyimpanan file aman lewat FileProvider, serta BackgroundSyncService + Getar Brutal di luar aplikasi.
-  </text>
+<rect width="1480" height="1980" fill="#FFFFFF"/>
+<rect x="35" y="30" width="760" height="1915" rx="6" class="fc-group"/>
+<text x="275" y="58" class="fc-group-title">auth, guru (kelas) &amp; individu</text>
+<rect x="825" y="30" width="620" height="1915" rx="6" class="fc-group"/>
+<text x="850" y="58" class="fc-group-title">kelompok, progres &amp; review ketua</text>
+<rect x="150.0" y="82.0" width="130" height="46" rx="23.0" class="fc-term"/>
+  <text x="215" y="109" class="fc-txt">mulai</text>
+<path d="M 215 128 L 215 156" class="fc-line" marker-end="url(#fc-arrow)"/>
+<rect x="115.0" y="158.0" width="200" height="56" rx="4" class="fc-box"/>
+  <text x="215" y="182.5" class="fc-txt">buka aplikasi jadwalstudio</text>
+  <text x="215" y="197.5" class="fc-txt">+ cek auto update OTA</text>
+<path d="M 215 214 L 215 245" class="fc-line" marker-end="url(#fc-arrow)"/>
+<polygon points="215,246.0 290.0,298 215,350.0 140.0,298" class="fc-box"/>
+  <text x="215" y="288.0" class="fc-txt">sesi token</text>
+  <text x="215" y="302.0" class="fc-txt">valid / login</text>
+  <text x="215" y="316.0" class="fc-txt">atau register?</text>
+<path d="M 140 298 L 95 298 L 95 430" class="fc-line" marker-end="url(#fc-arrow)"/>
+  <rect x="64.0" y="346" width="62.0" height="16" fill="#FFFFFF"/>
+  <text x="95" y="358" class="fc-lbl">register</text>
+<polygon points="58.0,430.0 168.0,430.0 132.0,502.0 22.0,502.0" class="fc-box"/>
+  <text x="95" y="455.0" class="fc-txt">input nama,</text>
+  <text x="95" y="470.0" class="fc-txt">NIS/NIP,</text>
+  <text x="95" y="485.0" class="fc-txt">email &amp; pass</text>
+<path d="M 95 502 L 95 552 L 215 552 L 215 574" class="fc-line" marker-end="url(#fc-arrow)"/>
+<path d="M 215 350 L 215 430" class="fc-line" marker-end="url(#fc-arrow)"/>
+  <rect x="193.75" y="381" width="42.5" height="16" fill="#FFFFFF"/>
+  <text x="215" y="393" class="fc-lbl">login</text>
+<polygon points="173.0,430.0 293.0,430.0 257.0,502.0 137.0,502.0" class="fc-box"/>
+  <text x="215" y="455.0" class="fc-txt">input NIS/NIP</text>
+  <text x="215" y="470.0" class="fc-txt">atau email</text>
+  <text x="215" y="485.0" class="fc-txt">&amp; password</text>
+<path d="M 215 502 L 215 574" class="fc-line" marker-end="url(#fc-arrow)"/>
+<rect x="105.0" y="575.0" width="220" height="66" rx="4" class="fc-box"/>
+  <text x="215" y="597.0" class="fc-txt">validasi auth + deteksi role</text>
+  <text x="215" y="612.0" class="fc-txt">otomatis (school_directory)</text>
+  <text x="215" y="627.0" class="fc-txt">&amp; sinkron jadwal SMKN 8</text>
+<path d="M 215 641 L 215 675" class="fc-line" marker-end="url(#fc-arrow)"/>
+<polygon points="385,420.0 450.0,466 385,512.0 320.0,466" class="fc-box"/>
+  <text x="385" y="463.0" class="fc-txt">validasi</text>
+  <text x="385" y="477.0" class="fc-txt">berhasil?</text>
+<path d="M 325 608 L 385 608 L 385 512" class="fc-line" marker-end="url(#fc-arrow)"/>
+<path d="M 450 466 L 560 466 L 560 545" class="fc-line" marker-end="url(#fc-arrow)"/>
+  <rect x="498.75" y="457" width="42.5" height="16" fill="#FFFFFF"/>
+  <text x="520" y="469" class="fc-lbl">tidak</text>
+<rect x="487.5" y="546.0" width="145" height="64" rx="4" class="fc-box"/>
+  <text x="560" y="574.5" class="fc-txt">tampil pesan error</text>
+  <text x="560" y="589.5" class="fc-txt">(NIS/NIP/sandi salah)</text>
+<path d="M 560 610 L 560 662 L 215 662 L 215 502" class="fc-line" marker-end="url(#fc-arrow)"/>
+<path d="M 385 420 L 385 360 L 560 360 L 560 715" class="fc-line" marker-end="url(#fc-arrow)"/>
+  <rect x="508.5" y="351" width="23.0" height="16" fill="#FFFFFF"/>
+  <text x="520" y="363" class="fc-lbl">ya</text>
+<rect x="455.0" y="716.0" width="210" height="68" rx="4" class="fc-box"/>
+  <text x="560" y="739.0" class="fc-txt">panggil get_app_state() &amp;</text>
+  <text x="560" y="754.0" class="fc-txt">aktifkan BackgroundSyncService</text>
+  <text x="560" y="769.0" class="fc-txt">(getar brutal + alarm eksak)</text>
+<path d="M 560 784 L 560 822" class="fc-line" marker-end="url(#fc-arrow)"/>
+<polygon points="560,824.0 632.5,875 560,926.0 487.5,875" class="fc-box"/>
+  <text x="560" y="865.0" class="fc-txt">cek role:</text>
+  <text x="560" y="879.0" class="fc-txt">guru atau</text>
+  <text x="560" y="893.0" class="fc-txt">siswa?</text>
+<path d="M 487.5 875 L 175 875 L 175 965" class="fc-line" marker-end="url(#fc-arrow)"/>
+  <rect x="269.5" y="866" width="101.0" height="16" fill="#FFFFFF"/>
+  <text x="320" y="878" class="fc-lbl">guru (teacher)</text>
+<rect x="65.0" y="966.0" width="220" height="64" rx="4" class="fc-box"/>
+  <text x="175" y="994.5" class="fc-txt">dashboard guru: kelola mapel,</text>
+  <text x="175" y="1009.5" class="fc-txt">jadwal &amp; buat kelas (kode CLS)</text>
+<path d="M 175 1030 L 175 1072" class="fc-line" marker-end="url(#fc-arrow)"/>
+<polygon points="93.0,1073.0 293.0,1073.0 257.0,1147.0 57.0,1147.0" class="fc-box"/>
+  <text x="175" y="1099.0" class="fc-txt">input tugas kelas:</text>
+  <text x="175" y="1114.0" class="fc-txt">judul, deadline, reminder</text>
+  <text x="175" y="1129.0" class="fc-txt">&amp; lampiran materi</text>
+<path d="M 175 1147 L 175 1188" class="fc-line" marker-end="url(#fc-arrow)"/>
+<rect x="65.0" y="1189.0" width="220" height="66" rx="4" class="fc-box"/>
+  <text x="175" y="1211.0" class="fc-txt">simpan classroom_tasks &amp;</text>
+  <text x="175" y="1226.0" class="fc-txt">kirim notif tugas baru ke</text>
+  <text x="175" y="1241.0" class="fc-txt">perangkat semua murid kelas</text>
+<path d="M 175 1255 L 175 1300" class="fc-line" marker-end="url(#fc-arrow)"/>
+<rect x="65.0" y="1301.0" width="220" height="66" rx="4" class="fc-box"/>
+  <text x="175" y="1323.0" class="fc-txt">pantau pengumpulan murid</text>
+  <text x="175" y="1338.0" class="fc-txt">&amp; buka file submission via</text>
+  <text x="175" y="1353.0" class="fc-txt">FileProvider (classroom_downloads)</text>
+<path d="M 560 926 L 560 968" class="fc-line" marker-end="url(#fc-arrow)"/>
+  <rect x="506.25" y="936" width="107.5" height="16" fill="#FFFFFF"/>
+  <text x="560" y="948" class="fc-lbl">siswa (student)</text>
+<rect x="442.5" y="969.0" width="235" height="66" rx="4" class="fc-box"/>
+  <text x="560" y="991.0" class="fc-txt">dashboard siswa: progres %,</text>
+  <text x="560" y="1006.0" class="fc-txt">nama tugas, status, tugas kelas</text>
+  <text x="560" y="1021.0" class="fc-txt">&amp; indikator overdue</text>
+<path d="M 560 1035 L 560 1074" class="fc-line" marker-end="url(#fc-arrow)"/>
+<polygon points="560,1075.0 635.0,1126 560,1177.0 485.0,1126" class="fc-box"/>
+  <text x="560" y="1116.0" class="fc-txt">pilih fitur:</text>
+  <text x="560" y="1130.0" class="fc-txt">jadwal atau</text>
+  <text x="560" y="1144.0" class="fc-txt">tugas / kelas?</text>
+<path d="M 485 1126 L 375 1126 L 375 1212" class="fc-line" marker-end="url(#fc-arrow)"/>
+  <rect x="405.5" y="1117" width="49.0" height="16" fill="#FFFFFF"/>
+  <text x="430" y="1129" class="fc-lbl">jadwal</text>
+<polygon points="310.5,1213.0 475.5,1213.0 439.5,1279.0 274.5,1279.0" class="fc-box"/>
+  <text x="375" y="1235.0" class="fc-txt">input mapel,</text>
+  <text x="375" y="1250.0" class="fc-txt">hari, jam mulai</text>
+  <text x="375" y="1265.0" class="fc-txt">&amp; jam selesai</text>
+<path d="M 375 1279 L 375 1320" class="fc-line" marker-end="url(#fc-arrow)"/>
+<polygon points="375,1322.0 442.5,1370 375,1418.0 307.5,1370" class="fc-box"/>
+  <text x="375" y="1367.0" class="fc-txt">validasi</text>
+  <text x="375" y="1381.0" class="fc-txt">bentrok jam?</text>
+<path d="M 307.5 1370 L 295 1370 L 295 1442" class="fc-line" marker-end="url(#fc-arrow)"/>
+  <rect x="267.25" y="1396" width="55.5" height="16" fill="#FFFFFF"/>
+  <text x="295" y="1408" class="fc-lbl">bentrok</text>
+<rect x="227.5" y="1445.0" width="135" height="58" rx="4" class="fc-box"/>
+  <text x="295" y="1470.5" class="fc-txt">tampil pesan error</text>
+  <text x="295" y="1485.5" class="fc-txt">&amp; tolak simpan</text>
+<path d="M 295 1503 L 295 1532 L 375 1532 L 375 1279" class="fc-line"/>
+<path d="M 375 1418 L 375 1555" class="fc-line" marker-end="url(#fc-arrow)"/>
+  <rect x="357.0" y="1476" width="36.0" height="16" fill="#FFFFFF"/>
+  <text x="375" y="1488" class="fc-lbl">aman</text>
+<rect x="287.5" y="1556.0" width="175" height="64" rx="4" class="fc-box"/>
+  <text x="375" y="1584.5" class="fc-txt">jadwal tersimpan + pengingat</text>
+  <text x="375" y="1599.5" class="fc-txt">15 menit sebelum mulai</text>
+<path d="M 635 1126 L 640 1126 L 640 1212" class="fc-line" marker-end="url(#fc-arrow)"/>
+  <rect x="592.75" y="1143" width="94.5" height="16" fill="#FFFFFF"/>
+  <text x="640" y="1155" class="fc-lbl">tugas / kelas</text>
+<rect x="537.5" y="1213.0" width="205" height="66" rx="4" class="fc-box"/>
+  <text x="640" y="1235.0" class="fc-txt">join kode CLS / tambah tugas</text>
+  <text x="640" y="1250.0" class="fc-txt">&amp; pilih pengingat kustom</text>
+  <text x="640" y="1265.0" class="fc-txt">(minggu / hari / jam / menit)</text>
+<path d="M 640 1279 L 640 1320" class="fc-line" marker-end="url(#fc-arrow)"/>
+<rect x="537.5" y="1321.0" width="205" height="66" rx="4" class="fc-box"/>
+  <text x="640" y="1343.0" class="fc-txt">kumpulkan / edit tugas kelas</text>
+  <text x="640" y="1358.0" class="fc-txt">(bisa edit catatan tanpa wajib</text>
+  <text x="640" y="1373.0" class="fc-txt">upload ulang file)</text>
+<path d="M 640 1387 L 640 1435" class="fc-line" marker-end="url(#fc-arrow)"/>
+<rect x="537.5" y="1436.0" width="205" height="64" rx="4" class="fc-box"/>
+  <text x="640" y="1457.0" class="fc-txt">terima notif luar aplikasi +</text>
+  <text x="640" y="1472.0" class="fc-txt">getar brutal saat deadline /</text>
+  <text x="640" y="1487.0" class="fc-txt">guru merilis tugas kelas baru</text>
+<path d="M 175 1367 L 175 1815 L 430 1815" class="fc-line"/>
+<path d="M 375 1620 L 375 1815 L 430 1815" class="fc-line"/>
+<path d="M 640 1500 L 640 1815 L 430 1815" class="fc-line"/>
+<path d="M 430 1815 L 430 1852" class="fc-line" marker-end="url(#fc-arrow)"/>
+<rect x="362.5" y="1857.0" width="135" height="46" rx="23.0" class="fc-term"/>
+  <text x="430" y="1884" class="fc-txt">selesai</text>
+<rect x="1010.0" y="82.0" width="130" height="46" rx="23.0" class="fc-term"/>
+  <text x="1075" y="109" class="fc-txt">mulai</text>
+<path d="M 1075 128 L 1075 158" class="fc-line" marker-end="url(#fc-arrow)"/>
+<rect x="970.0" y="160.0" width="210" height="56" rx="4" class="fc-box"/>
+  <text x="1075" y="192.0" class="fc-txt">buka menu kelompok belajar</text>
+<path d="M 1075 216 L 1075 248" class="fc-line" marker-end="url(#fc-arrow)"/>
+<polygon points="1075,248.0 1152.5,296 1075,344.0 997.5,296" class="fc-box"/>
+  <text x="1075" y="293.0" class="fc-txt">buat grup atau</text>
+  <text x="1075" y="307.0" class="fc-txt">gabung link?</text>
+<path d="M 997.5 296 L 940 296 L 940 375" class="fc-line" marker-end="url(#fc-arrow)"/>
+  <rect x="896.25" y="317" width="107.5" height="16" fill="#FFFFFF"/>
+  <text x="950" y="329" class="fc-lbl">gabung (member)</text>
+<rect x="852.5" y="377.0" width="175" height="62" rx="4" class="fc-box"/>
+  <text x="940" y="404.5" class="fc-txt">klik link / kode undangan</text>
+  <text x="940" y="419.5" class="fc-txt">dan masuk sebagai member</text>
+<path d="M 1152.5 296 L 1255 296 L 1255 375" class="fc-line" marker-end="url(#fc-arrow)"/>
+  <rect x="1176.0" y="317" width="88.0" height="16" fill="#FFFFFF"/>
+  <text x="1220" y="329" class="fc-lbl">buat (owner)</text>
+<polygon points="1175.5,376.0 1370.5,376.0 1334.5,440.0 1139.5,440.0" class="fc-box"/>
+  <text x="1255" y="397.0" class="fc-txt">input nama kelompok,</text>
+  <text x="1255" y="412.0" class="fc-txt">deskripsi &amp; generate</text>
+  <text x="1255" y="427.0" class="fc-txt">jadwalstudio://join/...</text>
+<path d="M 940 439 L 940 478 L 1075 478" class="fc-line"/>
+<path d="M 1255 440 L 1255 478 L 1075 478" class="fc-line"/>
+<path d="M 1075 478 L 1075 508" class="fc-line" marker-end="url(#fc-arrow)"/>
+<rect x="930.0" y="509.0" width="290" height="62" rx="4" class="fc-box"/>
+  <text x="1075" y="536.5" class="fc-txt">kelola anggota (opsi transfer owner</text>
+  <text x="1075" y="551.5" class="fc-txt">ke anggota lain via RPC atomik)</text>
+<path d="M 1075 571 L 1075 605" class="fc-line" marker-end="url(#fc-arrow)"/>
+<polygon points="955.5,606.0 1230.5,606.0 1194.5,678.0 919.5,678.0" class="fc-box"/>
+  <text x="1075" y="631.0" class="fc-txt">ketua buat tugas kelompok &amp;</text>
+  <text x="1075" y="646.0" class="fc-txt">WAJIB pilih minimal 1 assignee</text>
+  <text x="1075" y="661.0" class="fc-txt">(ketua bisa pilih diri sendiri)</text>
+<path d="M 1075 678 L 1075 714" class="fc-line" marker-end="url(#fc-arrow)"/>
+<polygon points="1075,715.0 1162.5,766 1075,817.0 987.5,766" class="fc-box"/>
+  <text x="1075" y="756.0" class="fc-txt">pengguna termasuk</text>
+  <text x="1075" y="770.0" class="fc-txt">daftar yang</text>
+  <text x="1075" y="784.0" class="fc-txt">ditugaskan?</text>
+<path d="M 1162.5 766 L 1315 766 L 1315 840" class="fc-line" marker-end="url(#fc-arrow)"/>
+  <rect x="1233.75" y="757" width="42.5" height="16" fill="#FFFFFF"/>
+  <text x="1255" y="769" class="fc-lbl">tidak</text>
+<rect x="1210.0" y="841.0" width="210" height="78" rx="4" class="fc-box"/>
+  <text x="1315" y="869.0" class="fc-txt">mode lihat saja (view-only);</text>
+  <text x="1315" y="884.0" class="fc-txt">khusus ketua bisa kirim Warn</text>
+  <text x="1315" y="899.0" class="fc-txt">&amp; edit/simpan Note Ketua</text>
+<path d="M 1075 817 L 1075 856" class="fc-line" marker-end="url(#fc-arrow)"/>
+  <rect x="1063.5" y="825" width="23.0" height="16" fill="#FFFFFF"/>
+  <text x="1075" y="837" class="fc-lbl">ya</text>
+<rect x="942.5" y="857.0" width="265" height="78" rx="4" class="fc-box"/>
+  <text x="1075" y="877.5" class="fc-txt">geser slider progres 0–100%</text>
+  <text x="1075" y="892.5" class="fc-txt">(0%: Belum dikerjakan, 1–99%:</text>
+  <text x="1075" y="907.5" class="fc-txt">In Progress, 100%: Selesai)</text>
+  <text x="1075" y="922.5" class="fc-txt">+ upload dokumentasi bukti</text>
+<path d="M 1075 935 L 1075 975" class="fc-line" marker-end="url(#fc-arrow)"/>
+<polygon points="1075,976.0 1160.0,1024 1075,1072.0 990.0,1024" class="fc-box"/>
+  <text x="1075" y="1014.0" class="fc-txt">tekan simpan</text>
+  <text x="1075" y="1028.0" class="fc-txt">di progres</text>
+  <text x="1075" y="1042.0" class="fc-txt">100%?</text>
+<path d="M 990 1024 L 915 1024 L 915 1106" class="fc-line" marker-end="url(#fc-arrow)"/>
+  <rect x="872.75" y="1051" width="94.5" height="16" fill="#FFFFFF"/>
+  <text x="920" y="1063" class="fc-lbl">belum (0–99%)</text>
+<rect x="837.5" y="1107.0" width="155" height="66" rx="4" class="fc-box"/>
+  <text x="915" y="1129.0" class="fc-txt">progres % tersimpan,</text>
+  <text x="915" y="1144.0" class="fc-txt">terlihat di tugas</text>
+  <text x="915" y="1159.0" class="fc-txt">&amp; dashboard</text>
+<path d="M 915 1173 L 915 1756 L 910 1756" class="fc-line" marker-end="url(#fc-arrow)"/>
+<path d="M 1160 1024 L 1275 1024 L 1275 1106" class="fc-line" marker-end="url(#fc-arrow)"/>
+  <rect x="1195.75" y="1015" width="68.5" height="16" fill="#FFFFFF"/>
+  <text x="1230" y="1027" class="fc-lbl">ya (100%)</text>
+<rect x="1157.5" y="1107.0" width="235" height="70" rx="4" class="fc-box"/>
+  <text x="1275" y="1131.0" class="fc-txt">status tugas menjadi Pending</text>
+  <text x="1275" y="1146.0" class="fc-txt">+ kirim notifikasi getar brutal</text>
+  <text x="1275" y="1161.0" class="fc-txt">ke HP ketua kelompok</text>
+<path d="M 1275 1177 L 1275 1230" class="fc-line" marker-end="url(#fc-arrow)"/>
+<rect x="1155.0" y="1231.0" width="240" height="74" rx="4" class="fc-box"/>
+  <text x="1275" y="1257.0" class="fc-txt">ketua buka review tugas, cek</text>
+  <text x="1275" y="1272.0" class="fc-txt">dokumentasi, &amp; isi Note Ketua</text>
+  <text x="1275" y="1287.0" class="fc-txt">(anggota hanya bisa melihat)</text>
+<path d="M 1275 1305 L 1275 1348" class="fc-line" marker-end="url(#fc-arrow)"/>
+<polygon points="1275,1349.0 1355.0,1400 1275,1451.0 1195.0,1400" class="fc-box"/>
+  <text x="1275" y="1390.0" class="fc-txt">keputusan</text>
+  <text x="1275" y="1404.0" class="fc-txt">review ketua:</text>
+  <text x="1275" y="1418.0" class="fc-txt">accept / deny?</text>
+<path d="M 1195 1400 L 1045 1400 L 1045 1480" class="fc-line" marker-end="url(#fc-arrow)"/>
+  <rect x="1095.5" y="1391" width="49.0" height="16" fill="#FFFFFF"/>
+  <text x="1120" y="1403" class="fc-lbl">accept</text>
+<rect x="932.5" y="1481.0" width="225" height="74" rx="4" class="fc-box"/>
+  <text x="1045" y="1507.0" class="fc-txt">status Diterima + notif ke</text>
+  <text x="1045" y="1522.0" class="fc-txt">anggota penyelesai tugas</text>
+  <text x="1045" y="1537.0" class="fc-txt">(ketua punya tombol Batal)</text>
+<path d="M 1045 1555 L 1045 1595" class="fc-line" marker-end="url(#fc-arrow)"/>
+<polygon points="1045,1596.0 1115.0,1640 1045,1684.0 975.0,1640" class="fc-box"/>
+  <text x="1045" y="1637.0" class="fc-txt">ketua tekan</text>
+  <text x="1045" y="1651.0" class="fc-txt">tombol batal?</text>
+<path d="M 975 1640 L 890 1640 L 890 1268 L 1155 1268" class="fc-line" marker-end="url(#fc-arrow)"/>
+  <rect x="842.75" y="1446" width="94.5" height="16" fill="#FFFFFF"/>
+  <text x="890" y="1458" class="fc-lbl">ya -&gt; pending</text>
+<path d="M 1275 1451 L 1275 1518" class="fc-line" marker-end="url(#fc-arrow)"/>
+  <rect x="1257.0" y="1473" width="36.0" height="16" fill="#FFFFFF"/>
+  <text x="1275" y="1485" class="fc-lbl">deny</text>
+<rect x="1155.0" y="1519.0" width="240" height="72" rx="4" class="fc-box"/>
+  <text x="1275" y="1544.0" class="fc-txt">status Ditolak, progres turun</text>
+  <text x="1275" y="1559.0" class="fc-txt">ke 0% + simpan Note Ketua</text>
+  <text x="1275" y="1574.0" class="fc-txt">+ notif perbaikan ke anggota</text>
+<path d="M 1395 1555 L 1435 1555 L 1435 948 L 1185 948 L 1185 935" class="fc-line" marker-end="url(#fc-arrow)"/>
+<path d="M 1045 1684 L 1045 1720" class="fc-line" marker-end="url(#fc-arrow)"/>
+  <rect x="1023.75" y="1691" width="42.5" height="16" fill="#FFFFFF"/>
+  <text x="1045" y="1703" class="fc-lbl">tidak</text>
+<rect x="915.0" y="1721.0" width="260" height="70" rx="4" class="fc-box"/>
+  <text x="1045" y="1745.0" class="fc-txt">catat notulensi rapat (group_logs)</text>
+  <text x="1045" y="1760.0" class="fc-txt">&amp; auto-generate event kalender</text>
+  <text x="1045" y="1775.0" class="fc-txt">jika next_meeting_date terisi</text>
+<path d="M 1045 1791 L 1045 1848" class="fc-line" marker-end="url(#fc-arrow)"/>
+<rect x="977.5" y="1853.0" width="135" height="46" rx="23.0" class="fc-term"/>
+  <text x="1045" y="1880" class="fc-txt">selesai</text>
 </svg>

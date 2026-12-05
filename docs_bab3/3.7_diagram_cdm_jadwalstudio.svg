@@ -1,692 +1,619 @@
-<svg width="3100" height="2320" viewBox="0 0 3100 2320" xmlns="http://www.w3.org/2000/svg" font-family="Plus Jakarta Sans, Segoe UI, sans-serif">
-
-    <defs>
-      <filter id="shadow" x="-5%" y="-5%" width="110%" height="110%">
-        <feDropShadow dx="0" dy="4" stdDeviation="8" flood-color="#000000" flood-opacity="0.07" />
-      </filter>
-      <marker id="arrow" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-        <path d="M 0 1 L 10 5 L 0 9 z" fill="#3B5A50"/>
-      </marker>
-      <marker id="arrow-blue" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-        <path d="M 0 1 L 10 5 L 0 9 z" fill="#1E3A8A"/>
-      </marker>
-    </defs>
-    
-<rect width="3100" height="2320" fill="#F9F8F5"/>
-
-    <g transform="translate(70, 30)">
-      <text x="0" y="34" font-size="34" font-weight="700" fill="#1C1B18">JadwalStudio — Conceptual Data Model (CDM v1.2.8)</text>
-      <text x="0" y="64" font-size="16" font-weight="500" fill="#5C6460">Pemodelan Konseptual Lengkap: Multi-Role (Guru &amp; Siswa), Kelas Guru, Tugas Kelompok + Progres Review (Pending/Accept/Deny/Batal), Note Ketua &amp; Warn</text>
-      <rect x="2420" y="8" width="540" height="40" rx="8" fill="#DEF7EC" stroke="#31C48D"/>
-      <text x="2690" y="34" font-size="14" font-weight="700" fill="#03543F" text-anchor="middle">SYNC LIVE SKEMA SUPABASE POSTGRESQL (v1.2.8)</text>
-    </g>
-    
-<path d="M 325 422 L 325 540" stroke="#1E3A8A" stroke-width="2.2" fill="none" marker-end="url(#arrow-blue)"/>
-
-        <g transform="translate(266.6, 469.0)">
-          <rect width="116.8" height="24" rx="4" fill="#FFFFFF" stroke="#1E3A8A" stroke-width="1.2" opacity="0.96"/>
-          <text x="58.4" y="16" font-size="11.5" font-weight="600" fill="#1E3A8A" text-anchor="middle">cocok NIS/NIP</text>
-        </g>
-<text x="333" y="414" font-size="12" font-weight="700" fill="#1E3A8A">1</text>
-<text x="299" y="532" font-size="12" font-weight="700" fill="#1E3A8A">0..1</text>
-<path d="M 325 780 L 325 900" stroke="#3B5A50" stroke-width="2.2" fill="none" marker-end="url(#arrow)"/>
-
-        <g transform="translate(278.0, 828.0)">
-          <rect width="94.0" height="24" rx="4" fill="#FFFFFF" stroke="#3B5A50" stroke-width="1.2" opacity="0.96"/>
-          <text x="47.0" y="16" font-size="11.5" font-weight="600" fill="#3B5A50" text-anchor="middle">auto mapel</text>
-        </g>
-<text x="333" y="772" font-size="12" font-weight="700" fill="#3B5A50">0..N</text>
-<text x="299" y="892" font-size="12" font-weight="700" fill="#3B5A50">1</text>
-<path d="M 325 1080 L 325 1190" stroke="#3B5A50" stroke-width="2.2" fill="none" marker-end="url(#arrow)"/>
-
-        <g transform="translate(274.2, 1123.0)">
-          <rect width="101.6" height="24" rx="4" fill="#FFFFFF" stroke="#3B5A50" stroke-width="1.2" opacity="0.96"/>
-          <text x="50.8" y="16" font-size="11.5" font-weight="600" fill="#3B5A50" text-anchor="middle">dijadwalkan</text>
-        </g>
-<text x="333" y="1072" font-size="12" font-weight="700" fill="#3B5A50">1</text>
-<text x="299" y="1182" font-size="12" font-weight="700" fill="#3B5A50">0..N</text>
-<path d="M 180 422 L 48 422 L 48 1190 L 180 1190" stroke="#3B5A50" stroke-width="2.2" fill="none" marker-end="url(#arrow)"/>
-
-        <g transform="translate(1.0, 794.0)">
-          <rect width="94.0" height="24" rx="4" fill="#FFFFFF" stroke="#3B5A50" stroke-width="1.2" opacity="0.96"/>
-          <text x="47.0" y="16" font-size="11.5" font-weight="600" fill="#3B5A50" text-anchor="middle">milik user</text>
-        </g>
-<text x="188" y="414" font-size="12" font-weight="700" fill="#3B5A50">1</text>
-<text x="154" y="1182" font-size="12" font-weight="700" fill="#3B5A50">0..N</text>
-<path d="M 560 220 L 760 220" stroke="#3D5A80" stroke-width="2.2" fill="none" marker-end="url(#arrow)"/>
-
-        <g transform="translate(594.0, 208.0)">
-          <rect width="132.0" height="24" rx="4" fill="#FFFFFF" stroke="#3D5A80" stroke-width="1.2" opacity="0.96"/>
-          <text x="66.0" y="16" font-size="11.5" font-weight="600" fill="#3D5A80" text-anchor="middle">guru buat kelas</text>
-        </g>
-<text x="568" y="212" font-size="12" font-weight="700" fill="#3D5A80">1</text>
-<text x="734" y="212" font-size="12" font-weight="700" fill="#3D5A80">0..N</text>
-<path d="M 560 340 L 650 340 L 650 1080 L 760 1080" stroke="#3B5A50" stroke-width="2.2" fill="none" marker-end="url(#arrow)"/>
-
-        <g transform="translate(568.8, 698.0)">
-          <rect width="162.4" height="24" rx="4" fill="#FFFFFF" stroke="#3B5A50" stroke-width="1.2" opacity="0.96"/>
-          <text x="81.2" y="16" font-size="11.5" font-weight="600" fill="#3B5A50" text-anchor="middle">buat / submit tugas</text>
-        </g>
-<text x="568" y="332" font-size="12" font-weight="700" fill="#3B5A50">1</text>
-<text x="734" y="1072" font-size="12" font-weight="700" fill="#3B5A50">0..N</text>
-<path d="M 1280 230 L 1440 230" stroke="#3D5A80" stroke-width="2.2" fill="none" marker-end="url(#arrow)"/>
-
-        <g transform="translate(1278.8, 218.0)">
-          <rect width="162.4" height="24" rx="4" fill="#FFFFFF" stroke="#3D5A80" stroke-width="1.2" opacity="0.96"/>
-          <text x="81.2" y="16" font-size="11.5" font-weight="600" fill="#3D5A80" text-anchor="middle">beranggotakan siswa</text>
-        </g>
-<text x="1288" y="222" font-size="12" font-weight="700" fill="#3D5A80">1</text>
-<text x="1414" y="222" font-size="12" font-weight="700" fill="#3D5A80">0..N</text>
-<path d="M 1020 390 L 1020 490" stroke="#3D5A80" stroke-width="2.2" fill="none" marker-end="url(#arrow)"/>
-
-        <g transform="translate(942.6, 428.0)">
-          <rect width="154.79999999999998" height="24" rx="4" fill="#FFFFFF" stroke="#3D5A80" stroke-width="1.2" opacity="0.96"/>
-          <text x="77.39999999999999" y="16" font-size="11.5" font-weight="600" fill="#3D5A80" text-anchor="middle">memuat tugas kelas</text>
-        </g>
-<text x="1028" y="382" font-size="12" font-weight="700" fill="#3D5A80">1</text>
-<text x="994" y="482" font-size="12" font-weight="700" fill="#3D5A80">0..N</text>
-<path d="M 1280 620 L 1440 620" stroke="#3D5A80" stroke-width="2.2" fill="none" marker-end="url(#arrow)"/>
-
-        <g transform="translate(1286.4, 608.0)">
-          <rect width="147.2" height="24" rx="4" fill="#FFFFFF" stroke="#3D5A80" stroke-width="1.2" opacity="0.96"/>
-          <text x="73.6" y="16" font-size="11.5" font-weight="600" fill="#3D5A80" text-anchor="middle">dikumpulkan siswa</text>
-        </g>
-<text x="1288" y="612" font-size="12" font-weight="700" fill="#3D5A80">1</text>
-<text x="1414" y="612" font-size="12" font-weight="700" fill="#3D5A80">0..N</text>
-<path d="M 2520 240 L 2390 240" stroke="#1E3A8A" stroke-width="2.2" fill="none" marker-end="url(#arrow-blue)"/>
-
-        <g transform="translate(2396.6, 228.0)">
-          <rect width="116.8" height="24" rx="4" fill="#FFFFFF" stroke="#1E3A8A" stroke-width="1.2" opacity="0.96"/>
-          <text x="58.4" y="16" font-size="11.5" font-weight="600" fill="#1E3A8A" text-anchor="middle">punya anggota</text>
-        </g>
-<text x="2528" y="232" font-size="12" font-weight="700" fill="#1E3A8A">1</text>
-<text x="2364" y="232" font-size="12" font-weight="700" fill="#1E3A8A">1..N</text>
-<path d="M 560 175 L 640 130 L 2195 130 L 2195 150" stroke="#1E3A8A" stroke-width="2.2" fill="none" marker-end="url(#arrow-blue)"/>
-
-        <g transform="translate(1317.3, 118.0)">
-          <rect width="200.39999999999998" height="24" rx="4" fill="#FFFFFF" stroke="#1E3A8A" stroke-width="1.2" opacity="0.96"/>
-          <text x="100.19999999999999" y="16" font-size="11.5" font-weight="600" fill="#1E3A8A" text-anchor="middle">gabung anggota (user_id)</text>
-        </g>
-<text x="568" y="167" font-size="12" font-weight="700" fill="#1E3A8A">1</text>
-<text x="2169" y="142" font-size="12" font-weight="700" fill="#1E3A8A">0..N</text>
-<path d="M 560 155 L 640 102 L 2770 102 L 2770 150" stroke="#D97706" stroke-width="2.2" fill="none" marker-end="url(#arrow)"/>
-
-        <g transform="translate(1585.8, 90.0)">
-          <rect width="238.39999999999998" height="24" rx="4" fill="#FFFFFF" stroke="#D97706" stroke-width="1.2" opacity="0.96"/>
-          <text x="119.19999999999999" y="16" font-size="11.5" font-weight="600" fill="#D97706" text-anchor="middle">owner kelompok (transfer RPC)</text>
-        </g>
-<text x="568" y="147" font-size="12" font-weight="700" fill="#D97706">1</text>
-<text x="2744" y="142" font-size="12" font-weight="700" fill="#D97706">0..N</text>
-<path d="M 2770 390 L 2740 980" stroke="#3B5A50" stroke-width="2.2" fill="none" marker-end="url(#arrow)"/>
-
-        <g transform="translate(2689.0, 673.0)">
-          <rect width="132.0" height="24" rx="4" fill="#FFFFFF" stroke="#3B5A50" stroke-width="1.2" opacity="0.96"/>
-          <text x="66.0" y="16" font-size="11.5" font-weight="600" fill="#3B5A50" text-anchor="middle">catat log rapat</text>
-        </g>
-<text x="2778" y="382" font-size="12" font-weight="700" fill="#3B5A50">1</text>
-<text x="2714" y="972" font-size="12" font-weight="700" fill="#3B5A50">0..N</text>
-<path d="M 2520 320 L 2220 320 L 2220 1120 L 1400 1120" stroke="#3B5A50" stroke-width="2.2" fill="none" marker-end="url(#arrow)"/>
-
-        <g transform="translate(2131.2, 708.0)">
-          <rect width="177.6" height="24" rx="4" fill="#FFFFFF" stroke="#3B5A50" stroke-width="1.2" opacity="0.96"/>
-          <text x="88.8" y="16" font-size="11.5" font-weight="600" fill="#3B5A50" text-anchor="middle">memuat tugas kelompok</text>
-        </g>
-<text x="2528" y="312" font-size="12" font-weight="700" fill="#3B5A50">0..1</text>
-<text x="1374" y="1112" font-size="12" font-weight="700" fill="#3B5A50">0..N</text>
-<path d="M 560 990 L 760 1030" stroke="#3B5A50" stroke-width="2.2" fill="none" marker-end="url(#arrow)"/>
-
-        <g transform="translate(597.8, 998.0)">
-          <rect width="124.39999999999999" height="24" rx="4" fill="#FFFFFF" stroke="#3B5A50" stroke-width="1.2" opacity="0.96"/>
-          <text x="62.199999999999996" y="16" font-size="11.5" font-weight="600" fill="#3B5A50" text-anchor="middle">kelompok mapel</text>
-        </g>
-<text x="568" y="982" font-size="12" font-weight="700" fill="#3B5A50">1</text>
-<text x="734" y="1022" font-size="12" font-weight="700" fill="#3B5A50">0..N</text>
-<path d="M 1400 1050 L 1540 1050" stroke="#1E3A8A" stroke-width="3.4" fill="none" marker-end="url(#arrow-blue)"/>
-
-        <g transform="translate(1392.6, 1038.0)">
-          <rect width="154.79999999999998" height="24" rx="4" fill="#FFFFFF" stroke="#1E3A8A" stroke-width="1.2" opacity="0.96"/>
-          <text x="77.39999999999999" y="16" font-size="11.5" font-weight="600" fill="#1E3A8A" text-anchor="middle">wajib ditugaskan ★</text>
-        </g>
-<text x="1408" y="1042" font-size="12" font-weight="700" fill="#1E3A8A">1</text>
-<text x="1514" y="1042" font-size="12" font-weight="700" fill="#1E3A8A">1..N</text>
-<path d="M 1400 1340 L 1540 1340" stroke="#B91C1C" stroke-width="2.2" fill="none" marker-end="url(#arrow)"/>
-
-        <g transform="translate(1404.0, 1328.0)">
-          <rect width="132.0" height="24" rx="4" fill="#FFFFFF" stroke="#B91C1C" stroke-width="1.2" opacity="0.96"/>
-          <text x="66.0" y="16" font-size="11.5" font-weight="600" fill="#B91C1C" text-anchor="middle">menerima warn ★</text>
-        </g>
-<text x="1408" y="1332" font-size="12" font-weight="700" fill="#B91C1C">1</text>
-<text x="1514" y="1332" font-size="12" font-weight="700" fill="#B91C1C">0..N</text>
-<path d="M 1020 1444 L 1020 1620" stroke="#3B5A50" stroke-width="2.2" fill="none" marker-end="url(#arrow)"/>
-
-        <g transform="translate(946.4, 1520.0)">
-          <rect width="147.2" height="24" rx="4" fill="#FFFFFF" stroke="#3B5A50" stroke-width="1.2" opacity="0.96"/>
-          <text x="73.6" y="16" font-size="11.5" font-weight="600" fill="#3B5A50" text-anchor="middle">dokumentasi bukti</text>
-        </g>
-<text x="1028" y="1436" font-size="12" font-weight="700" fill="#3B5A50">1</text>
-<text x="994" y="1612" font-size="12" font-weight="700" fill="#3B5A50">0..N</text>
-<g transform="translate(95, 150)" filter="url(#shadow)">
-<rect width="465" height="284" rx="10" fill="#FFFFFF" stroke="#D1DCD6" stroke-width="2"/>
-<path d="M 0 10 Q 0 0 10 0 L 455 0 Q 465 0 465 10 L 465 48 L 0 48 Z" fill="#2E4841"/>
-<text x="16" y="31" font-size="15.5" font-weight="700" fill="#FFFFFF">USERS / PROFILES (Multi-Role) ★</text>
-<rect x="1" y="48" width="463" height="32" fill="#FFFFFF"/>
-<rect x="12" y="54" width="44" height="19" rx="4" fill="#FEF3C7"/>
-<text x="34" y="68" font-size="10" font-weight="800" fill="#92400E" text-anchor="middle">PK</text>
-<text x="64" y="69" font-size="13" font-weight="700" fill="#1C1B18">id</text>
-<text x="451" y="69" font-size="11.5" font-weight="500" fill="#5C6460" text-anchor="end">UUID</text>
-<rect x="1" y="80" width="463" height="32" fill="#FBFBF9"/>
-<text x="64" y="101" font-size="13" font-weight="600" fill="#1C1B18">name</text>
-<text x="451" y="101" font-size="11.5" font-weight="500" fill="#5C6460" text-anchor="end">TEXT</text>
-<rect x="1" y="112" width="463" height="32" fill="#FFFFFF"/>
-<rect x="12" y="118" width="44" height="19" rx="4" fill="#F3E8FF"/>
-<text x="34" y="132" font-size="10" font-weight="800" fill="#6B21A8" text-anchor="middle">UQ</text>
-<text x="64" y="133" font-size="13" font-weight="600" fill="#1C1B18">email</text>
-<text x="451" y="133" font-size="11.5" font-weight="500" fill="#5C6460" text-anchor="end">TEXT</text>
-<rect x="1" y="144" width="463" height="32" fill="#FBFBF9"/>
-<rect x="12" y="150" width="44" height="19" rx="4" fill="#D1FAE5"/>
-<text x="34" y="164" font-size="10" font-weight="800" fill="#065F46" text-anchor="middle">ATTR</text>
-<text x="64" y="165" font-size="13" font-weight="600" fill="#1C1B18">role</text>
-<text x="451" y="165" font-size="11.5" font-weight="500" fill="#5C6460" text-anchor="end">ENUM</text>
-<rect x="1" y="176" width="463" height="32" fill="#FFFFFF"/>
-<rect x="12" y="182" width="44" height="19" rx="4" fill="#F3E8FF"/>
-<text x="34" y="196" font-size="10" font-weight="800" fill="#6B21A8" text-anchor="middle">UQ</text>
-<text x="64" y="197" font-size="13" font-weight="600" fill="#1C1B18">identity_number</text>
-<text x="451" y="197" font-size="11.5" font-weight="500" fill="#5C6460" text-anchor="end">TEXT</text>
-<rect x="1" y="208" width="463" height="32" fill="#FBFBF9"/>
-<text x="64" y="229" font-size="13" font-weight="600" fill="#1C1B18">class_name</text>
-<text x="451" y="229" font-size="11.5" font-weight="500" fill="#5C6460" text-anchor="end">TEXT</text>
-<rect x="1" y="240" width="463" height="32" fill="#FFFFFF"/>
-<text x="64" y="261" font-size="13" font-weight="600" fill="#1C1B18">photo_url</text>
-<text x="451" y="261" font-size="11.5" font-weight="500" fill="#5C6460" text-anchor="end">TEXT</text>
+<svg width="3100" height="2120" viewBox="0 0 3100 2120" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <style>
+      .t-hdr { font-family: 'Inter', 'Segoe UI', Arial, sans-serif; font-size: 13.5px; font-weight: 700; fill: #0F172A; text-anchor: middle; }
+      .t-type { font-family: 'Inter', 'Segoe UI', Arial, sans-serif; font-size: 11px; fill: #64748B; }
+      .t-name { font-family: 'Inter', 'Segoe UI', Arial, sans-serif; font-size: 11.5px; font-weight: 500; fill: #0F172A; }
+      .t-key { font-family: 'Inter', 'Segoe UI', Arial, sans-serif; font-size: 11px; font-weight: 600; fill: #334155; text-anchor: middle; }
+      .t-note { font-family: 'Inter', 'Segoe UI', Arial, sans-serif; font-size: 10.5px; fill: #475569; }
+      .rel-line { stroke: #475569; stroke-width: 1.5; fill: none; stroke-linejoin: round; }
+      .rel-lbl { font-family: 'Inter', 'Segoe UI', Arial, sans-serif; font-size: 10.5px; fill: #1E293B; text-anchor: middle; }
+    </style>
+    <marker id="one-bar" viewBox="0 0 12 14" refX="6" refY="7" markerWidth="10" markerHeight="12" orient="auto">
+      <line x1="6" y1="1" x2="6" y2="13" stroke="#475569" stroke-width="1.6"/>
+      <line x1="2" y1="1" x2="2" y2="13" stroke="#475569" stroke-width="1.6"/>
+    </marker>
+    <marker id="many-zero" viewBox="0 0 22 14" refX="18" refY="7" markerWidth="18" markerHeight="12" orient="auto">
+      <circle cx="5" cy="7" r="3.5" fill="#FFFDF7" stroke="#475569" stroke-width="1.4"/>
+      <path d="M 10 7 L 20 1.5 M 10 7 L 20 7 M 10 7 L 20 12.5" stroke="#475569" stroke-width="1.5" fill="none"/>
+    </marker>
+    <marker id="many-one" viewBox="0 0 18 14" refX="16" refY="7" markerWidth="15" markerHeight="12" orient="auto">
+      <line x1="5" y1="1" x2="5" y2="13" stroke="#475569" stroke-width="1.5"/>
+      <path d="M 7 7 L 17 1.5 M 7 7 L 17 7 M 7 7 L 17 12.5" stroke="#475569" stroke-width="1.5" fill="none"/>
+    </marker>
+    <filter id="card-shadow" x="-3%" y="-3%" width="106%" height="106%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#0F172A" flood-opacity="0.06"/>
+    </filter>
+  </defs>
+<rect width="3100" height="2120" fill="#FFFDF7"/>
+<path d="M 375 420 L 375 540" class="rel-line" marker-start="url(#one-bar)" marker-end="url(#many-zero)"/>
+<path d="M 145 320 L 82 320 L 82 970 L 145 970" class="rel-line" marker-start="url(#one-bar)" marker-end="url(#many-zero)"/>
+<path d="M 145 280 L 58 280 L 58 1260 L 145 1260" class="rel-line" marker-start="url(#one-bar)" marker-end="url(#many-zero)"/>
+<path d="M 375 1044 L 375 1150" class="rel-line" marker-start="url(#one-bar)" marker-end="url(#many-zero)"/>
+<path d="M 610 220 L 830 220" class="rel-line" marker-start="url(#one-bar)" marker-end="url(#many-zero)"/>
+<path d="M 1310 215 L 1490 215" class="rel-line" marker-start="url(#one-bar)" marker-end="url(#many-zero)"/>
+<path d="M 1070 352 L 1070 460" class="rel-line" marker-start="url(#one-bar)" marker-end="url(#many-zero)"/>
+<path d="M 1310 600 L 1490 600" class="rel-line" marker-start="url(#one-bar)" marker-end="url(#many-zero)"/>
+<path d="M 610 165 L 675 165 L 675 82 L 2300 82 L 2300 140" class="rel-line" marker-start="url(#one-bar)" marker-end="url(#many-zero)"/>
+<path d="M 610 150 L 655 150 L 655 46 L 2825 46 L 2825 140" class="rel-line" marker-start="url(#one-bar)" marker-end="url(#many-zero)"/>
+<path d="M 2620 215 L 2505 215" class="rel-line" marker-start="url(#one-bar)" marker-end="url(#many-one)"/>
+<path d="M 2825 352 L 2825 540" class="rel-line" marker-start="url(#one-bar)" marker-end="url(#many-zero)"/>
+<path d="M 2620 310 L 2260 310 L 2260 1120 L 1400 1120" class="rel-line" marker-start="url(#one-bar)" marker-end="url(#many-zero)"/>
+<path d="M 610 970 L 720 970 L 720 1045 L 830 1045" class="rel-line" marker-start="url(#one-bar)" marker-end="url(#many-zero)"/>
+<path d="M 610 340 L 690 340 L 690 1130 L 830 1130" class="rel-line" marker-start="url(#one-bar)" marker-end="url(#many-zero)"/>
+<path d="M 1400 1035 L 1610 1035" class="rel-line" marker-start="url(#one-bar)" marker-end="url(#many-one)"/>
+<path d="M 1400 1300 L 1610 1300" class="rel-line" marker-start="url(#one-bar)" marker-end="url(#many-zero)"/>
+<path d="M 1090 1464 L 1090 1620" class="rel-line" marker-start="url(#one-bar)" marker-end="url(#many-zero)"/>
+<rect x="311.4" y="471" width="127.2" height="17" rx="3" fill="#FFFDF7"/>
+<text x="375" y="483" class="rel-lbl">verifikasi NIS/NIP</text>
+<rect x="31.199999999999996" y="731" width="101.60000000000001" height="17" rx="3" fill="#FFFDF7"/>
+<text x="82" y="743" class="rel-lbl">memiliki mapel</text>
+<rect x="7.199999999999996" y="1061" width="101.60000000000001" height="17" rx="3" fill="#FFFDF7"/>
+<text x="58" y="1073" class="rel-lbl">membuat jadwal</text>
+<rect x="333.8" y="1088" width="82.4" height="17" rx="3" fill="#FFFDF7"/>
+<text x="375" y="1100" class="rel-lbl">dijadwalkan</text>
+<rect x="666.0" y="211" width="108.0" height="17" rx="3" fill="#FFFDF7"/>
+<text x="720" y="223" class="rel-lbl">guru buat kelas</text>
+<rect x="1352.4" y="206" width="95.2" height="17" rx="3" fill="#FFFDF7"/>
+<text x="1400" y="218" class="rel-lbl">beranggotakan</text>
+<rect x="1006.4" y="397" width="127.2" height="17" rx="3" fill="#FFFDF7"/>
+<text x="1070" y="409" class="rel-lbl">memuat tugas kelas</text>
+<rect x="1339.6" y="591" width="120.80000000000001" height="17" rx="3" fill="#FFFDF7"/>
+<text x="1400" y="603" class="rel-lbl">dikumpulkan siswa</text>
+<rect x="1386.4" y="73" width="127.2" height="17" rx="3" fill="#FFFDF7"/>
+<text x="1450" y="85" class="rel-lbl">bergabung kelompok</text>
+<rect x="1679.6" y="37" width="120.80000000000001" height="17" rx="3" fill="#FFFDF7"/>
+<text x="1740" y="49" class="rel-lbl">membentuk (owner)</text>
+<rect x="2530.4" y="206" width="63.2" height="17" rx="3" fill="#FFFDF7"/>
+<text x="2562" y="218" class="rel-lbl">memiliki</text>
+<rect x="2774.2" y="437" width="101.60000000000001" height="17" rx="3" fill="#FFFDF7"/>
+<text x="2825" y="449" class="rel-lbl">mencatat rapat</text>
+<rect x="2186.8" y="751" width="146.4" height="17" rx="3" fill="#FFFDF7"/>
+<text x="2260" y="763" class="rel-lbl">memuat tugas kelompok</text>
+<rect x="678.8" y="996" width="82.4" height="17" rx="3" fill="#FFFDF7"/>
+<text x="720" y="1008" class="rel-lbl">mapel tugas</text>
+<rect x="642.4" y="731" width="95.2" height="17" rx="3" fill="#FFFDF7"/>
+<text x="690" y="743" class="rel-lbl">membuat tugas</text>
+<rect x="1447.8" y="1026" width="114.4" height="17" rx="3" fill="#FFFDF7"/>
+<text x="1505" y="1038" class="rel-lbl">wajib ditugaskan</text>
+<rect x="1444.6" y="1291" width="120.80000000000001" height="17" rx="3" fill="#FFFDF7"/>
+<text x="1505" y="1303" class="rel-lbl">peringatan (warn)</text>
+<rect x="1029.6" y="1533" width="120.80000000000001" height="17" rx="3" fill="#FFFDF7"/>
+<text x="1090" y="1545" class="rel-lbl">dokumentasi bukti</text>
+<g transform="translate(145, 140)" filter="url(#card-shadow)">
+<rect width="465" height="280" rx="6" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.3"/>
+<path d="M 0 6 Q 0 0 6 0 L 459 0 Q 465 0 465 6 L 465 42 L 0 42 Z" fill="#B3E0FF" stroke="#CBD5E1" stroke-width="1.1"/>
+<text x="232.5" y="26" class="t-hdr">USERS / PROFILES</text>
+<line x1="79" y1="42" x2="79" y2="280" stroke="#E2E8F0" stroke-width="1"/>
+<line x1="232" y1="42" x2="232" y2="280" stroke="#E2E8F0" stroke-width="1"/>
+<line x1="284" y1="42" x2="284" y2="280" stroke="#E2E8F0" stroke-width="1"/>
+<text x="10" y="63" class="t-type">uuid</text>
+<text x="89" y="63" class="t-name">id</text>
+<text x="258.0" y="63" class="t-key">PK</text>
+<text x="292" y="63" class="t-note">ID akun pengguna</text>
+<line x1="0" y1="76" x2="465" y2="76" stroke="#E2E8F0" stroke-width="1"/>
+<text x="10" y="97" class="t-type">string</text>
+<text x="89" y="97" class="t-name">name</text>
+<text x="292" y="97" class="t-note">Nama lengkap</text>
+<line x1="0" y1="110" x2="465" y2="110" stroke="#E2E8F0" stroke-width="1"/>
+<text x="10" y="131" class="t-type">string</text>
+<text x="89" y="131" class="t-name">email</text>
+<text x="258.0" y="131" class="t-key">UQ</text>
+<text x="292" y="131" class="t-note">Email unik</text>
+<line x1="0" y1="144" x2="465" y2="144" stroke="#E2E8F0" stroke-width="1"/>
+<text x="10" y="165" class="t-type">enum</text>
+<text x="89" y="165" class="t-name">role</text>
+<text x="292" y="165" class="t-note">student / teacher</text>
+<line x1="0" y1="178" x2="465" y2="178" stroke="#E2E8F0" stroke-width="1"/>
+<text x="10" y="199" class="t-type">string</text>
+<text x="89" y="199" class="t-name">identity_number</text>
+<text x="258.0" y="199" class="t-key">UQ</text>
+<text x="292" y="199" class="t-note">NIS / NIP SMKN 8</text>
+<line x1="0" y1="212" x2="465" y2="212" stroke="#E2E8F0" stroke-width="1"/>
+<text x="10" y="233" class="t-type">string</text>
+<text x="89" y="233" class="t-name">class_name</text>
+<text x="292" y="233" class="t-note">Kelas / mapel guru</text>
+<line x1="0" y1="246" x2="465" y2="246" stroke="#E2E8F0" stroke-width="1"/>
+<text x="10" y="267" class="t-type">string</text>
+<text x="89" y="267" class="t-name">photo_url</text>
+<text x="292" y="267" class="t-note">Foto profil</text>
 </g>
-<g transform="translate(95, 540)" filter="url(#shadow)">
-<rect width="465" height="252" rx="10" fill="#FFFFFF" stroke="#D1DCD6" stroke-width="2"/>
-<path d="M 0 10 Q 0 0 10 0 L 455 0 Q 465 0 465 10 L 465 48 L 0 48 Z" fill="#1E3A8A"/>
-<text x="16" y="31" font-size="15.5" font-weight="700" fill="#FFFFFF">SCHOOL_DIRECTORY (Direktori Sekolah) ★</text>
-<rect x="1" y="48" width="463" height="32" fill="#FFFFFF"/>
-<rect x="12" y="54" width="44" height="19" rx="4" fill="#FEF3C7"/>
-<text x="34" y="68" font-size="10" font-weight="800" fill="#92400E" text-anchor="middle">PK</text>
-<text x="64" y="69" font-size="13" font-weight="700" fill="#1C1B18">id</text>
-<text x="451" y="69" font-size="11.5" font-weight="500" fill="#5C6460" text-anchor="end">UUID</text>
-<rect x="1" y="80" width="463" height="32" fill="#FBFBF9"/>
-<rect x="12" y="86" width="44" height="19" rx="4" fill="#F3E8FF"/>
-<text x="34" y="100" font-size="10" font-weight="800" fill="#6B21A8" text-anchor="middle">UQ</text>
-<text x="64" y="101" font-size="13" font-weight="600" fill="#1C1B18">identity_number</text>
-<text x="451" y="101" font-size="11.5" font-weight="500" fill="#5C6460" text-anchor="end">TEXT</text>
-<rect x="1" y="112" width="463" height="32" fill="#FFFFFF"/>
-<text x="64" y="133" font-size="13" font-weight="600" fill="#1C1B18">raw_identity</text>
-<text x="451" y="133" font-size="11.5" font-weight="500" fill="#5C6460" text-anchor="end">TEXT</text>
-<rect x="1" y="144" width="463" height="32" fill="#FBFBF9"/>
-<text x="64" y="165" font-size="13" font-weight="600" fill="#1C1B18">role</text>
-<text x="451" y="165" font-size="11.5" font-weight="500" fill="#5C6460" text-anchor="end">ENUM</text>
-<rect x="1" y="176" width="463" height="32" fill="#FFFFFF"/>
-<text x="64" y="197" font-size="13" font-weight="600" fill="#1C1B18">full_name</text>
-<text x="451" y="197" font-size="11.5" font-weight="500" fill="#5C6460" text-anchor="end">TEXT</text>
-<rect x="1" y="208" width="463" height="32" fill="#FBFBF9"/>
-<text x="64" y="229" font-size="13" font-weight="600" fill="#1C1B18">class_or_subject</text>
-<text x="451" y="229" font-size="11.5" font-weight="500" fill="#5C6460" text-anchor="end">TEXT</text>
+<g transform="translate(145, 540)" filter="url(#card-shadow)">
+<rect width="465" height="246" rx="6" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.3"/>
+<path d="M 0 6 Q 0 0 6 0 L 459 0 Q 465 0 465 6 L 465 42 L 0 42 Z" fill="#B3E0FF" stroke="#CBD5E1" stroke-width="1.1"/>
+<text x="232.5" y="26" class="t-hdr">SCHOOL_DIRECTORY</text>
+<line x1="79" y1="42" x2="79" y2="246" stroke="#E2E8F0" stroke-width="1"/>
+<line x1="232" y1="42" x2="232" y2="246" stroke="#E2E8F0" stroke-width="1"/>
+<line x1="284" y1="42" x2="284" y2="246" stroke="#E2E8F0" stroke-width="1"/>
+<text x="10" y="63" class="t-type">uuid</text>
+<text x="89" y="63" class="t-name">id</text>
+<text x="258.0" y="63" class="t-key">PK</text>
+<text x="292" y="63" class="t-note">ID data sekolah</text>
+<line x1="0" y1="76" x2="465" y2="76" stroke="#E2E8F0" stroke-width="1"/>
+<text x="10" y="97" class="t-type">string</text>
+<text x="89" y="97" class="t-name">identity_number</text>
+<text x="258.0" y="97" class="t-key">UQ</text>
+<text x="292" y="97" class="t-note">Nomor bersih NIS/NIP</text>
+<line x1="0" y1="110" x2="465" y2="110" stroke="#E2E8F0" stroke-width="1"/>
+<text x="10" y="131" class="t-type">string</text>
+<text x="89" y="131" class="t-name">raw_identity</text>
+<text x="292" y="131" class="t-note">Format asli sekolah</text>
+<line x1="0" y1="144" x2="465" y2="144" stroke="#E2E8F0" stroke-width="1"/>
+<text x="10" y="165" class="t-type">enum</text>
+<text x="89" y="165" class="t-name">role</text>
+<text x="292" y="165" class="t-note">student / teacher</text>
+<line x1="0" y1="178" x2="465" y2="178" stroke="#E2E8F0" stroke-width="1"/>
+<text x="10" y="199" class="t-type">string</text>
+<text x="89" y="199" class="t-name">full_name</text>
+<text x="292" y="199" class="t-note">Nama resmi</text>
+<line x1="0" y1="212" x2="465" y2="212" stroke="#E2E8F0" stroke-width="1"/>
+<text x="10" y="233" class="t-type">string</text>
+<text x="89" y="233" class="t-name">class_or_subject</text>
+<text x="292" y="233" class="t-note">Kelas / mapel</text>
 </g>
-<g transform="translate(95, 900)" filter="url(#shadow)">
-<rect width="465" height="188" rx="10" fill="#FFFFFF" stroke="#D1DCD6" stroke-width="2"/>
-<path d="M 0 10 Q 0 0 10 0 L 455 0 Q 465 0 465 10 L 465 48 L 0 48 Z" fill="#3B5A50"/>
-<text x="16" y="31" font-size="15.5" font-weight="700" fill="#FFFFFF">SUBJECTS (Mata Pelajaran)</text>
-<rect x="1" y="48" width="463" height="32" fill="#FFFFFF"/>
-<rect x="12" y="54" width="44" height="19" rx="4" fill="#FEF3C7"/>
-<text x="34" y="68" font-size="10" font-weight="800" fill="#92400E" text-anchor="middle">PK</text>
-<text x="64" y="69" font-size="13" font-weight="700" fill="#1C1B18">id</text>
-<text x="451" y="69" font-size="11.5" font-weight="500" fill="#5C6460" text-anchor="end">UUID</text>
-<rect x="1" y="80" width="463" height="32" fill="#FBFBF9"/>
-<rect x="12" y="86" width="44" height="19" rx="4" fill="#DBEAFE"/>
-<text x="34" y="100" font-size="10" font-weight="800" fill="#1E40AF" text-anchor="middle">FK</text>
-<text x="64" y="101" font-size="13" font-weight="600" fill="#1C1B18">user_id</text>
-<text x="451" y="101" font-size="11.5" font-weight="500" fill="#5C6460" text-anchor="end">UUID</text>
-<rect x="1" y="112" width="463" height="32" fill="#FFFFFF"/>
-<text x="64" y="133" font-size="13" font-weight="600" fill="#1C1B18">name</text>
-<text x="451" y="133" font-size="11.5" font-weight="500" fill="#5C6460" text-anchor="end">TEXT</text>
-<rect x="1" y="144" width="463" height="32" fill="#FBFBF9"/>
-<text x="64" y="165" font-size="13" font-weight="600" fill="#1C1B18">created_at</text>
-<text x="451" y="165" font-size="11.5" font-weight="500" fill="#5C6460" text-anchor="end">TIMESTAMPTZ</text>
+<g transform="translate(145, 900)" filter="url(#card-shadow)">
+<rect width="465" height="144" rx="6" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.3"/>
+<path d="M 0 6 Q 0 0 6 0 L 459 0 Q 465 0 465 6 L 465 42 L 0 42 Z" fill="#B3E0FF" stroke="#CBD5E1" stroke-width="1.1"/>
+<text x="232.5" y="26" class="t-hdr">SUBJECTS</text>
+<line x1="79" y1="42" x2="79" y2="144" stroke="#E2E8F0" stroke-width="1"/>
+<line x1="232" y1="42" x2="232" y2="144" stroke="#E2E8F0" stroke-width="1"/>
+<line x1="284" y1="42" x2="284" y2="144" stroke="#E2E8F0" stroke-width="1"/>
+<text x="10" y="63" class="t-type">uuid</text>
+<text x="89" y="63" class="t-name">id</text>
+<text x="258.0" y="63" class="t-key">PK</text>
+<text x="292" y="63" class="t-note">ID mata pelajaran</text>
+<line x1="0" y1="76" x2="465" y2="76" stroke="#E2E8F0" stroke-width="1"/>
+<text x="10" y="97" class="t-type">uuid</text>
+<text x="89" y="97" class="t-name">user_id</text>
+<text x="258.0" y="97" class="t-key">FK</text>
+<text x="292" y="97" class="t-note">Pemilik mapel</text>
+<line x1="0" y1="110" x2="465" y2="110" stroke="#E2E8F0" stroke-width="1"/>
+<text x="10" y="131" class="t-type">string</text>
+<text x="89" y="131" class="t-name">name</text>
+<text x="292" y="131" class="t-note">Nama mapel</text>
 </g>
-<g transform="translate(95, 1190)" filter="url(#shadow)">
-<rect width="465" height="348" rx="10" fill="#FFFFFF" stroke="#D1DCD6" stroke-width="2"/>
-<path d="M 0 10 Q 0 0 10 0 L 455 0 Q 465 0 465 10 L 465 48 L 0 48 Z" fill="#3B5A50"/>
-<text x="16" y="31" font-size="15.5" font-weight="700" fill="#FFFFFF">SCHEDULES (Jadwal Mingguan)</text>
-<rect x="1" y="48" width="463" height="32" fill="#FFFFFF"/>
-<rect x="12" y="54" width="44" height="19" rx="4" fill="#FEF3C7"/>
-<text x="34" y="68" font-size="10" font-weight="800" fill="#92400E" text-anchor="middle">PK</text>
-<text x="64" y="69" font-size="13" font-weight="700" fill="#1C1B18">id</text>
-<text x="451" y="69" font-size="11.5" font-weight="500" fill="#5C6460" text-anchor="end">UUID</text>
-<rect x="1" y="80" width="463" height="32" fill="#FBFBF9"/>
-<rect x="12" y="86" width="44" height="19" rx="4" fill="#DBEAFE"/>
-<text x="34" y="100" font-size="10" font-weight="800" fill="#1E40AF" text-anchor="middle">FK</text>
-<text x="64" y="101" font-size="13" font-weight="600" fill="#1C1B18">user_id</text>
-<text x="451" y="101" font-size="11.5" font-weight="500" fill="#5C6460" text-anchor="end">UUID</text>
-<rect x="1" y="112" width="463" height="32" fill="#FFFFFF"/>
-<rect x="12" y="118" width="44" height="19" rx="4" fill="#DBEAFE"/>
-<text x="34" y="132" font-size="10" font-weight="800" fill="#1E40AF" text-anchor="middle">FK</text>
-<text x="64" y="133" font-size="13" font-weight="600" fill="#1C1B18">subject_id</text>
-<text x="451" y="133" font-size="11.5" font-weight="500" fill="#5C6460" text-anchor="end">UUID</text>
-<rect x="1" y="144" width="463" height="32" fill="#FBFBF9"/>
-<text x="64" y="165" font-size="13" font-weight="600" fill="#1C1B18">day</text>
-<text x="451" y="165" font-size="11.5" font-weight="500" fill="#5C6460" text-anchor="end">TEXT</text>
-<rect x="1" y="176" width="463" height="32" fill="#FFFFFF"/>
-<text x="64" y="197" font-size="13" font-weight="600" fill="#1C1B18">start_time</text>
-<text x="451" y="197" font-size="11.5" font-weight="500" fill="#5C6460" text-anchor="end">TEXT</text>
-<rect x="1" y="208" width="463" height="32" fill="#FBFBF9"/>
-<text x="64" y="229" font-size="13" font-weight="600" fill="#1C1B18">end_time</text>
-<text x="451" y="229" font-size="11.5" font-weight="500" fill="#5C6460" text-anchor="end">TEXT</text>
-<rect x="1" y="240" width="463" height="32" fill="#FFFFFF"/>
-<text x="64" y="261" font-size="13" font-weight="600" fill="#1C1B18">room</text>
-<text x="451" y="261" font-size="11.5" font-weight="500" fill="#5C6460" text-anchor="end">TEXT</text>
-<rect x="1" y="272" width="463" height="32" fill="#FBFBF9"/>
-<text x="64" y="293" font-size="13" font-weight="600" fill="#1C1B18">teacher</text>
-<text x="451" y="293" font-size="11.5" font-weight="500" fill="#5C6460" text-anchor="end">TEXT</text>
-<rect x="1" y="304" width="463" height="32" fill="#FFFFFF"/>
-<text x="64" y="325" font-size="13" font-weight="600" fill="#1C1B18">note</text>
-<text x="451" y="325" font-size="11.5" font-weight="500" fill="#5C6460" text-anchor="end">TEXT</text>
+<g transform="translate(145, 1150)" filter="url(#card-shadow)">
+<rect width="465" height="314" rx="6" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.3"/>
+<path d="M 0 6 Q 0 0 6 0 L 459 0 Q 465 0 465 6 L 465 42 L 0 42 Z" fill="#B3E0FF" stroke="#CBD5E1" stroke-width="1.1"/>
+<text x="232.5" y="26" class="t-hdr">SCHEDULES</text>
+<line x1="79" y1="42" x2="79" y2="314" stroke="#E2E8F0" stroke-width="1"/>
+<line x1="232" y1="42" x2="232" y2="314" stroke="#E2E8F0" stroke-width="1"/>
+<line x1="284" y1="42" x2="284" y2="314" stroke="#E2E8F0" stroke-width="1"/>
+<text x="10" y="63" class="t-type">uuid</text>
+<text x="89" y="63" class="t-name">id</text>
+<text x="258.0" y="63" class="t-key">PK</text>
+<text x="292" y="63" class="t-note">ID jadwal</text>
+<line x1="0" y1="76" x2="465" y2="76" stroke="#E2E8F0" stroke-width="1"/>
+<text x="10" y="97" class="t-type">uuid</text>
+<text x="89" y="97" class="t-name">user_id</text>
+<text x="258.0" y="97" class="t-key">FK</text>
+<text x="292" y="97" class="t-note">Pemilik jadwal</text>
+<line x1="0" y1="110" x2="465" y2="110" stroke="#E2E8F0" stroke-width="1"/>
+<text x="10" y="131" class="t-type">uuid</text>
+<text x="89" y="131" class="t-name">subject_id</text>
+<text x="258.0" y="131" class="t-key">FK</text>
+<text x="292" y="131" class="t-note">Mapel terkait</text>
+<line x1="0" y1="144" x2="465" y2="144" stroke="#E2E8F0" stroke-width="1"/>
+<text x="10" y="165" class="t-type">string</text>
+<text x="89" y="165" class="t-name">day</text>
+<text x="292" y="165" class="t-note">Hari (Senin..Minggu)</text>
+<line x1="0" y1="178" x2="465" y2="178" stroke="#E2E8F0" stroke-width="1"/>
+<text x="10" y="199" class="t-type">string</text>
+<text x="89" y="199" class="t-name">start_time</text>
+<text x="292" y="199" class="t-note">Jam mulai</text>
+<line x1="0" y1="212" x2="465" y2="212" stroke="#E2E8F0" stroke-width="1"/>
+<text x="10" y="233" class="t-type">string</text>
+<text x="89" y="233" class="t-name">end_time</text>
+<text x="292" y="233" class="t-note">Jam selesai</text>
+<line x1="0" y1="246" x2="465" y2="246" stroke="#E2E8F0" stroke-width="1"/>
+<text x="10" y="267" class="t-type">string</text>
+<text x="89" y="267" class="t-name">room</text>
+<text x="292" y="267" class="t-note">Ruang / lab</text>
+<line x1="0" y1="280" x2="465" y2="280" stroke="#E2E8F0" stroke-width="1"/>
+<text x="10" y="301" class="t-type">string</text>
+<text x="89" y="301" class="t-name">teacher</text>
+<text x="292" y="301" class="t-note">Nama pengajar</text>
 </g>
-<g transform="translate(760, 150)" filter="url(#shadow)">
-<rect width="520" height="252" rx="10" fill="#FFFFFF" stroke="#D1DCD6" stroke-width="2"/>
-<path d="M 0 10 Q 0 0 10 0 L 510 0 Q 520 0 520 10 L 520 48 L 0 48 Z" fill="#3D5A80"/>
-<text x="16" y="31" font-size="15.5" font-weight="700" fill="#FFFFFF">CLASSROOMS (Kelas Guru) ★</text>
-<rect x="1" y="48" width="518" height="32" fill="#FFFFFF"/>
-<rect x="12" y="54" width="44" height="19" rx="4" fill="#FEF3C7"/>
-<text x="34" y="68" font-size="10" font-weight="800" fill="#92400E" text-anchor="middle">PK</text>
-<text x="64" y="69" font-size="13" font-weight="700" fill="#1C1B18">id</text>
-<text x="506" y="69" font-size="11.5" font-weight="500" fill="#5C6460" text-anchor="end">UUID</text>
-<rect x="1" y="80" width="518" height="32" fill="#FBFBF9"/>
-<rect x="12" y="86" width="44" height="19" rx="4" fill="#DBEAFE"/>
-<text x="34" y="100" font-size="10" font-weight="800" fill="#1E40AF" text-anchor="middle">FK</text>
-<text x="64" y="101" font-size="13" font-weight="600" fill="#1C1B18">teacher_id</text>
-<text x="506" y="101" font-size="11.5" font-weight="500" fill="#5C6460" text-anchor="end">UUID</text>
-<rect x="1" y="112" width="518" height="32" fill="#FFFFFF"/>
-<text x="64" y="133" font-size="13" font-weight="600" fill="#1C1B18">name</text>
-<text x="506" y="133" font-size="11.5" font-weight="500" fill="#5C6460" text-anchor="end">TEXT</text>
-<rect x="1" y="144" width="518" height="32" fill="#FBFBF9"/>
-<text x="64" y="165" font-size="13" font-weight="600" fill="#1C1B18">subject_name</text>
-<text x="506" y="165" font-size="11.5" font-weight="500" fill="#5C6460" text-anchor="end">TEXT</text>
-<rect x="1" y="176" width="518" height="32" fill="#FFFFFF"/>
-<text x="64" y="197" font-size="13" font-weight="600" fill="#1C1B18">description</text>
-<text x="506" y="197" font-size="11.5" font-weight="500" fill="#5C6460" text-anchor="end">TEXT</text>
-<rect x="1" y="208" width="518" height="32" fill="#FBFBF9"/>
-<rect x="12" y="214" width="44" height="19" rx="4" fill="#F3E8FF"/>
-<text x="34" y="228" font-size="10" font-weight="800" fill="#6B21A8" text-anchor="middle">UQ</text>
-<text x="64" y="229" font-size="13" font-weight="600" fill="#1C1B18">invite_code</text>
-<text x="506" y="229" font-size="11.5" font-weight="500" fill="#5C6460" text-anchor="end">TEXT</text>
+<g transform="translate(830, 140)" filter="url(#card-shadow)">
+<rect width="480" height="212" rx="6" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.3"/>
+<path d="M 0 6 Q 0 0 6 0 L 474 0 Q 480 0 480 6 L 480 42 L 0 42 Z" fill="#B3E0FF" stroke="#CBD5E1" stroke-width="1.1"/>
+<text x="240.0" y="26" class="t-hdr">CLASSROOMS</text>
+<line x1="82" y1="42" x2="82" y2="212" stroke="#E2E8F0" stroke-width="1"/>
+<line x1="240" y1="42" x2="240" y2="212" stroke="#E2E8F0" stroke-width="1"/>
+<line x1="293" y1="42" x2="293" y2="212" stroke="#E2E8F0" stroke-width="1"/>
+<text x="10" y="63" class="t-type">uuid</text>
+<text x="92" y="63" class="t-name">id</text>
+<text x="266.5" y="63" class="t-key">PK</text>
+<text x="301" y="63" class="t-note">ID ruang kelas guru</text>
+<line x1="0" y1="76" x2="480" y2="76" stroke="#E2E8F0" stroke-width="1"/>
+<text x="10" y="97" class="t-type">uuid</text>
+<text x="92" y="97" class="t-name">teacher_id</text>
+<text x="266.5" y="97" class="t-key">FK</text>
+<text x="301" y="97" class="t-note">Guru pengampu</text>
+<line x1="0" y1="110" x2="480" y2="110" stroke="#E2E8F0" stroke-width="1"/>
+<text x="10" y="131" class="t-type">string</text>
+<text x="92" y="131" class="t-name">name</text>
+<text x="301" y="131" class="t-note">Nama kelas</text>
+<line x1="0" y1="144" x2="480" y2="144" stroke="#E2E8F0" stroke-width="1"/>
+<text x="10" y="165" class="t-type">string</text>
+<text x="92" y="165" class="t-name">subject_name</text>
+<text x="301" y="165" class="t-note">Nama mapel</text>
+<line x1="0" y1="178" x2="480" y2="178" stroke="#E2E8F0" stroke-width="1"/>
+<text x="10" y="199" class="t-type">string</text>
+<text x="92" y="199" class="t-name">invite_code</text>
+<text x="266.5" y="199" class="t-key">UQ</text>
+<text x="301" y="199" class="t-note">Kode kelas CLS...</text>
 </g>
-<g transform="translate(1440, 150)" filter="url(#shadow)">
-<rect width="480" height="188" rx="10" fill="#FFFFFF" stroke="#D1DCD6" stroke-width="2"/>
-<path d="M 0 10 Q 0 0 10 0 L 470 0 Q 480 0 480 10 L 480 48 L 0 48 Z" fill="#3D5A80"/>
-<text x="16" y="31" font-size="15.5" font-weight="700" fill="#FFFFFF">CLASSROOM_MEMBERS (Siswa Kelas) ★</text>
-<rect x="1" y="48" width="478" height="32" fill="#FFFFFF"/>
-<rect x="12" y="54" width="44" height="19" rx="4" fill="#DBEAFE"/>
-<text x="34" y="68" font-size="10" font-weight="800" fill="#1E40AF" text-anchor="middle">FK</text>
-<text x="64" y="69" font-size="13" font-weight="600" fill="#1C1B18">classroom_id</text>
-<text x="466" y="69" font-size="11.5" font-weight="500" fill="#5C6460" text-anchor="end">UUID</text>
-<rect x="1" y="80" width="478" height="32" fill="#FBFBF9"/>
-<rect x="12" y="86" width="44" height="19" rx="4" fill="#DBEAFE"/>
-<text x="34" y="100" font-size="10" font-weight="800" fill="#1E40AF" text-anchor="middle">FK</text>
-<text x="64" y="101" font-size="13" font-weight="600" fill="#1C1B18">student_id</text>
-<text x="466" y="101" font-size="11.5" font-weight="500" fill="#5C6460" text-anchor="end">UUID</text>
-<rect x="1" y="112" width="478" height="32" fill="#FFFFFF"/>
-<rect x="12" y="118" width="44" height="19" rx="4" fill="#D1FAE5"/>
-<text x="34" y="132" font-size="10" font-weight="800" fill="#065F46" text-anchor="middle">ATTR</text>
-<text x="64" y="133" font-size="13" font-weight="600" fill="#1C1B18">joined_at</text>
-<text x="466" y="133" font-size="11.5" font-weight="500" fill="#5C6460" text-anchor="end">TIMESTAMPTZ</text>
-<rect x="1" y="144" width="478" height="32" fill="#FBFBF9"/>
-<rect x="12" y="150" width="44" height="19" rx="4" fill="#F3E8FF"/>
-<text x="34" y="164" font-size="10" font-weight="800" fill="#6B21A8" text-anchor="middle">UQ</text>
-<text x="64" y="165" font-size="13" font-weight="600" fill="#1C1B18">(classroom_id, student_id)</text>
-<text x="466" y="165" font-size="11.5" font-weight="500" fill="#5C6460" text-anchor="end">COMPOSITE</text>
+<g transform="translate(1490, 140)" filter="url(#card-shadow)">
+<rect width="460" height="144" rx="6" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.3"/>
+<path d="M 0 6 Q 0 0 6 0 L 454 0 Q 460 0 460 6 L 460 42 L 0 42 Z" fill="#B3E0FF" stroke="#CBD5E1" stroke-width="1.1"/>
+<text x="230.0" y="26" class="t-hdr">CLASSROOM_MEMBERS</text>
+<line x1="78" y1="42" x2="78" y2="144" stroke="#E2E8F0" stroke-width="1"/>
+<line x1="230" y1="42" x2="230" y2="144" stroke="#E2E8F0" stroke-width="1"/>
+<line x1="281" y1="42" x2="281" y2="144" stroke="#E2E8F0" stroke-width="1"/>
+<text x="10" y="63" class="t-type">uuid</text>
+<text x="88" y="63" class="t-name">classroom_id</text>
+<text x="255.5" y="63" class="t-key">FK</text>
+<text x="289" y="63" class="t-note">Kelas guru</text>
+<line x1="0" y1="76" x2="460" y2="76" stroke="#E2E8F0" stroke-width="1"/>
+<text x="10" y="97" class="t-type">uuid</text>
+<text x="88" y="97" class="t-name">student_id</text>
+<text x="255.5" y="97" class="t-key">FK</text>
+<text x="289" y="97" class="t-note">Siswa bergabung</text>
+<line x1="0" y1="110" x2="460" y2="110" stroke="#E2E8F0" stroke-width="1"/>
+<text x="10" y="131" class="t-type">datetime</text>
+<text x="88" y="131" class="t-name">joined_at</text>
+<text x="289" y="131" class="t-note">Waktu gabung</text>
 </g>
-<g transform="translate(760, 490)" filter="url(#shadow)">
-<rect width="520" height="284" rx="10" fill="#FFFFFF" stroke="#D1DCD6" stroke-width="2"/>
-<path d="M 0 10 Q 0 0 10 0 L 510 0 Q 520 0 520 10 L 520 48 L 0 48 Z" fill="#3D5A80"/>
-<text x="16" y="31" font-size="15.5" font-weight="700" fill="#FFFFFF">CLASSROOM_TASKS (Tugas Kelas Guru) ★</text>
-<rect x="1" y="48" width="518" height="32" fill="#FFFFFF"/>
-<rect x="12" y="54" width="44" height="19" rx="4" fill="#FEF3C7"/>
-<text x="34" y="68" font-size="10" font-weight="800" fill="#92400E" text-anchor="middle">PK</text>
-<text x="64" y="69" font-size="13" font-weight="700" fill="#1C1B18">id</text>
-<text x="506" y="69" font-size="11.5" font-weight="500" fill="#5C6460" text-anchor="end">UUID</text>
-<rect x="1" y="80" width="518" height="32" fill="#FBFBF9"/>
-<rect x="12" y="86" width="44" height="19" rx="4" fill="#DBEAFE"/>
-<text x="34" y="100" font-size="10" font-weight="800" fill="#1E40AF" text-anchor="middle">FK</text>
-<text x="64" y="101" font-size="13" font-weight="600" fill="#1C1B18">classroom_id</text>
-<text x="506" y="101" font-size="11.5" font-weight="500" fill="#5C6460" text-anchor="end">UUID</text>
-<rect x="1" y="112" width="518" height="32" fill="#FFFFFF"/>
-<rect x="12" y="118" width="44" height="19" rx="4" fill="#DBEAFE"/>
-<text x="34" y="132" font-size="10" font-weight="800" fill="#1E40AF" text-anchor="middle">FK</text>
-<text x="64" y="133" font-size="13" font-weight="600" fill="#1C1B18">created_by</text>
-<text x="506" y="133" font-size="11.5" font-weight="500" fill="#5C6460" text-anchor="end">UUID</text>
-<rect x="1" y="144" width="518" height="32" fill="#FBFBF9"/>
-<text x="64" y="165" font-size="13" font-weight="600" fill="#1C1B18">title</text>
-<text x="506" y="165" font-size="11.5" font-weight="500" fill="#5C6460" text-anchor="end">TEXT</text>
-<rect x="1" y="176" width="518" height="32" fill="#FFFFFF"/>
-<text x="64" y="197" font-size="13" font-weight="600" fill="#1C1B18">deadline</text>
-<text x="506" y="197" font-size="11.5" font-weight="500" fill="#5C6460" text-anchor="end">TEXT</text>
-<rect x="1" y="208" width="518" height="32" fill="#FBFBF9"/>
-<text x="64" y="229" font-size="13" font-weight="600" fill="#1C1B18">reminder_offsets</text>
-<text x="506" y="229" font-size="11.5" font-weight="500" fill="#5C6460" text-anchor="end">TEXT</text>
-<rect x="1" y="240" width="518" height="32" fill="#FFFFFF"/>
-<text x="64" y="261" font-size="13" font-weight="600" fill="#1C1B18">attachments</text>
-<text x="506" y="261" font-size="11.5" font-weight="500" fill="#5C6460" text-anchor="end">JSONB</text>
+<g transform="translate(830, 460)" filter="url(#card-shadow)">
+<rect width="480" height="280" rx="6" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.3"/>
+<path d="M 0 6 Q 0 0 6 0 L 474 0 Q 480 0 480 6 L 480 42 L 0 42 Z" fill="#B3E0FF" stroke="#CBD5E1" stroke-width="1.1"/>
+<text x="240.0" y="26" class="t-hdr">CLASSROOM_TASKS</text>
+<line x1="82" y1="42" x2="82" y2="280" stroke="#E2E8F0" stroke-width="1"/>
+<line x1="240" y1="42" x2="240" y2="280" stroke="#E2E8F0" stroke-width="1"/>
+<line x1="293" y1="42" x2="293" y2="280" stroke="#E2E8F0" stroke-width="1"/>
+<text x="10" y="63" class="t-type">uuid</text>
+<text x="92" y="63" class="t-name">id</text>
+<text x="266.5" y="63" class="t-key">PK</text>
+<text x="301" y="63" class="t-note">ID tugas kelas</text>
+<line x1="0" y1="76" x2="480" y2="76" stroke="#E2E8F0" stroke-width="1"/>
+<text x="10" y="97" class="t-type">uuid</text>
+<text x="92" y="97" class="t-name">classroom_id</text>
+<text x="266.5" y="97" class="t-key">FK</text>
+<text x="301" y="97" class="t-note">Kelas induk</text>
+<line x1="0" y1="110" x2="480" y2="110" stroke="#E2E8F0" stroke-width="1"/>
+<text x="10" y="131" class="t-type">uuid</text>
+<text x="92" y="131" class="t-name">created_by</text>
+<text x="266.5" y="131" class="t-key">FK</text>
+<text x="301" y="131" class="t-note">Guru pembuat</text>
+<line x1="0" y1="144" x2="480" y2="144" stroke="#E2E8F0" stroke-width="1"/>
+<text x="10" y="165" class="t-type">string</text>
+<text x="92" y="165" class="t-name">title</text>
+<text x="301" y="165" class="t-note">Judul tugas kelas</text>
+<line x1="0" y1="178" x2="480" y2="178" stroke="#E2E8F0" stroke-width="1"/>
+<text x="10" y="199" class="t-type">string</text>
+<text x="92" y="199" class="t-name">deadline</text>
+<text x="301" y="199" class="t-note">Deadline pengumpulan</text>
+<line x1="0" y1="212" x2="480" y2="212" stroke="#E2E8F0" stroke-width="1"/>
+<text x="10" y="233" class="t-type">string</text>
+<text x="92" y="233" class="t-name">reminder_offsets</text>
+<text x="301" y="233" class="t-note">Offset pengingat (menit)</text>
+<line x1="0" y1="246" x2="480" y2="246" stroke="#E2E8F0" stroke-width="1"/>
+<text x="10" y="267" class="t-type">json</text>
+<text x="92" y="267" class="t-name">attachments</text>
+<text x="301" y="267" class="t-note">Lampiran materi guru</text>
 </g>
-<g transform="translate(1440, 460)" filter="url(#shadow)">
-<rect width="520" height="316" rx="10" fill="#FFFFFF" stroke="#D1DCD6" stroke-width="2"/>
-<path d="M 0 10 Q 0 0 10 0 L 510 0 Q 520 0 520 10 L 520 48 L 0 48 Z" fill="#3D5A80"/>
-<text x="16" y="31" font-size="15.5" font-weight="700" fill="#FFFFFF">CLASSROOM_SUBMISSIONS (Pengumpulan Murid) ★</text>
-<rect x="1" y="48" width="518" height="32" fill="#FFFFFF"/>
-<rect x="12" y="54" width="44" height="19" rx="4" fill="#FEF3C7"/>
-<text x="34" y="68" font-size="10" font-weight="800" fill="#92400E" text-anchor="middle">PK</text>
-<text x="64" y="69" font-size="13" font-weight="700" fill="#1C1B18">id</text>
-<text x="506" y="69" font-size="11.5" font-weight="500" fill="#5C6460" text-anchor="end">UUID</text>
-<rect x="1" y="80" width="518" height="32" fill="#FBFBF9"/>
-<rect x="12" y="86" width="44" height="19" rx="4" fill="#DBEAFE"/>
-<text x="34" y="100" font-size="10" font-weight="800" fill="#1E40AF" text-anchor="middle">FK</text>
-<text x="64" y="101" font-size="13" font-weight="600" fill="#1C1B18">classroom_task_id</text>
-<text x="506" y="101" font-size="11.5" font-weight="500" fill="#5C6460" text-anchor="end">UUID</text>
-<rect x="1" y="112" width="518" height="32" fill="#FFFFFF"/>
-<rect x="12" y="118" width="44" height="19" rx="4" fill="#DBEAFE"/>
-<text x="34" y="132" font-size="10" font-weight="800" fill="#1E40AF" text-anchor="middle">FK</text>
-<text x="64" y="133" font-size="13" font-weight="600" fill="#1C1B18">student_id</text>
-<text x="506" y="133" font-size="11.5" font-weight="500" fill="#5C6460" text-anchor="end">UUID</text>
-<rect x="1" y="144" width="518" height="32" fill="#FBFBF9"/>
-<text x="64" y="165" font-size="13" font-weight="600" fill="#1C1B18">submission_name</text>
-<text x="506" y="165" font-size="11.5" font-weight="500" fill="#5C6460" text-anchor="end">TEXT</text>
-<rect x="1" y="176" width="518" height="32" fill="#FFFFFF"/>
-<text x="64" y="197" font-size="13" font-weight="600" fill="#1C1B18">notes</text>
-<text x="506" y="197" font-size="11.5" font-weight="500" fill="#5C6460" text-anchor="end">TEXT</text>
-<rect x="1" y="208" width="518" height="32" fill="#FBFBF9"/>
-<text x="64" y="229" font-size="13" font-weight="600" fill="#1C1B18">file_name</text>
-<text x="506" y="229" font-size="11.5" font-weight="500" fill="#5C6460" text-anchor="end">TEXT</text>
-<rect x="1" y="240" width="518" height="32" fill="#FFFFFF"/>
-<text x="64" y="261" font-size="13" font-weight="600" fill="#1C1B18">file_url</text>
-<text x="506" y="261" font-size="11.5" font-weight="500" fill="#5C6460" text-anchor="end">TEXT</text>
-<rect x="1" y="272" width="518" height="32" fill="#FBFBF9"/>
-<text x="64" y="293" font-size="13" font-weight="600" fill="#1C1B18">edit_count</text>
-<text x="506" y="293" font-size="11.5" font-weight="500" fill="#5C6460" text-anchor="end">INT</text>
+<g transform="translate(1490, 460)" filter="url(#card-shadow)">
+<rect width="490" height="280" rx="6" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.3"/>
+<path d="M 0 6 Q 0 0 6 0 L 484 0 Q 490 0 490 6 L 490 42 L 0 42 Z" fill="#B3E0FF" stroke="#CBD5E1" stroke-width="1.1"/>
+<text x="245.0" y="26" class="t-hdr">CLASSROOM_SUBMISSIONS</text>
+<line x1="83" y1="42" x2="83" y2="280" stroke="#E2E8F0" stroke-width="1"/>
+<line x1="245" y1="42" x2="245" y2="280" stroke="#E2E8F0" stroke-width="1"/>
+<line x1="299" y1="42" x2="299" y2="280" stroke="#E2E8F0" stroke-width="1"/>
+<text x="10" y="63" class="t-type">uuid</text>
+<text x="93" y="63" class="t-name">id</text>
+<text x="272.0" y="63" class="t-key">PK</text>
+<text x="307" y="63" class="t-note">ID pengumpulan</text>
+<line x1="0" y1="76" x2="490" y2="76" stroke="#E2E8F0" stroke-width="1"/>
+<text x="10" y="97" class="t-type">uuid</text>
+<text x="93" y="97" class="t-name">classroom_task_id</text>
+<text x="272.0" y="97" class="t-key">FK</text>
+<text x="307" y="97" class="t-note">Tugas kelas</text>
+<line x1="0" y1="110" x2="490" y2="110" stroke="#E2E8F0" stroke-width="1"/>
+<text x="10" y="131" class="t-type">uuid</text>
+<text x="93" y="131" class="t-name">student_id</text>
+<text x="272.0" y="131" class="t-key">FK</text>
+<text x="307" y="131" class="t-note">Murid pengumpul</text>
+<line x1="0" y1="144" x2="490" y2="144" stroke="#E2E8F0" stroke-width="1"/>
+<text x="10" y="165" class="t-type">string</text>
+<text x="93" y="165" class="t-name">submission_name</text>
+<text x="307" y="165" class="t-note">Nama kiriman</text>
+<line x1="0" y1="178" x2="490" y2="178" stroke="#E2E8F0" stroke-width="1"/>
+<text x="10" y="199" class="t-type">string</text>
+<text x="93" y="199" class="t-name">notes</text>
+<text x="307" y="199" class="t-note">Catatan siswa</text>
+<line x1="0" y1="212" x2="490" y2="212" stroke="#E2E8F0" stroke-width="1"/>
+<text x="10" y="233" class="t-type">string</text>
+<text x="93" y="233" class="t-name">file_name</text>
+<text x="307" y="233" class="t-note">Nama berkas</text>
+<line x1="0" y1="246" x2="490" y2="246" stroke="#E2E8F0" stroke-width="1"/>
+<text x="10" y="267" class="t-type">int</text>
+<text x="93" y="267" class="t-name">edit_count</text>
+<text x="307" y="267" class="t-note">Jumlah revisi</text>
 </g>
-<g transform="translate(2520, 150)" filter="url(#shadow)">
-<rect width="500" height="252" rx="10" fill="#FFFFFF" stroke="#D1DCD6" stroke-width="2"/>
-<path d="M 0 10 Q 0 0 10 0 L 490 0 Q 500 0 500 10 L 500 48 L 0 48 Z" fill="#2E4841"/>
-<text x="16" y="31" font-size="15.5" font-weight="700" fill="#FFFFFF">GROUPS (Kelompok Belajar)</text>
-<rect x="1" y="48" width="498" height="32" fill="#FFFFFF"/>
-<rect x="12" y="54" width="44" height="19" rx="4" fill="#FEF3C7"/>
-<text x="34" y="68" font-size="10" font-weight="800" fill="#92400E" text-anchor="middle">PK</text>
-<text x="64" y="69" font-size="13" font-weight="700" fill="#1C1B18">id</text>
-<text x="486" y="69" font-size="11.5" font-weight="500" fill="#5C6460" text-anchor="end">UUID</text>
-<rect x="1" y="80" width="498" height="32" fill="#FBFBF9"/>
-<rect x="12" y="86" width="44" height="19" rx="4" fill="#DBEAFE"/>
-<text x="34" y="100" font-size="10" font-weight="800" fill="#1E40AF" text-anchor="middle">FK</text>
-<text x="64" y="101" font-size="13" font-weight="600" fill="#1C1B18">owner_id</text>
-<text x="486" y="101" font-size="11.5" font-weight="500" fill="#5C6460" text-anchor="end">UUID</text>
-<rect x="1" y="112" width="498" height="32" fill="#FFFFFF"/>
-<text x="64" y="133" font-size="13" font-weight="600" fill="#1C1B18">name</text>
-<text x="486" y="133" font-size="11.5" font-weight="500" fill="#5C6460" text-anchor="end">TEXT</text>
-<rect x="1" y="144" width="498" height="32" fill="#FBFBF9"/>
-<text x="64" y="165" font-size="13" font-weight="600" fill="#1C1B18">description</text>
-<text x="486" y="165" font-size="11.5" font-weight="500" fill="#5C6460" text-anchor="end">TEXT</text>
-<rect x="1" y="176" width="498" height="32" fill="#FFFFFF"/>
-<rect x="12" y="182" width="44" height="19" rx="4" fill="#F3E8FF"/>
-<text x="34" y="196" font-size="10" font-weight="800" fill="#6B21A8" text-anchor="middle">UQ</text>
-<text x="64" y="197" font-size="13" font-weight="600" fill="#1C1B18">invite_code</text>
-<text x="486" y="197" font-size="11.5" font-weight="500" fill="#5C6460" text-anchor="end">TEXT</text>
-<rect x="1" y="208" width="498" height="32" fill="#FBFBF9"/>
-<text x="64" y="229" font-size="13" font-weight="600" fill="#1C1B18">created_at</text>
-<text x="486" y="229" font-size="11.5" font-weight="500" fill="#5C6460" text-anchor="end">TIMESTAMPTZ</text>
+<g transform="translate(2095, 140)" filter="url(#card-shadow)">
+<rect width="410" height="178" rx="6" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.3"/>
+<path d="M 0 6 Q 0 0 6 0 L 404 0 Q 410 0 410 6 L 410 42 L 0 42 Z" fill="#B3E0FF" stroke="#CBD5E1" stroke-width="1.1"/>
+<text x="205.0" y="26" class="t-hdr">GROUP_MEMBERS</text>
+<line x1="70" y1="42" x2="70" y2="178" stroke="#E2E8F0" stroke-width="1"/>
+<line x1="205" y1="42" x2="205" y2="178" stroke="#E2E8F0" stroke-width="1"/>
+<line x1="250" y1="42" x2="250" y2="178" stroke="#E2E8F0" stroke-width="1"/>
+<text x="10" y="63" class="t-type">uuid</text>
+<text x="80" y="63" class="t-name">group_id</text>
+<text x="227.5" y="63" class="t-key">FK</text>
+<text x="258" y="63" class="t-note">ID kelompok</text>
+<line x1="0" y1="76" x2="410" y2="76" stroke="#E2E8F0" stroke-width="1"/>
+<text x="10" y="97" class="t-type">uuid</text>
+<text x="80" y="97" class="t-name">user_id</text>
+<text x="227.5" y="97" class="t-key">FK</text>
+<text x="258" y="97" class="t-note">ID anggota</text>
+<line x1="0" y1="110" x2="410" y2="110" stroke="#E2E8F0" stroke-width="1"/>
+<text x="10" y="131" class="t-type">enum</text>
+<text x="80" y="131" class="t-name">role</text>
+<text x="258" y="131" class="t-note">owner / member</text>
+<line x1="0" y1="144" x2="410" y2="144" stroke="#E2E8F0" stroke-width="1"/>
+<text x="10" y="165" class="t-type">datetime</text>
+<text x="80" y="165" class="t-name">joined_at</text>
+<text x="258" y="165" class="t-note">Waktu gabung</text>
 </g>
-<g transform="translate(2000, 150)" filter="url(#shadow)">
-<rect width="390" height="188" rx="10" fill="#FFFFFF" stroke="#D1DCD6" stroke-width="2"/>
-<path d="M 0 10 Q 0 0 10 0 L 380 0 Q 390 0 390 10 L 390 48 L 0 48 Z" fill="#1E3A8A"/>
-<text x="16" y="31" font-size="15.5" font-weight="700" fill="#FFFFFF">GROUP_MEMBERS (Peran Tim)</text>
-<rect x="1" y="48" width="388" height="32" fill="#FFFFFF"/>
-<rect x="12" y="54" width="44" height="19" rx="4" fill="#DBEAFE"/>
-<text x="34" y="68" font-size="10" font-weight="800" fill="#1E40AF" text-anchor="middle">FK</text>
-<text x="64" y="69" font-size="13" font-weight="600" fill="#1C1B18">group_id</text>
-<text x="376" y="69" font-size="11.5" font-weight="500" fill="#5C6460" text-anchor="end">UUID</text>
-<rect x="1" y="80" width="388" height="32" fill="#FBFBF9"/>
-<rect x="12" y="86" width="44" height="19" rx="4" fill="#DBEAFE"/>
-<text x="34" y="100" font-size="10" font-weight="800" fill="#1E40AF" text-anchor="middle">FK</text>
-<text x="64" y="101" font-size="13" font-weight="600" fill="#1C1B18">user_id</text>
-<text x="376" y="101" font-size="11.5" font-weight="500" fill="#5C6460" text-anchor="end">UUID</text>
-<rect x="1" y="112" width="388" height="32" fill="#FFFFFF"/>
-<rect x="12" y="118" width="44" height="19" rx="4" fill="#D1FAE5"/>
-<text x="34" y="132" font-size="10" font-weight="800" fill="#065F46" text-anchor="middle">ATTR</text>
-<text x="64" y="133" font-size="13" font-weight="600" fill="#1C1B18">role</text>
-<text x="376" y="133" font-size="11.5" font-weight="500" fill="#5C6460" text-anchor="end">ENUM</text>
-<rect x="1" y="144" width="388" height="32" fill="#FBFBF9"/>
-<rect x="12" y="150" width="44" height="19" rx="4" fill="#D1FAE5"/>
-<text x="34" y="164" font-size="10" font-weight="800" fill="#065F46" text-anchor="middle">ATTR</text>
-<text x="64" y="165" font-size="13" font-weight="600" fill="#1C1B18">joined_at</text>
-<text x="376" y="165" font-size="11.5" font-weight="500" fill="#5C6460" text-anchor="end">TIMESTAMPTZ</text>
+<g transform="translate(2620, 140)" filter="url(#card-shadow)">
+<rect width="410" height="212" rx="6" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.3"/>
+<path d="M 0 6 Q 0 0 6 0 L 404 0 Q 410 0 410 6 L 410 42 L 0 42 Z" fill="#B3E0FF" stroke="#CBD5E1" stroke-width="1.1"/>
+<text x="205.0" y="26" class="t-hdr">GROUPS</text>
+<line x1="70" y1="42" x2="70" y2="212" stroke="#E2E8F0" stroke-width="1"/>
+<line x1="205" y1="42" x2="205" y2="212" stroke="#E2E8F0" stroke-width="1"/>
+<line x1="250" y1="42" x2="250" y2="212" stroke="#E2E8F0" stroke-width="1"/>
+<text x="10" y="63" class="t-type">uuid</text>
+<text x="80" y="63" class="t-name">id</text>
+<text x="227.5" y="63" class="t-key">PK</text>
+<text x="258" y="63" class="t-note">ID kelompok</text>
+<line x1="0" y1="76" x2="410" y2="76" stroke="#E2E8F0" stroke-width="1"/>
+<text x="10" y="97" class="t-type">uuid</text>
+<text x="80" y="97" class="t-name">owner_id</text>
+<text x="227.5" y="97" class="t-key">FK</text>
+<text x="258" y="97" class="t-note">Ketua aktif</text>
+<line x1="0" y1="110" x2="410" y2="110" stroke="#E2E8F0" stroke-width="1"/>
+<text x="10" y="131" class="t-type">string</text>
+<text x="80" y="131" class="t-name">name</text>
+<text x="258" y="131" class="t-note">Nama kelompok</text>
+<line x1="0" y1="144" x2="410" y2="144" stroke="#E2E8F0" stroke-width="1"/>
+<text x="10" y="165" class="t-type">text</text>
+<text x="80" y="165" class="t-name">description</text>
+<text x="258" y="165" class="t-note">Deskripsi projek</text>
+<line x1="0" y1="178" x2="410" y2="178" stroke="#E2E8F0" stroke-width="1"/>
+<text x="10" y="199" class="t-type">string</text>
+<text x="80" y="199" class="t-name">invite_code</text>
+<text x="227.5" y="199" class="t-key">UQ</text>
+<text x="258" y="199" class="t-note">Kode undangan</text>
 </g>
-<g transform="translate(760, 980)" filter="url(#shadow)">
-<rect width="640" height="476" rx="10" fill="#FFFFFF" stroke="#D1DCD6" stroke-width="2"/>
-<path d="M 0 10 Q 0 0 10 0 L 630 0 Q 640 0 640 10 L 640 48 L 0 48 Z" fill="#2E4841"/>
-<text x="16" y="31" font-size="15.5" font-weight="700" fill="#FFFFFF">TASKS (Tugas Individu &amp; Kelompok + Review) ★</text>
-<rect x="1" y="48" width="638" height="32" fill="#FFFFFF"/>
-<rect x="12" y="54" width="44" height="19" rx="4" fill="#FEF3C7"/>
-<text x="34" y="68" font-size="10" font-weight="800" fill="#92400E" text-anchor="middle">PK</text>
-<text x="64" y="69" font-size="13" font-weight="700" fill="#1C1B18">id</text>
-<text x="626" y="69" font-size="11.5" font-weight="500" fill="#5C6460" text-anchor="end">UUID</text>
-<rect x="1" y="80" width="638" height="32" fill="#FBFBF9"/>
-<rect x="12" y="86" width="44" height="19" rx="4" fill="#DBEAFE"/>
-<text x="34" y="100" font-size="10" font-weight="800" fill="#1E40AF" text-anchor="middle">FK</text>
-<text x="64" y="101" font-size="13" font-weight="600" fill="#1C1B18">subject_id</text>
-<text x="626" y="101" font-size="11.5" font-weight="500" fill="#5C6460" text-anchor="end">UUID</text>
-<rect x="1" y="112" width="638" height="32" fill="#FFFFFF"/>
-<rect x="12" y="118" width="44" height="19" rx="4" fill="#DBEAFE"/>
-<text x="34" y="132" font-size="10" font-weight="800" fill="#1E40AF" text-anchor="middle">FK</text>
-<text x="64" y="133" font-size="13" font-weight="600" fill="#1C1B18">group_id</text>
-<text x="626" y="133" font-size="11.5" font-weight="500" fill="#5C6460" text-anchor="end">UUID (NULL)</text>
-<rect x="1" y="144" width="638" height="32" fill="#FBFBF9"/>
-<rect x="12" y="150" width="44" height="19" rx="4" fill="#DBEAFE"/>
-<text x="34" y="164" font-size="10" font-weight="800" fill="#1E40AF" text-anchor="middle">FK</text>
-<text x="64" y="165" font-size="13" font-weight="600" fill="#1C1B18">created_by</text>
-<text x="626" y="165" font-size="11.5" font-weight="500" fill="#5C6460" text-anchor="end">UUID</text>
-<rect x="1" y="176" width="638" height="32" fill="#FFFFFF"/>
-<rect x="12" y="182" width="44" height="19" rx="4" fill="#DBEAFE"/>
-<text x="34" y="196" font-size="10" font-weight="800" fill="#1E40AF" text-anchor="middle">FK</text>
-<text x="64" y="197" font-size="13" font-weight="600" fill="#1C1B18">submitted_by</text>
-<text x="626" y="197" font-size="11.5" font-weight="500" fill="#5C6460" text-anchor="end">UUID (NULL)</text>
-<rect x="1" y="208" width="638" height="32" fill="#FBFBF9"/>
-<text x="64" y="229" font-size="13" font-weight="600" fill="#1C1B18">title</text>
-<text x="626" y="229" font-size="11.5" font-weight="500" fill="#5C6460" text-anchor="end">TEXT</text>
-<rect x="1" y="240" width="638" height="32" fill="#FFFFFF"/>
-<text x="64" y="261" font-size="13" font-weight="600" fill="#1C1B18">deadline</text>
-<text x="626" y="261" font-size="11.5" font-weight="500" fill="#5C6460" text-anchor="end">TEXT</text>
-<rect x="1" y="272" width="638" height="32" fill="#FBFBF9"/>
-<text x="64" y="293" font-size="13" font-weight="600" fill="#1C1B18">progress</text>
-<text x="626" y="293" font-size="11.5" font-weight="500" fill="#5C6460" text-anchor="end">INT (0..100)</text>
-<rect x="1" y="304" width="638" height="32" fill="#FFFFFF"/>
-<text x="64" y="325" font-size="13" font-weight="600" fill="#1C1B18">status</text>
-<text x="626" y="325" font-size="11.5" font-weight="500" fill="#5C6460" text-anchor="end">TEXT</text>
-<rect x="1" y="336" width="638" height="32" fill="#FBFBF9"/>
-<rect x="12" y="342" width="44" height="19" rx="4" fill="#D1FAE5"/>
-<text x="34" y="356" font-size="10" font-weight="800" fill="#065F46" text-anchor="middle">ATTR</text>
-<text x="64" y="357" font-size="13" font-weight="600" fill="#1C1B18">approval_status</text>
-<text x="626" y="357" font-size="11.5" font-weight="500" fill="#5C6460" text-anchor="end">ENUM</text>
-<rect x="1" y="368" width="638" height="32" fill="#FFFFFF"/>
-<text x="64" y="389" font-size="13" font-weight="600" fill="#1C1B18">leader_note</text>
-<text x="626" y="389" font-size="11.5" font-weight="500" fill="#5C6460" text-anchor="end">TEXT</text>
-<rect x="1" y="400" width="638" height="32" fill="#FBFBF9"/>
-<text x="64" y="421" font-size="13" font-weight="600" fill="#1C1B18">reminder_offsets</text>
-<text x="626" y="421" font-size="11.5" font-weight="500" fill="#5C6460" text-anchor="end">TEXT</text>
-<rect x="1" y="432" width="638" height="32" fill="#FFFFFF"/>
-<text x="64" y="453" font-size="13" font-weight="600" fill="#1C1B18">submitted_at / reviewed_at</text>
-<text x="626" y="453" font-size="11.5" font-weight="500" fill="#5C6460" text-anchor="end">TIMESTAMPTZ</text>
+<g transform="translate(2590, 540)" filter="url(#card-shadow)">
+<rect width="440" height="314" rx="6" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.3"/>
+<path d="M 0 6 Q 0 0 6 0 L 434 0 Q 440 0 440 6 L 440 42 L 0 42 Z" fill="#B3E0FF" stroke="#CBD5E1" stroke-width="1.1"/>
+<text x="220.0" y="26" class="t-hdr">GROUP_LOGS</text>
+<line x1="75" y1="42" x2="75" y2="314" stroke="#E2E8F0" stroke-width="1"/>
+<line x1="220" y1="42" x2="220" y2="314" stroke="#E2E8F0" stroke-width="1"/>
+<line x1="268" y1="42" x2="268" y2="314" stroke="#E2E8F0" stroke-width="1"/>
+<text x="10" y="63" class="t-type">uuid</text>
+<text x="85" y="63" class="t-name">id</text>
+<text x="244.0" y="63" class="t-key">PK</text>
+<text x="276" y="63" class="t-note">ID notulensi</text>
+<line x1="0" y1="76" x2="440" y2="76" stroke="#E2E8F0" stroke-width="1"/>
+<text x="10" y="97" class="t-type">uuid</text>
+<text x="85" y="97" class="t-name">group_id</text>
+<text x="244.0" y="97" class="t-key">FK</text>
+<text x="276" y="97" class="t-note">Kelompok</text>
+<line x1="0" y1="110" x2="440" y2="110" stroke="#E2E8F0" stroke-width="1"/>
+<text x="10" y="131" class="t-type">uuid</text>
+<text x="85" y="131" class="t-name">created_by</text>
+<text x="244.0" y="131" class="t-key">FK</text>
+<text x="276" y="131" class="t-note">Pembuat log</text>
+<line x1="0" y1="144" x2="440" y2="144" stroke="#E2E8F0" stroke-width="1"/>
+<text x="10" y="165" class="t-type">string</text>
+<text x="85" y="165" class="t-name">date</text>
+<text x="276" y="165" class="t-note">Tanggal rapat</text>
+<line x1="0" y1="178" x2="440" y2="178" stroke="#E2E8F0" stroke-width="1"/>
+<text x="10" y="199" class="t-type">text</text>
+<text x="85" y="199" class="t-name">attendees</text>
+<text x="276" y="199" class="t-note">Daftar hadir</text>
+<line x1="0" y1="212" x2="440" y2="212" stroke="#E2E8F0" stroke-width="1"/>
+<text x="10" y="233" class="t-type">text</text>
+<text x="85" y="233" class="t-name">decisions</text>
+<text x="276" y="233" class="t-note">Keputusan</text>
+<line x1="0" y1="246" x2="440" y2="246" stroke="#E2E8F0" stroke-width="1"/>
+<text x="10" y="267" class="t-type">text</text>
+<text x="85" y="267" class="t-name">action_items</text>
+<text x="276" y="267" class="t-note">Tindak lanjut</text>
+<line x1="0" y1="280" x2="440" y2="280" stroke="#E2E8F0" stroke-width="1"/>
+<text x="10" y="301" class="t-type">string</text>
+<text x="85" y="301" class="t-name">next_meeting_date</text>
+<text x="276" y="301" class="t-note">Jadwal rapat lanjut</text>
 </g>
-<g transform="translate(1540, 980)" filter="url(#shadow)">
-<rect width="460" height="156" rx="10" fill="#FFFFFF" stroke="#D1DCD6" stroke-width="2"/>
-<path d="M 0 10 Q 0 0 10 0 L 450 0 Q 460 0 460 10 L 460 48 L 0 48 Z" fill="#1E3A8A"/>
-<text x="16" y="31" font-size="15.5" font-weight="700" fill="#FFFFFF">TASK_MEMBERS (Hak Edit Progres &amp; Docs) ★</text>
-<rect x="1" y="48" width="458" height="32" fill="#FFFFFF"/>
-<rect x="12" y="54" width="44" height="19" rx="4" fill="#DBEAFE"/>
-<text x="34" y="68" font-size="10" font-weight="800" fill="#1E40AF" text-anchor="middle">FK</text>
-<text x="64" y="69" font-size="13" font-weight="600" fill="#1C1B18">task_id</text>
-<text x="446" y="69" font-size="11.5" font-weight="500" fill="#5C6460" text-anchor="end">UUID</text>
-<rect x="1" y="80" width="458" height="32" fill="#FBFBF9"/>
-<rect x="12" y="86" width="44" height="19" rx="4" fill="#DBEAFE"/>
-<text x="34" y="100" font-size="10" font-weight="800" fill="#1E40AF" text-anchor="middle">FK</text>
-<text x="64" y="101" font-size="13" font-weight="600" fill="#1C1B18">user_id</text>
-<text x="446" y="101" font-size="11.5" font-weight="500" fill="#5C6460" text-anchor="end">UUID</text>
-<rect x="1" y="112" width="458" height="32" fill="#FFFFFF"/>
-<rect x="12" y="118" width="44" height="19" rx="4" fill="#F3E8FF"/>
-<text x="34" y="132" font-size="10" font-weight="800" fill="#6B21A8" text-anchor="middle">UQ</text>
-<text x="64" y="133" font-size="13" font-weight="600" fill="#1C1B18">(task_id, user_id)</text>
-<text x="446" y="133" font-size="11.5" font-weight="500" fill="#5C6460" text-anchor="end">COMPOSITE</text>
+<g transform="translate(830, 980)" filter="url(#card-shadow)">
+<rect width="570" height="484" rx="6" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.3"/>
+<path d="M 0 6 Q 0 0 6 0 L 564 0 Q 570 0 570 6 L 570 42 L 0 42 Z" fill="#B3E0FF" stroke="#CBD5E1" stroke-width="1.1"/>
+<text x="285.0" y="26" class="t-hdr">TASKS</text>
+<line x1="97" y1="42" x2="97" y2="484" stroke="#E2E8F0" stroke-width="1"/>
+<line x1="285" y1="42" x2="285" y2="484" stroke="#E2E8F0" stroke-width="1"/>
+<line x1="348" y1="42" x2="348" y2="484" stroke="#E2E8F0" stroke-width="1"/>
+<text x="10" y="63" class="t-type">uuid</text>
+<text x="107" y="63" class="t-name">id</text>
+<text x="316.5" y="63" class="t-key">PK</text>
+<text x="356" y="63" class="t-note">ID tugas</text>
+<line x1="0" y1="76" x2="570" y2="76" stroke="#E2E8F0" stroke-width="1"/>
+<text x="10" y="97" class="t-type">uuid</text>
+<text x="107" y="97" class="t-name">subject_id</text>
+<text x="316.5" y="97" class="t-key">FK</text>
+<text x="356" y="97" class="t-note">Mapel tugas</text>
+<line x1="0" y1="110" x2="570" y2="110" stroke="#E2E8F0" stroke-width="1"/>
+<text x="10" y="131" class="t-type">uuid</text>
+<text x="107" y="131" class="t-name">group_id</text>
+<text x="316.5" y="131" class="t-key">FK</text>
+<text x="356" y="131" class="t-note">Khusus kelompok</text>
+<line x1="0" y1="144" x2="570" y2="144" stroke="#E2E8F0" stroke-width="1"/>
+<text x="10" y="165" class="t-type">uuid</text>
+<text x="107" y="165" class="t-name">created_by</text>
+<text x="316.5" y="165" class="t-key">FK</text>
+<text x="356" y="165" class="t-note">Pembuat tugas</text>
+<line x1="0" y1="178" x2="570" y2="178" stroke="#E2E8F0" stroke-width="1"/>
+<text x="10" y="199" class="t-type">uuid</text>
+<text x="107" y="199" class="t-name">submitted_by</text>
+<text x="316.5" y="199" class="t-key">FK</text>
+<text x="356" y="199" class="t-note">Penyelesai 100%</text>
+<line x1="0" y1="212" x2="570" y2="212" stroke="#E2E8F0" stroke-width="1"/>
+<text x="10" y="233" class="t-type">string</text>
+<text x="107" y="233" class="t-name">title</text>
+<text x="356" y="233" class="t-note">Judul tugas</text>
+<line x1="0" y1="246" x2="570" y2="246" stroke="#E2E8F0" stroke-width="1"/>
+<text x="10" y="267" class="t-type">text</text>
+<text x="107" y="267" class="t-name">description</text>
+<text x="356" y="267" class="t-note">Deskripsi</text>
+<line x1="0" y1="280" x2="570" y2="280" stroke="#E2E8F0" stroke-width="1"/>
+<text x="10" y="301" class="t-type">string</text>
+<text x="107" y="301" class="t-name">deadline</text>
+<text x="356" y="301" class="t-note">Deadline wajib</text>
+<line x1="0" y1="314" x2="570" y2="314" stroke="#E2E8F0" stroke-width="1"/>
+<text x="10" y="335" class="t-type">int</text>
+<text x="107" y="335" class="t-name">progress</text>
+<text x="356" y="335" class="t-note">0..100% slider</text>
+<line x1="0" y1="348" x2="570" y2="348" stroke="#E2E8F0" stroke-width="1"/>
+<text x="10" y="369" class="t-type">string</text>
+<text x="107" y="369" class="t-name">status</text>
+<text x="356" y="369" class="t-note">To Do/In Progress/Done</text>
+<line x1="0" y1="382" x2="570" y2="382" stroke="#E2E8F0" stroke-width="1"/>
+<text x="10" y="403" class="t-type">enum</text>
+<text x="107" y="403" class="t-name">approval_status</text>
+<text x="356" y="403" class="t-note">none/pending/approved/rejected</text>
+<line x1="0" y1="416" x2="570" y2="416" stroke="#E2E8F0" stroke-width="1"/>
+<text x="10" y="437" class="t-type">text</text>
+<text x="107" y="437" class="t-name">leader_note</text>
+<text x="356" y="437" class="t-note">Note Ketua (read-only anggota)</text>
+<line x1="0" y1="450" x2="570" y2="450" stroke="#E2E8F0" stroke-width="1"/>
+<text x="10" y="471" class="t-type">string</text>
+<text x="107" y="471" class="t-name">reminder_offsets</text>
+<text x="356" y="471" class="t-note">Minggu/Hari/Jam/Menit</text>
 </g>
-<g transform="translate(1540, 1240)" filter="url(#shadow)">
-<rect width="460" height="284" rx="10" fill="#FFFFFF" stroke="#D1DCD6" stroke-width="2"/>
-<path d="M 0 10 Q 0 0 10 0 L 450 0 Q 460 0 460 10 L 460 48 L 0 48 Z" fill="#B91C1C"/>
-<text x="16" y="31" font-size="15.5" font-weight="700" fill="#FFFFFF">TASK_WARNINGS (Warn Ketua ke Anggota) ★</text>
-<rect x="1" y="48" width="458" height="32" fill="#FFFFFF"/>
-<rect x="12" y="54" width="44" height="19" rx="4" fill="#FEF3C7"/>
-<text x="34" y="68" font-size="10" font-weight="800" fill="#92400E" text-anchor="middle">PK</text>
-<text x="64" y="69" font-size="13" font-weight="700" fill="#1C1B18">id</text>
-<text x="446" y="69" font-size="11.5" font-weight="500" fill="#5C6460" text-anchor="end">UUID</text>
-<rect x="1" y="80" width="458" height="32" fill="#FBFBF9"/>
-<rect x="12" y="86" width="44" height="19" rx="4" fill="#DBEAFE"/>
-<text x="34" y="100" font-size="10" font-weight="800" fill="#1E40AF" text-anchor="middle">FK</text>
-<text x="64" y="101" font-size="13" font-weight="600" fill="#1C1B18">task_id</text>
-<text x="446" y="101" font-size="11.5" font-weight="500" fill="#5C6460" text-anchor="end">UUID</text>
-<rect x="1" y="112" width="458" height="32" fill="#FFFFFF"/>
-<rect x="12" y="118" width="44" height="19" rx="4" fill="#DBEAFE"/>
-<text x="34" y="132" font-size="10" font-weight="800" fill="#1E40AF" text-anchor="middle">FK</text>
-<text x="64" y="133" font-size="13" font-weight="600" fill="#1C1B18">group_id</text>
-<text x="446" y="133" font-size="11.5" font-weight="500" fill="#5C6460" text-anchor="end">UUID</text>
-<rect x="1" y="144" width="458" height="32" fill="#FBFBF9"/>
-<rect x="12" y="150" width="44" height="19" rx="4" fill="#DBEAFE"/>
-<text x="34" y="164" font-size="10" font-weight="800" fill="#1E40AF" text-anchor="middle">FK</text>
-<text x="64" y="165" font-size="13" font-weight="600" fill="#1C1B18">sender_id</text>
-<text x="446" y="165" font-size="11.5" font-weight="500" fill="#5C6460" text-anchor="end">UUID</text>
-<rect x="1" y="176" width="458" height="32" fill="#FFFFFF"/>
-<rect x="12" y="182" width="44" height="19" rx="4" fill="#DBEAFE"/>
-<text x="34" y="196" font-size="10" font-weight="800" fill="#1E40AF" text-anchor="middle">FK</text>
-<text x="64" y="197" font-size="13" font-weight="600" fill="#1C1B18">target_user_id</text>
-<text x="446" y="197" font-size="11.5" font-weight="500" fill="#5C6460" text-anchor="end">UUID</text>
-<rect x="1" y="208" width="458" height="32" fill="#FBFBF9"/>
-<text x="64" y="229" font-size="13" font-weight="600" fill="#1C1B18">message</text>
-<text x="446" y="229" font-size="11.5" font-weight="500" fill="#5C6460" text-anchor="end">TEXT</text>
-<rect x="1" y="240" width="458" height="32" fill="#FFFFFF"/>
-<text x="64" y="261" font-size="13" font-weight="600" fill="#1C1B18">read_at</text>
-<text x="446" y="261" font-size="11.5" font-weight="500" fill="#5C6460" text-anchor="end">TIMESTAMPTZ</text>
+<g transform="translate(1610, 980)" filter="url(#card-shadow)">
+<rect width="440" height="110" rx="6" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.3"/>
+<path d="M 0 6 Q 0 0 6 0 L 434 0 Q 440 0 440 6 L 440 42 L 0 42 Z" fill="#B3E0FF" stroke="#CBD5E1" stroke-width="1.1"/>
+<text x="220.0" y="26" class="t-hdr">TASK_MEMBERS</text>
+<line x1="75" y1="42" x2="75" y2="110" stroke="#E2E8F0" stroke-width="1"/>
+<line x1="220" y1="42" x2="220" y2="110" stroke="#E2E8F0" stroke-width="1"/>
+<line x1="268" y1="42" x2="268" y2="110" stroke="#E2E8F0" stroke-width="1"/>
+<text x="10" y="63" class="t-type">uuid</text>
+<text x="85" y="63" class="t-name">task_id</text>
+<text x="244.0" y="63" class="t-key">FK</text>
+<text x="276" y="63" class="t-note">Tugas kelompok</text>
+<line x1="0" y1="76" x2="440" y2="76" stroke="#E2E8F0" stroke-width="1"/>
+<text x="10" y="97" class="t-type">uuid</text>
+<text x="85" y="97" class="t-name">user_id</text>
+<text x="244.0" y="97" class="t-key">FK</text>
+<text x="276" y="97" class="t-note">Assignee wajib (hak edit)</text>
 </g>
-<g transform="translate(760, 1620)" filter="url(#shadow)">
-<rect width="520" height="284" rx="10" fill="#FFFFFF" stroke="#D1DCD6" stroke-width="2"/>
-<path d="M 0 10 Q 0 0 10 0 L 510 0 Q 520 0 520 10 L 520 48 L 0 48 Z" fill="#3B5A50"/>
-<text x="16" y="31" font-size="15.5" font-weight="700" fill="#FFFFFF">ATTACHMENTS (Dokumentasi Tugas)</text>
-<rect x="1" y="48" width="518" height="32" fill="#FFFFFF"/>
-<rect x="12" y="54" width="44" height="19" rx="4" fill="#FEF3C7"/>
-<text x="34" y="68" font-size="10" font-weight="800" fill="#92400E" text-anchor="middle">PK</text>
-<text x="64" y="69" font-size="13" font-weight="700" fill="#1C1B18">id</text>
-<text x="506" y="69" font-size="11.5" font-weight="500" fill="#5C6460" text-anchor="end">UUID</text>
-<rect x="1" y="80" width="518" height="32" fill="#FBFBF9"/>
-<rect x="12" y="86" width="44" height="19" rx="4" fill="#DBEAFE"/>
-<text x="34" y="100" font-size="10" font-weight="800" fill="#1E40AF" text-anchor="middle">FK</text>
-<text x="64" y="101" font-size="13" font-weight="600" fill="#1C1B18">task_id</text>
-<text x="506" y="101" font-size="11.5" font-weight="500" fill="#5C6460" text-anchor="end">UUID</text>
-<rect x="1" y="112" width="518" height="32" fill="#FFFFFF"/>
-<rect x="12" y="118" width="44" height="19" rx="4" fill="#DBEAFE"/>
-<text x="34" y="132" font-size="10" font-weight="800" fill="#1E40AF" text-anchor="middle">FK</text>
-<text x="64" y="133" font-size="13" font-weight="600" fill="#1C1B18">uploaded_by</text>
-<text x="506" y="133" font-size="11.5" font-weight="500" fill="#5C6460" text-anchor="end">UUID</text>
-<rect x="1" y="144" width="518" height="32" fill="#FBFBF9"/>
-<text x="64" y="165" font-size="13" font-weight="600" fill="#1C1B18">name</text>
-<text x="506" y="165" font-size="11.5" font-weight="500" fill="#5C6460" text-anchor="end">TEXT</text>
-<rect x="1" y="176" width="518" height="32" fill="#FFFFFF"/>
-<text x="64" y="197" font-size="13" font-weight="600" fill="#1C1B18">mime</text>
-<text x="506" y="197" font-size="11.5" font-weight="500" fill="#5C6460" text-anchor="end">TEXT</text>
-<rect x="1" y="208" width="518" height="32" fill="#FBFBF9"/>
-<text x="64" y="229" font-size="13" font-weight="600" fill="#1C1B18">size</text>
-<text x="506" y="229" font-size="11.5" font-weight="500" fill="#5C6460" text-anchor="end">INT</text>
-<rect x="1" y="240" width="518" height="32" fill="#FFFFFF"/>
-<text x="64" y="261" font-size="13" font-weight="600" fill="#1C1B18">storage_path</text>
-<text x="506" y="261" font-size="11.5" font-weight="500" fill="#5C6460" text-anchor="end">TEXT</text>
+<g transform="translate(1610, 1190)" filter="url(#card-shadow)">
+<rect width="460" height="280" rx="6" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.3"/>
+<path d="M 0 6 Q 0 0 6 0 L 454 0 Q 460 0 460 6 L 460 42 L 0 42 Z" fill="#B3E0FF" stroke="#CBD5E1" stroke-width="1.1"/>
+<text x="230.0" y="26" class="t-hdr">TASK_WARNINGS</text>
+<line x1="78" y1="42" x2="78" y2="280" stroke="#E2E8F0" stroke-width="1"/>
+<line x1="230" y1="42" x2="230" y2="280" stroke="#E2E8F0" stroke-width="1"/>
+<line x1="281" y1="42" x2="281" y2="280" stroke="#E2E8F0" stroke-width="1"/>
+<text x="10" y="63" class="t-type">uuid</text>
+<text x="88" y="63" class="t-name">id</text>
+<text x="255.5" y="63" class="t-key">PK</text>
+<text x="289" y="63" class="t-note">ID peringatan</text>
+<line x1="0" y1="76" x2="460" y2="76" stroke="#E2E8F0" stroke-width="1"/>
+<text x="10" y="97" class="t-type">uuid</text>
+<text x="88" y="97" class="t-name">task_id</text>
+<text x="255.5" y="97" class="t-key">FK</text>
+<text x="289" y="97" class="t-note">Tugas terkait</text>
+<line x1="0" y1="110" x2="460" y2="110" stroke="#E2E8F0" stroke-width="1"/>
+<text x="10" y="131" class="t-type">uuid</text>
+<text x="88" y="131" class="t-name">group_id</text>
+<text x="255.5" y="131" class="t-key">FK</text>
+<text x="289" y="131" class="t-note">Kelompok</text>
+<line x1="0" y1="144" x2="460" y2="144" stroke="#E2E8F0" stroke-width="1"/>
+<text x="10" y="165" class="t-type">uuid</text>
+<text x="88" y="165" class="t-name">sender_id</text>
+<text x="255.5" y="165" class="t-key">FK</text>
+<text x="289" y="165" class="t-note">Ketua pengirim warn</text>
+<line x1="0" y1="178" x2="460" y2="178" stroke="#E2E8F0" stroke-width="1"/>
+<text x="10" y="199" class="t-type">uuid</text>
+<text x="88" y="199" class="t-name">target_user_id</text>
+<text x="255.5" y="199" class="t-key">FK</text>
+<text x="289" y="199" class="t-note">Anggota penerima</text>
+<line x1="0" y1="212" x2="460" y2="212" stroke="#E2E8F0" stroke-width="1"/>
+<text x="10" y="233" class="t-type">text</text>
+<text x="88" y="233" class="t-name">message</text>
+<text x="289" y="233" class="t-note">Pesan peringatan</text>
+<line x1="0" y1="246" x2="460" y2="246" stroke="#E2E8F0" stroke-width="1"/>
+<text x="10" y="267" class="t-type">datetime</text>
+<text x="88" y="267" class="t-name">read_at</text>
+<text x="289" y="267" class="t-note">Waktu dibaca</text>
 </g>
-<g transform="translate(2480, 980)" filter="url(#shadow)">
-<rect width="520" height="316" rx="10" fill="#FFFFFF" stroke="#D1DCD6" stroke-width="2"/>
-<path d="M 0 10 Q 0 0 10 0 L 510 0 Q 520 0 520 10 L 520 48 L 0 48 Z" fill="#3B5A50"/>
-<text x="16" y="31" font-size="15.5" font-weight="700" fill="#FFFFFF">GROUP_LOGS (Notulensi Rapat Kelompok)</text>
-<rect x="1" y="48" width="518" height="32" fill="#FFFFFF"/>
-<rect x="12" y="54" width="44" height="19" rx="4" fill="#FEF3C7"/>
-<text x="34" y="68" font-size="10" font-weight="800" fill="#92400E" text-anchor="middle">PK</text>
-<text x="64" y="69" font-size="13" font-weight="700" fill="#1C1B18">id</text>
-<text x="506" y="69" font-size="11.5" font-weight="500" fill="#5C6460" text-anchor="end">UUID</text>
-<rect x="1" y="80" width="518" height="32" fill="#FBFBF9"/>
-<rect x="12" y="86" width="44" height="19" rx="4" fill="#DBEAFE"/>
-<text x="34" y="100" font-size="10" font-weight="800" fill="#1E40AF" text-anchor="middle">FK</text>
-<text x="64" y="101" font-size="13" font-weight="600" fill="#1C1B18">group_id</text>
-<text x="506" y="101" font-size="11.5" font-weight="500" fill="#5C6460" text-anchor="end">UUID</text>
-<rect x="1" y="112" width="518" height="32" fill="#FFFFFF"/>
-<rect x="12" y="118" width="44" height="19" rx="4" fill="#DBEAFE"/>
-<text x="34" y="132" font-size="10" font-weight="800" fill="#1E40AF" text-anchor="middle">FK</text>
-<text x="64" y="133" font-size="13" font-weight="600" fill="#1C1B18">created_by</text>
-<text x="506" y="133" font-size="11.5" font-weight="500" fill="#5C6460" text-anchor="end">UUID</text>
-<rect x="1" y="144" width="518" height="32" fill="#FBFBF9"/>
-<text x="64" y="165" font-size="13" font-weight="600" fill="#1C1B18">date</text>
-<text x="506" y="165" font-size="11.5" font-weight="500" fill="#5C6460" text-anchor="end">TEXT</text>
-<rect x="1" y="176" width="518" height="32" fill="#FFFFFF"/>
-<text x="64" y="197" font-size="13" font-weight="600" fill="#1C1B18">attendees</text>
-<text x="506" y="197" font-size="11.5" font-weight="500" fill="#5C6460" text-anchor="end">TEXT</text>
-<rect x="1" y="208" width="518" height="32" fill="#FBFBF9"/>
-<text x="64" y="229" font-size="13" font-weight="600" fill="#1C1B18">decisions</text>
-<text x="506" y="229" font-size="11.5" font-weight="500" fill="#5C6460" text-anchor="end">TEXT</text>
-<rect x="1" y="240" width="518" height="32" fill="#FFFFFF"/>
-<text x="64" y="261" font-size="13" font-weight="600" fill="#1C1B18">action_items</text>
-<text x="506" y="261" font-size="11.5" font-weight="500" fill="#5C6460" text-anchor="end">TEXT</text>
-<rect x="1" y="272" width="518" height="32" fill="#FBFBF9"/>
-<text x="64" y="293" font-size="13" font-weight="600" fill="#1C1B18">next_meeting_date</text>
-<text x="506" y="293" font-size="11.5" font-weight="500" fill="#5C6460" text-anchor="end">TEXT</text>
+<g transform="translate(830, 1620)" filter="url(#card-shadow)">
+<rect width="520" height="280" rx="6" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.3"/>
+<path d="M 0 6 Q 0 0 6 0 L 514 0 Q 520 0 520 6 L 520 42 L 0 42 Z" fill="#B3E0FF" stroke="#CBD5E1" stroke-width="1.1"/>
+<text x="260.0" y="26" class="t-hdr">ATTACHMENTS</text>
+<line x1="88" y1="42" x2="88" y2="280" stroke="#E2E8F0" stroke-width="1"/>
+<line x1="260" y1="42" x2="260" y2="280" stroke="#E2E8F0" stroke-width="1"/>
+<line x1="317" y1="42" x2="317" y2="280" stroke="#E2E8F0" stroke-width="1"/>
+<text x="10" y="63" class="t-type">uuid</text>
+<text x="98" y="63" class="t-name">id</text>
+<text x="288.5" y="63" class="t-key">PK</text>
+<text x="325" y="63" class="t-note">ID lampiran</text>
+<line x1="0" y1="76" x2="520" y2="76" stroke="#E2E8F0" stroke-width="1"/>
+<text x="10" y="97" class="t-type">uuid</text>
+<text x="98" y="97" class="t-name">task_id</text>
+<text x="288.5" y="97" class="t-key">FK</text>
+<text x="325" y="97" class="t-note">Tugas terkait</text>
+<line x1="0" y1="110" x2="520" y2="110" stroke="#E2E8F0" stroke-width="1"/>
+<text x="10" y="131" class="t-type">uuid</text>
+<text x="98" y="131" class="t-name">uploaded_by</text>
+<text x="288.5" y="131" class="t-key">FK</text>
+<text x="325" y="131" class="t-note">Pengunggah bukti</text>
+<line x1="0" y1="144" x2="520" y2="144" stroke="#E2E8F0" stroke-width="1"/>
+<text x="10" y="165" class="t-type">string</text>
+<text x="98" y="165" class="t-name">name</text>
+<text x="325" y="165" class="t-note">Nama file</text>
+<line x1="0" y1="178" x2="520" y2="178" stroke="#E2E8F0" stroke-width="1"/>
+<text x="10" y="199" class="t-type">string</text>
+<text x="98" y="199" class="t-name">mime</text>
+<text x="325" y="199" class="t-note">Tipe berkas</text>
+<line x1="0" y1="212" x2="520" y2="212" stroke="#E2E8F0" stroke-width="1"/>
+<text x="10" y="233" class="t-type">int</text>
+<text x="98" y="233" class="t-name">size</text>
+<text x="325" y="233" class="t-note">Ukuran bytes</text>
+<line x1="0" y1="246" x2="520" y2="246" stroke="#E2E8F0" stroke-width="1"/>
+<text x="10" y="267" class="t-type">string</text>
+<text x="98" y="267" class="t-name">storage_path</text>
+<text x="325" y="267" class="t-note">Path Supabase bucket</text>
 </g>
-<g transform="translate(2480, 1460)" filter="url(#shadow)">
-<rect width="520" height="156" rx="10" fill="#FFFFFF" stroke="#D1DCD6" stroke-width="2"/>
-<path d="M 0 10 Q 0 0 10 0 L 510 0 Q 520 0 520 10 L 520 48 L 0 48 Z" fill="#475569"/>
-<text x="16" y="31" font-size="15.5" font-weight="700" fill="#FFFFFF">TEMPLATES &amp; APP_VERSIONS ★</text>
-<rect x="1" y="48" width="518" height="32" fill="#FFFFFF"/>
-<rect x="12" y="54" width="44" height="19" rx="4" fill="#FEF3C7"/>
-<text x="34" y="68" font-size="10" font-weight="800" fill="#92400E" text-anchor="middle">PK</text>
-<text x="64" y="69" font-size="13" font-weight="700" fill="#1C1B18">school_schedule_templates</text>
-<text x="506" y="69" font-size="11.5" font-weight="500" fill="#5C6460" text-anchor="end">ENTITY</text>
-<rect x="1" y="80" width="518" height="32" fill="#FBFBF9"/>
-<rect x="12" y="86" width="44" height="19" rx="4" fill="#FEF3C7"/>
-<text x="34" y="100" font-size="10" font-weight="800" fill="#92400E" text-anchor="middle">PK</text>
-<text x="64" y="101" font-size="13" font-weight="700" fill="#1C1B18">app_versions</text>
-<text x="506" y="101" font-size="11.5" font-weight="500" fill="#5C6460" text-anchor="end">ENTITY</text>
-<rect x="1" y="112" width="518" height="32" fill="#FFFFFF"/>
-<text x="64" y="133" font-size="13" font-weight="600" fill="#1C1B18">is_mandatory</text>
-<text x="506" y="133" font-size="11.5" font-weight="500" fill="#5C6460" text-anchor="end">BOOLEAN</text>
+<g transform="translate(2540, 1060)" filter="url(#card-shadow)">
+<rect width="490" height="144" rx="6" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.3"/>
+<path d="M 0 6 Q 0 0 6 0 L 484 0 Q 490 0 490 6 L 490 42 L 0 42 Z" fill="#B3E0FF" stroke="#CBD5E1" stroke-width="1.1"/>
+<text x="245.0" y="26" class="t-hdr">TEMPLATES &amp; APP_VERSIONS</text>
+<line x1="83" y1="42" x2="83" y2="144" stroke="#E2E8F0" stroke-width="1"/>
+<line x1="245" y1="42" x2="245" y2="144" stroke="#E2E8F0" stroke-width="1"/>
+<line x1="299" y1="42" x2="299" y2="144" stroke="#E2E8F0" stroke-width="1"/>
+<text x="10" y="63" class="t-type">entity</text>
+<text x="93" y="63" class="t-name">school_schedule_templates</text>
+<text x="307" y="63" class="t-note">Master jadwal kelas/guru SMKN 8</text>
+<line x1="0" y1="76" x2="490" y2="76" stroke="#E2E8F0" stroke-width="1"/>
+<text x="10" y="97" class="t-type">entity</text>
+<text x="93" y="97" class="t-name">app_versions</text>
+<text x="307" y="97" class="t-note">Versi rilis OTA aplikasi APK</text>
+<line x1="0" y1="110" x2="490" y2="110" stroke="#E2E8F0" stroke-width="1"/>
+<text x="10" y="131" class="t-type">boolean</text>
+<text x="93" y="131" class="t-name">is_mandatory</text>
+<text x="307" y="131" class="t-note">Status paksa update versi</text>
 </g>
-
-    <g transform="translate(70, 1980)" filter="url(#shadow)">
-      <rect width="2930" height="270" rx="12" fill="#FFFFFF" stroke="#3B5A50" stroke-width="2"/>
-      <path d="M 0 12 Q 0 0 12 0 L 2918 0 Q 2930 0 2930 12 L 2930 42 L 0 42 Z" fill="#2E4841"/>
-      <text x="22" y="28" font-size="16" font-weight="700" fill="#FFFFFF">PEMBARUAN ARSITEKTUR CDM v1.2.8 (MULTI-ROLE GURU &amp; SISWA, CLASSROOM, PROGRESS APPROVAL &amp; LEADER NOTE)</text>
-
-      <g transform="translate(24, 62)">
-        <text x="0" y="20" font-size="14" font-weight="700" fill="#1E3A8A">1. Multi-Role Guru &amp; Siswa + School Directory</text>
-        <text x="0" y="42" font-size="12.5" fill="#374151">• USERS menyimpan role ('student'|'teacher'), identity_number (NIS/NIP), dan class_name.</text>
-        <text x="0" y="62" font-size="12.5" fill="#374151">• SCHOOL_DIRECTORY otomatis mendeteksi role &amp; mengisi templat jadwal SMKN 8 (SCHOOL_SCHEDULE_TEMPLATES).</text>
-      </g>
-
-      <g transform="translate(760, 62)">
-        <text x="0" y="20" font-size="14" font-weight="700" fill="#3D5A80">2. Modul Ruang Kelas Guru (Classroom)</text>
-        <text x="0" y="42" font-size="12.5" fill="#374151">• CLASSROOMS (kode CLS...) menampung CLASSROOM_MEMBERS, CLASSROOM_TASKS, dan CLASSROOM_SUBMISSIONS.</text>
-        <text x="0" y="62" font-size="12.5" fill="#374151">• Siswa mendapat notifikasi latar belakang saat guru merilis tugas baru; guru dapat membuka berkas pengumpulan siswa.</text>
-      </g>
-
-      <g transform="translate(1520, 62)">
-        <text x="0" y="20" font-size="14" font-weight="700" fill="#2E4841">3. Progres Slider, Assignee Lock &amp; Review Ketua</text>
-        <text x="0" y="42" font-size="12.5" fill="#374151">• TASK_MEMBERS menentukan hak geser progres 0–100% &amp; upload dokumentasi (ketua hanya jika ikut ditugaskan).</text>
-        <text x="0" y="62" font-size="12.5" fill="#374151">• Simpan 100% -&gt; approval_status='pending' + notif Ketua; Accept -&gt; 'approved' (Batal ke Pending); Deny -&gt; 0% ('rejected').</text>
-        <text x="0" y="82" font-size="12.5" fill="#374151">• Kolom leader_note ("Note Ketua") hanya dapat diedit Ketua kelompok; anggota hanya melihat instruksi perbaikannya.</text>
-      </g>
-
-      <g transform="translate(2280, 62)">
-        <text x="0" y="20" font-size="14" font-weight="700" fill="#B91C1C">4. Warn, Transfer Ownership &amp; OTA Update</text>
-        <text x="0" y="42" font-size="12.5" fill="#374151">• TASK_WARNINGS mengirim peringatan Ketua ke assignee terkait + notifikasi getar brutal.</text>
-        <text x="0" y="62" font-size="12.5" fill="#374151">• GROUP_MEMBERS mendukung transfer kepemilikan atomik (owner ke member) via RPC.</text>
-        <text x="0" y="82" font-size="12.5" fill="#374151">• APP_VERSIONS mengelola rilis OTA APK wajib langsung di aplikasi.</text>
-      </g>
-    </g>
 </svg>

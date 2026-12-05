@@ -6,7 +6,7 @@ os.makedirs("docs_bab3", exist_ok=True)
 DOWNLOADS_DIR = "/home/yusuf/Downloads"
 
 
-def render_svg(svg_path, png_path, pdf_path=None, density=150):
+def render_svg(svg_path, png_path, pdf_path=None, density=180):
     res = subprocess.run(
         ["magick", "-density", str(density), svg_path, png_path],
         capture_output=True,
@@ -32,861 +32,665 @@ def render_svg(svg_path, png_path, pdf_path=None, density=150):
 
 
 # ==============================================================================
-# 1. FLOWCHART MANUAL (As-Is Process) — TANPA TERMINATOR MULAI & SELESAI
+# HELPER SHAPES UNTUK FLOWCHART KLASIK HITAM-PUTIH (FIGJAM / CLASSIC STYLE)
+# ==============================================================================
+def fc_defs():
+    return """  <defs>
+    <style>
+      .fc-box { fill: #FFFFFF; stroke: #1E293B; stroke-width: 1.6; }
+      .fc-term { fill: #FFFFFF; stroke: #1E293B; stroke-width: 1.8; }
+      .fc-group { fill: none; stroke: #E2E8F0; stroke-width: 1.4; }
+      .fc-group-title { font-family: 'Inter', 'Segoe UI', Arial, sans-serif; font-size: 16px; font-weight: 500; fill: #0F172A; }
+      .fc-txt { font-family: 'Inter', 'Segoe UI', Arial, sans-serif; font-size: 12px; fill: #0F172A; text-anchor: middle; }
+      .fc-lbl { font-family: 'Inter', 'Segoe UI', Arial, sans-serif; font-size: 11px; fill: #334155; text-anchor: middle; }
+      .fc-line { stroke: #1E293B; stroke-width: 1.5; fill: none; stroke-linejoin: round; stroke-linecap: round; }
+    </style>
+    <marker id="fc-arrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5" fill="none" stroke="#1E293B" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+  </defs>"""
+
+
+def fc_text_lines(cx, cy, lines, cls="fc-txt", line_h=15):
+    start_y = cy - ((len(lines) - 1) * line_h) / 2 + 4
+    out = []
+    for i, line in enumerate(lines):
+        out.append(f'<text x="{cx}" y="{start_y + i * line_h}" class="{cls}">{html.escape(line)}</text>')
+    return "\n  ".join(out)
+
+
+def fc_rect(cx, cy, w, h, lines):
+    x, y = cx - w / 2, cy - h / 2
+    return f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="4" class="fc-box"/>\n  {fc_text_lines(cx, cy, lines)}'
+
+
+def fc_term(cx, cy, w, h, label):
+    x, y = cx - w / 2, cy - h / 2
+    return f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="{h/2}" class="fc-term"/>\n  <text x="{cx}" y="{cy + 4}" class="fc-txt">{html.escape(label)}</text>'
+
+
+def fc_io(cx, cy, w, h, lines, skew=18):
+    x0, y0 = cx - w / 2, cy - h / 2
+    x1, y1 = cx + w / 2, cy + h / 2
+    pts = f"{x0 + skew},{y0} {x1 + skew},{y0} {x1 - skew},{y1} {x0 - skew},{y1}"
+    return f'<polygon points="{pts}" class="fc-box"/>\n  {fc_text_lines(cx, cy, lines)}'
+
+
+def fc_diamond(cx, cy, w, h, lines):
+    pts = f"{cx},{cy - h/2} {cx + w/2},{cy} {cx},{cy + h/2} {cx - w/2},{cy}"
+    return f'<polygon points="{pts}" class="fc-box"/>\n  {fc_text_lines(cx, cy, lines, line_h=14)}'
+
+
+def fc_path(d, label=None, lx=0, ly=0):
+    s = f'<path d="{d}" class="fc-line" marker-end="url(#fc-arrow)"/>'
+    if label:
+        tw = len(label) * 6.5 + 10
+        s += f'\n  <rect x="{lx - tw/2}" y="{ly - 9}" width="{tw}" height="16" fill="#FFFFFF"/>'
+        s += f'\n  <text x="{lx}" y="{ly + 3}" class="fc-lbl">{html.escape(label)}</text>'
+    return s
+
+
+# ==============================================================================
+# 1. FLOWCHART MANUAL — GAYA KLASIK HITAM PUTIH (TANPA MULAI & SELESAI)
 # ==============================================================================
 def build_flowchart_manual():
-    svg = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1180 1420" width="1180" height="1420">
-  <defs>
-    <style>
-      .title { font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size: 22px; font-weight: bold; fill: #2C3E35; }
-      .subtitle { font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size: 13px; fill: #607268; }
-      .lane-title { font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size: 14px; font-weight: bold; fill: #FFFFFF; }
-      .node-text { font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size: 12px; fill: #263238; }
-      .node-bold { font-weight: bold; }
-      .desc-text { font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size: 11px; fill: #546E7A; }
-      .tag-text { font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size: 11px; font-weight: bold; fill: #C62828; }
-      .line { stroke: #546E7A; stroke-width: 1.8; fill: none; }
-      .line-accent { stroke: #D32F2F; stroke-width: 1.8; stroke-dasharray: 4,4; fill: none; }
-    </style>
-    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-      <path d="M 0 1 L 10 5 L 0 9 z" fill="#546E7A" />
-    </marker>
-    <filter id="shadow" x="-5%" y="-5%" width="110%" height="110%">
-      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-opacity="0.08"/>
-    </filter>
-  </defs>
+    W, H = 700, 1340
+    parts = [
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}">',
+        fc_defs(),
+        f'<rect width="{W}" height="{H}" fill="#FFFFFF"/>',
+    ]
 
-  <rect width="1180" height="1280" fill="#FBFBF9"/>
+    cx = 350
+    # Tanpa MULAI! Langsung masuk ke aktivitas awal manual
+    parts.append(fc_rect(cx, 65, 280, 62, ["guru menyampaikan jadwal,", "materi & tugas baru di kelas / chat"]))
+    parts.append(fc_path(f"M {cx} 96 L {cx} 138"))
 
-  <!-- Header Banner -->
-  <rect x="30" y="20" width="1120" height="65" rx="8" fill="#E8EFEA" stroke="#C4D7CC" stroke-width="1.5"/>
-  <text x="50" y="49" class="title">Gambar 3.2 Flowchart Manual (Prosedur Berjalan Sebelum JadwalStudio)</text>
-  <text x="50" y="70" class="subtitle">Alur Kerja Konvensional Guru, Siswa/Ketua Kelompok, dan Anggota (Tanpa Sistem Terpusat)</text>
+    parts.append(fc_io(cx, 178, 250, 78, ["siswa mencatat jadwal", "& tugas secara manual", "di buku / catatan hp"]))
+    parts.append(fc_path(f"M {cx} 217 L {cx} 262"))
 
-  <!-- Swimlanes -->
-  <rect x="30" y="100" width="330" height="1085" fill="#FFFFFF" stroke="#DCE4DF" stroke-width="1.5"/>
-  <rect x="30" y="100" width="330" height="42" fill="#5B7264"/>
-  <text x="195" y="126" class="lane-title" text-anchor="middle">GURU / PENGAJAR</text>
+    parts.append(fc_diamond(cx, 322, 180, 118, ["jenis tugas:", "individu / kelas", "atau kelompok?"]))
 
-  <rect x="360" y="100" width="460" height="1085" fill="#FFFFFF" stroke="#DCE4DF" stroke-width="1.5"/>
-  <rect x="360" y="100" width="460" height="42" fill="#4B6355"/>
-  <text x="590" y="126" class="lane-title" text-anchor="middle">SISWA / KETUA KELOMPOK</text>
+    # Cabang Kiri: Individu / Kelas
+    lx = 170
+    parts.append(fc_path(f"M {cx - 90} 322 L {lx} 322 L {lx} 422", "individu / kelas", 215, 322))
+    parts.append(fc_rect(lx, 456, 220, 66, ["mengerjakan mandiri tanpa", "pengingat deadline otomatis"]))
+    parts.append(fc_path(f"M {lx} 489 L {lx} 540"))
+    parts.append(fc_rect(lx, 574, 220, 66, ["mengirim file tugas ke guru", "via chat WA (rawan tenggelam)"]))
 
-  <rect x="820" y="100" width="330" height="1085" fill="#FFFFFF" stroke="#DCE4DF" stroke-width="1.5"/>
-  <rect x="820" y="100" width="330" height="42" fill="#5B7264"/>
-  <text x="985" y="126" class="lane-title" text-anchor="middle">ANGGOTA KELOMPOK</text>
+    # Cabang Kanan: Kelompok
+    rx = 525
+    parts.append(fc_path(f"M {cx + 90} 322 L {rx} 322 L {rx} 422", "kelompok", 482, 322))
+    parts.append(fc_rect(rx, 456, 225, 66, ["ketua bagi tugas via chat WA", "(semua bisa ubah & tanpa log)"]))
+    parts.append(fc_path(f"M {rx} 489 L {rx} 540"))
+    parts.append(fc_rect(rx, 574, 225, 66, ["anggota kerja tanpa bar", "progres 0–100% & saling tanya"]))
+    parts.append(fc_path(f"M {rx} 607 L {rx} 656"))
+    parts.append(fc_rect(rx, 690, 225, 66, ["kirim dokumentasi ke chat,", "ketua review & catatan di WA"]))
+    parts.append(fc_path(f"M {rx} 723 L {rx} 768"))
+    parts.append(fc_diamond(rx, 818, 155, 98, ["disetujui", "ketua?"]))
 
-  <!-- Langkah 1 langsung aktivitas (Tanpa MULAI) -->
-  <rect x="65" y="168" width="260" height="74" rx="6" fill="#FFFFFF" stroke="#5B7264" stroke-width="1.6" filter="url(#shadow)"/>
-  <text x="195" y="192" class="node-text node-bold" text-anchor="middle">Menyampaikan Jadwal Pelajaran,</text>
-  <text x="195" y="210" class="node-text" text-anchor="middle">Materi &amp; Tugas Kelas Baru</text>
-  <text x="195" y="228" class="desc-text" text-anchor="middle">(Lisan di kelas / papan tulis / chat WA)</text>
+    # Revisi loop kelompok
+    parts.append(fc_path(f"M {rx + 77.5} 818 L 665 818 L 665 690 L {rx + 112.5} 690", "tolak / revisi", 640, 756))
 
-  <!-- Guru -> Siswa -->
-  <path d="M 325 205 L 455 205" class="line" marker-end="url(#arrow)"/>
+    # Gabung sebelum cek tepat waktu
+    parts.append(f'<path d="M {lx} 607 L {lx} 908 L {cx} 908" class="fc-line"/>')
+    parts.append(f'<path d="M {rx} 867 L {rx} 908 L {cx} 908" class="fc-line"/>')
+    parts.append(f'<rect x="{rx - 30}" y="878" width="56" height="16" fill="#FFFFFF"/>')
+    parts.append(f'<text x="{rx}" y="890" class="fc-lbl">diterima</text>')
+    parts.append(fc_path(f"M {cx} 908 L {cx} 944"))
 
-  <rect x="455" y="168" width="270" height="74" rx="6" fill="#FFFFFF" stroke="#4B6355" stroke-width="1.6" filter="url(#shadow)"/>
-  <text x="590" y="192" class="node-text node-bold" text-anchor="middle">Mencatat Jadwal &amp; Tugas Manual</text>
-  <text x="590" y="210" class="node-text" text-anchor="middle">di Buku Tulis / Catatan HP</text>
-  <text x="590" y="228" class="desc-text" text-anchor="middle">(Tanpa cek NIS/NIP &amp; tanpa sinkron otomatis)</text>
+    parts.append(fc_diamond(cx, 1002, 165, 114, ["selesai", "tepat waktu?"]))
 
-  <path d="M 590 242 L 590 282" class="line" marker-end="url(#arrow)"/>
+    # Tidak tepat waktu
+    parts.append(fc_path(f"M {cx - 82.5} 1002 L 195 1002 L 195 1068", "tidak", 220, 1002))
+    parts.append(fc_rect(195, 1102, 200, 62, ["tugas terlambat /", "overdue"]))
 
-  <!-- Decision Jenis Tugas -->
-  <polygon points="590,282 705,332 590,382 475,332" fill="#FFF8E7" stroke="#E0A93B" stroke-width="1.8" filter="url(#shadow)"/>
-  <text x="590" y="328" class="node-text node-bold" text-anchor="middle">Jenis Penugasan</text>
-  <text x="590" y="344" class="node-text node-bold" text-anchor="middle">yang Dikerjakan?</text>
+    # Ya tepat waktu -> langsung gabung ke menyerahkan tugas
+    parts.append(f'<path d="M {cx + 82.5} 1002 L 455 1002 L 455 1152 L {cx} 1152" class="fc-line"/>')
+    parts.append(f'<rect x="442" y="1062" width="26" height="16" fill="#FFFFFF"/>')
+    parts.append(f'<text x="455" y="1074" class="fc-lbl">ya</text>')
+    parts.append(f'<path d="M 195 1133 L 195 1152 L {cx} 1152" class="fc-line"/>')
+    parts.append(fc_path(f"M {cx} 1152 L {cx} 1184"))
 
-  <!-- Cabang Kiri: Tugas Kelas / Individu -->
-  <path d="M 475 332 L 425 332 L 425 415" class="line" marker-end="url(#arrow)"/>
-  <text x="380" y="324" class="node-text node-bold" fill="#2E7D32">Individu / Kelas</text>
+    parts.append(fc_rect(cx, 1216, 255, 62, ["menyerahkan kompilasi berkas", "tugas ke guru"]))
+    parts.append(fc_path(f"M {cx} 1247 L {cx} 1278"))
 
-  <rect x="372" y="415" width="180" height="66" rx="6" fill="#FFFFFF" stroke="#4B6355" stroke-width="1.5" filter="url(#shadow)"/>
-  <text x="462" y="439" class="node-text node-bold" text-anchor="middle">Kerjakan Mandiri &amp;</text>
-  <text x="462" y="456" class="node-text" text-anchor="middle">Kirim File via Chat WA</text>
-  <text x="462" y="472" class="desc-text" text-anchor="middle">Tanpa pengingat bertahap</text>
+    # Aktivitas akhir tanpa SELESAI
+    parts.append(fc_rect(cx, 1306, 255, 56, ["guru memeriksa kelengkapan", "& mencatat nilai secara manual"]))
 
-  <path d="M 462 481 L 462 520" class="line" marker-end="url(#arrow)"/>
-
-  <rect x="372" y="520" width="180" height="72" rx="6" fill="#FFEBEE" stroke="#EF9A9A" stroke-width="1.5"/>
-  <text x="462" y="542" class="tag-text" text-anchor="middle">! Rawan Telat &amp; Bentrok</text>
-  <text x="462" y="559" class="desc-text" text-anchor="middle">Tidak ada notif tugas baru</text>
-  <text x="462" y="575" class="desc-text" text-anchor="middle">&amp; jadwal sering bertabrakan</text>
-
-  <path d="M 462 592 L 462 1110 L 495 1110" class="line" marker-end="url(#arrow)"/>
-
-  <!-- Cabang Kanan: Tugas Kelompok -->
-  <path d="M 705 332 L 735 332 L 735 415" class="line" marker-end="url(#arrow)"/>
-  <text x="720" y="324" class="node-text node-bold" fill="#1565C0">Kelompok</text>
-
-  <rect x="595" y="415" width="210" height="66" rx="6" fill="#FFFFFF" stroke="#4B6355" stroke-width="1.5" filter="url(#shadow)"/>
-  <text x="700" y="438" class="node-text node-bold" text-anchor="middle">Buat Grup Chat WA Baru</text>
-  <text x="700" y="456" class="node-text" text-anchor="middle">&amp; Bagi Tugas via Teks</text>
-  <text x="700" y="472" class="desc-text" text-anchor="middle">Belum jelas siapa ditugaskan</text>
-
-  <!-- Ketua -> Anggota -->
-  <path d="M 805 448 L 860 448 L 860 510" class="line" marker-end="url(#arrow)"/>
-
-  <rect x="850" y="510" width="270" height="64" rx="6" fill="#FFFFFF" stroke="#5B7264" stroke-width="1.5" filter="url(#shadow)"/>
-  <text x="985" y="534" class="node-text node-bold" text-anchor="middle">Gabung Grup &amp; Mengerjakan</text>
-  <text x="985" y="551" class="node-text" text-anchor="middle">Bagian Masing-Masing</text>
-  <text x="985" y="566" class="desc-text" text-anchor="middle">Tidak ada bar progres 0–100%</text>
-
-  <path d="M 985 574 L 985 620" class="line" marker-end="url(#arrow)"/>
-
-  <rect x="850" y="620" width="270" height="64" rx="6" fill="#FFF9C4" stroke="#FBC02D" stroke-width="1.5"/>
-  <text x="985" y="643" class="node-text node-bold" text-anchor="middle" fill="#F57F17">Saling Tanya Status di Chat:</text>
-  <text x="985" y="661" class="desc-text" text-anchor="middle" fill="#5D4037">"Bagian ini sudah berapa persen?"</text>
-  <text x="985" y="676" class="desc-text" text-anchor="middle" fill="#5D4037">Ketua mengingatkan manual satu-satu</text>
-
-  <path d="M 985 684 L 985 730" class="line" marker-end="url(#arrow)"/>
-
-  <rect x="850" y="730" width="270" height="66" rx="6" fill="#FFFFFF" stroke="#5B7264" stroke-width="1.5" filter="url(#shadow)"/>
-  <text x="985" y="753" class="node-text node-bold" text-anchor="middle">Kirim Dokumentasi / Berkas</text>
-  <text x="985" y="771" class="node-text" text-anchor="middle">via Chat WA / Link Acak</text>
-  <text x="985" y="787" class="desc-text" text-anchor="middle">File tertimbun &amp; siapa pun bisa ubah</text>
-
-  <!-- Anggota -> Ketua Review Manual -->
-  <path d="M 850 763 L 690 763 L 690 830" class="line" marker-end="url(#arrow)"/>
-
-  <rect x="575" y="830" width="230" height="68" rx="6" fill="#FFFFFF" stroke="#4B6355" stroke-width="1.5" filter="url(#shadow)"/>
-  <text x="690" y="853" class="node-text node-bold" text-anchor="middle">Cek Berkas &amp; Review Manual</text>
-  <text x="690" y="871" class="node-text" text-anchor="middle">Apakah Sudah Sesuai?</text>
-  <text x="690" y="887" class="desc-text" text-anchor="middle">Komentar revisi tercecer di obrolan</text>
-
-  <path d="M 690 898 L 690 932" class="line" marker-end="url(#arrow)"/>
-
-  <polygon points="690,932 785,972 690,1012 595,972" fill="#FFF8E7" stroke="#E0A93B" stroke-width="1.8" filter="url(#shadow)"/>
-  <text x="690" y="968" class="node-text node-bold" text-anchor="middle">Hasil</text>
-  <text x="690" y="984" class="node-text node-bold" text-anchor="middle">Diterima?</text>
-
-  <!-- Ditolak Manual -> Anggota revisi -->
-  <path d="M 785 972 L 985 972 L 985 796" class="line-accent" marker-end="url(#arrow)"/>
-  <text x="885" y="964" class="tag-text" text-anchor="middle">Tolak / Revisi via Chat</text>
-
-  <!-- Diterima -> Kompilasi -->
-  <path d="M 690 1012 L 690 1075" class="line" marker-end="url(#arrow)"/>
-  <text x="702" y="1045" class="node-text node-bold" fill="#2E7D32">Diterima</text>
-
-  <!-- Konvergensi Serahkan Tugas -->
-  <rect x="495" y="1075" width="290" height="68" rx="6" fill="#FFFFFF" stroke="#4B6355" stroke-width="1.6" filter="url(#shadow)"/>
-  <text x="640" y="1099" class="node-text node-bold" text-anchor="middle">Kompilasi Manual &amp; Serahkan</text>
-  <text x="640" y="1117" class="node-text" text-anchor="middle">Berkas Tugas ke Guru</text>
-  <text x="640" y="1133" class="desc-text" text-anchor="middle">(Rawan salah versi file &amp; pergantian ketua tak tercatat)</text>
-
-  <!-- Siswa -> Guru -->
-  <path d="M 495 1109 L 325 1109" class="line" marker-end="url(#arrow)"/>
-
-  <!-- Langkah terakhir langsung aktivitas (Tanpa SELESAI) -->
-  <rect x="65" y="1070" width="260" height="78" rx="6" fill="#E8EFEA" stroke="#5B7264" stroke-width="1.8" filter="url(#shadow)"/>
-  <text x="195" y="1097" class="node-text node-bold" text-anchor="middle">Menerima Berkas dari Chat,</text>
-  <text x="195" y="1115" class="node-text" text-anchor="middle">Memeriksa Kelengkapan &amp; Mencatat</text>
-  <text x="195" y="1133" class="node-text" text-anchor="middle">Nilai Siswa Secara Manual</text>
-
-  <!-- Footnote -->
-  <rect x="30" y="1202" width="1120" height="54" rx="6" fill="#FFF3E0" stroke="#FFE0B2"/>
-  <text x="48" y="1225" class="desc-text" fill="#E65100">
-    <tspan font-weight="bold">Kelemahan Prosedur Manual:</tspan> Tidak ada pemisahan peran terstruktur (Guru vs Siswa vs Ketua/Anggota), tidak ada notif tugas baru maupun pengingat eksak,
-  </text>
-  <text x="48" y="1243" class="desc-text" fill="#E65100">
-    jadwal bentrok tak terdeteksi, siapa yang ditugaskan tak terkunci, serta alur review/catatan revisi dari ketua maupun guru bercampur di chat.
-  </text>
-</svg>"""
-    svg = svg.replace('viewBox="0 0 1180 1420" width="1180" height="1420"', 'viewBox="0 0 1180 1280" width="1180" height="1280"')
+    parts.append("</svg>")
     svg_path = "docs_bab3/3.2_diagram_flowchart_manual.svg"
     png_path = "docs_bab3/3.2_diagram_flowchart_manual.png"
     with open(svg_path, "w", encoding="utf-8") as f:
-        f.write(svg)
-    render_svg(svg_path, png_path)
+        f.write("\n".join(parts))
+    render_svg(svg_path, png_path, density=180)
 
 
 # ==============================================================================
-# 2. FLOWCHART SISTEM (To-Be Process — JadwalStudio v1.2.8 Multi-Role)
+# 2. FLOWCHART SISTEM — GAYA KLASIK HITAM PUTIH (MULTI-ROLE + v1.2.8)
 # ==============================================================================
 def build_flowchart_sistem():
-    svg = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1560 2060" width="1560" height="2060">
-  <defs>
-    <style>
-      .title { font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size: 24px; font-weight: bold; fill: #2C3E35; }
-      .subtitle { font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size: 13px; fill: #607268; }
-      .lane-title { font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size: 14px; font-weight: bold; fill: #FFFFFF; }
-      .node-text { font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size: 12px; fill: #263238; }
-      .node-bold { font-weight: bold; }
-      .desc-text { font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size: 11px; fill: #546E7A; }
-      .line { stroke: #546E7A; stroke-width: 1.9; fill: none; }
-      .line-accent { stroke: #2E7D32; stroke-width: 2.0; fill: none; }
-      .line-warn { stroke: #C62828; stroke-width: 1.9; stroke-dasharray: 5,4; fill: none; }
-      .line-blue { stroke: #1E3A8A; stroke-width: 2.0; fill: none; }
-      .badge-yes { font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size: 11px; font-weight: bold; fill: #2E7D32; }
-      .badge-no { font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size: 11px; font-weight: bold; fill: #C62828; }
-      .badge-blue { font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size: 11px; font-weight: bold; fill: #1E3A8A; }
-    </style>
-    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-      <path d="M 0 1 L 10 5 L 0 9 z" fill="#546E7A" />
-    </marker>
-    <marker id="arr-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-      <path d="M 0 1 L 10 5 L 0 9 z" fill="#2E7D32" />
-    </marker>
-    <marker id="arr-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-      <path d="M 0 1 L 10 5 L 0 9 z" fill="#C62828" />
-    </marker>
-    <marker id="arr-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-      <path d="M 0 1 L 10 5 L 0 9 z" fill="#1E3A8A" />
-    </marker>
-    <filter id="shadow" x="-5%" y="-5%" width="110%" height="110%">
-      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-opacity="0.08"/>
-    </filter>
-  </defs>
+    W, H = 1480, 1980
+    parts = [
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}">',
+        fc_defs(),
+        f'<rect width="{W}" height="{H}" fill="#FFFFFF"/>',
+    ]
 
-  <rect width="1560" height="2060" fill="#FBFBF9"/>
+    # Left container: Auth, Role Guru (Kelas), & Role Siswa (Jadwal / Individu)
+    parts.append('<rect x="35" y="30" width="760" height="1915" rx="6" class="fc-group"/>')
+    parts.append('<text x="275" y="58" class="fc-group-title">auth, guru (kelas) &amp; individu</text>')
 
-  <!-- Banner -->
-  <rect x="30" y="20" width="1500" height="68" rx="8" fill="#E8EFEA" stroke="#C4D7CC" stroke-width="1.5"/>
-  <text x="50" y="50" class="title">Gambar 3.3 Flowchart Sistem JadwalStudio v1.2.8 (Multi-Role: Guru, Ketua &amp; Anggota)</text>
-  <text x="50" y="72" class="subtitle">Alur Sistem Terpadu: Auth NIS/NIP, Ruang Kelas Guru, Tugas &amp; Progres Bar 0–100%, Review Ketua (Pending/Accept/Deny/Batal), Notifikasi Latar Belakang &amp; Getar</text>
+    # Right container: Kolaborasi Kelompok, Progres Slider, Review Ketua & Notifikasi
+    parts.append('<rect x="825" y="30" width="620" height="1915" rx="6" class="fc-group"/>')
+    parts.append('<text x="850" y="58" class="fc-group-title">kelompok, progres &amp; review ketua</text>')
 
-  <!-- 4 Swimlanes -->
-  <rect x="30" y="105" width="330" height="1865" fill="#FFFFFF" stroke="#DCE4DF" stroke-width="1.5"/>
-  <rect x="30" y="105" width="330" height="44" fill="#3D5A80"/>
-  <text x="195" y="132" class="lane-title" text-anchor="middle">GURU (PENGAJAR)</text>
+    # ---- KOLOM KIRI: AUTH & ROLE ----
+    ax = 215
+    parts.append(fc_term(ax, 105, 130, 46, "mulai"))
+    parts.append(fc_path(f"M {ax} 128 L {ax} 156"))
+    parts.append(fc_rect(ax, 186, 200, 56, ["buka aplikasi jadwalstudio", "+ cek auto update OTA"]))
+    parts.append(fc_path(f"M {ax} 214 L {ax} 245"))
+    parts.append(fc_diamond(ax, 298, 150, 104, ["sesi token", "valid / login", "atau register?"]))
 
-  <rect x="360" y="105" width="380" height="1865" fill="#FFFFFF" stroke="#DCE4DF" stroke-width="1.5"/>
-  <rect x="360" y="105" width="380" height="44" fill="#5B7264"/>
-  <text x="550" y="132" class="lane-title" text-anchor="middle">SISWA (MANDIRI / KETUA / ANGGOTA)</text>
+    # Cabang register / login -> input NIS/NIP
+    parts.append(fc_path(f"M {ax - 75} 298 L 95 298 L 95 430", "register", 95, 355))
+    parts.append(fc_io(95, 466, 110, 72, ["input nama,", "NIS/NIP,", "email & pass"]))
+    parts.append(fc_path(f"M 95 502 L 95 552 L {ax} 552 L {ax} 574"))
 
-  <rect x="740" y="105" width="440" height="1865" fill="#FFFFFF" stroke="#DCE4DF" stroke-width="1.5"/>
-  <rect x="740" y="105" width="440" height="44" fill="#4B6355"/>
-  <text x="960" y="132" class="lane-title" text-anchor="middle">APLIKASI ANDROID (CLIENT &amp; BACKGROUND SERVICE)</text>
+    parts.append(fc_path(f"M {ax} 350 L {ax} 430", "login", ax, 390))
+    parts.append(fc_io(ax, 466, 120, 72, ["input NIS/NIP", "atau email", "& password"]))
+    parts.append(fc_path(f"M {ax} 502 L {ax} 574"))
 
-  <rect x="1180" y="105" width="350" height="1865" fill="#FFFFFF" stroke="#DCE4DF" stroke-width="1.5"/>
-  <rect x="1180" y="105" width="350" height="44" fill="#3D5346"/>
-  <text x="1355" y="132" class="lane-title" text-anchor="middle">SUPABASE CLOUD (AUTH, RLS, RPC &amp; STORAGE)</text>
+    parts.append(fc_rect(ax, 608, 220, 66, ["validasi auth + deteksi role", "otomatis (school_directory)", "& sinkron jadwal SMKN 8"]))
+    parts.append(fc_path(f"M {ax} 641 L {ax} 675"))
+    parts.append(fc_diamond(ax + 170, 466, 130, 92, ["validasi", "berhasil?"]))
+    parts.append(f'<path d="M {ax + 110} 608 L {ax + 170} 608 L {ax + 170} 512" class="fc-line" marker-end="url(#fc-arrow)"/>')
 
-  <!-- 1. MULAI (Siswa/Guru membuka aplikasi) -->
-  <rect x="460" y="170" width="180" height="44" rx="22" fill="#E0EBE4" stroke="#5B7264" stroke-width="2" filter="url(#shadow)"/>
-  <text x="550" y="197" class="node-text node-bold" text-anchor="middle" fill="#2E4236">MULAI</text>
-  <path d="M 550 214 L 550 245" class="line" marker-end="url(#arr)"/>
+    # Tidak -> error -> kembali ke input login/register
+    parts.append(fc_path(f"M {ax + 235} 466 L 560 466 L 560 545", "tidak", 520, 466))
+    parts.append(fc_rect(560, 578, 145, 64, ["tampil pesan error", "(NIS/NIP/sandi salah)"]))
+    parts.append(f'<path d="M 560 610 L 560 662 L 215 662 L 215 502" class="fc-line" marker-end="url(#fc-arrow)"/>')
 
-  <!-- Buka App -->
-  <rect x="430" y="245" width="240" height="52" rx="6" fill="#FFFFFF" stroke="#5B7264" stroke-width="1.5" filter="url(#shadow)"/>
-  <text x="550" y="268" class="node-text node-bold" text-anchor="middle">Buka Aplikasi JadwalStudio</text>
-  <text x="550" y="285" class="desc-text" text-anchor="middle">Guru atau Siswa masuk ke Splash</text>
+    # Ya -> masuk dashboard + BackgroundSyncService
+    parts.append(fc_path(f"M {ax + 170} 420 L {ax + 170} 360 L 560 360 L 560 715", "ya", 520, 360))
+    parts.append(fc_rect(560, 750, 210, 68, ["panggil get_app_state() &", "aktifkan BackgroundSyncService", "(getar brutal + alarm eksak)"]))
+    parts.append(fc_path(f"M 560 784 L 560 822"))
+    parts.append(fc_diamond(560, 875, 145, 102, ["cek role:", "guru atau", "siswa?"]))
 
-  <path d="M 670 271 L 820 271" class="line" marker-end="url(#arr)"/>
+    # ---- SUB-CABANG GURU ----
+    gx = 175
+    parts.append(fc_path(f"M 487.5 875 L {gx} 875 L {gx} 965", "guru (teacher)", 320, 875))
+    parts.append(fc_rect(gx, 998, 220, 64, ["dashboard guru: kelola mapel,", "jadwal & buat kelas (kode CLS)"]))
+    parts.append(fc_path(f"M {gx} 1030 L {gx} 1072"))
+    parts.append(fc_io(gx, 1110, 200, 74, ["input tugas kelas:", "judul, deadline, reminder", "& lampiran materi"]))
+    parts.append(fc_path(f"M {gx} 1147 L {gx} 1188"))
+    parts.append(fc_rect(gx, 1222, 220, 66, ["simpan classroom_tasks &", "kirim notif tugas baru ke", "perangkat semua murid kelas"]))
+    parts.append(fc_path(f"M {gx} 1255 L {gx} 1300"))
+    parts.append(fc_rect(gx, 1334, 220, 66, ["pantau pengumpulan murid", "& buka file submission via", "FileProvider (classroom_downloads)"]))
 
-  <!-- Client cek sesi & update -->
-  <rect x="820" y="242" width="280" height="58" rx="6" fill="#FFFFFF" stroke="#4B6355" stroke-width="1.5" filter="url(#shadow)"/>
-  <text x="960" y="265" class="node-text node-bold" text-anchor="middle">Cek Sesi (KeyStore AES-256)</text>
-  <text x="960" y="283" class="desc-text" text-anchor="middle">+ Cek Auto-Update (app_versions)</text>
+    # ---- SUB-CABANG SISWA ----
+    sx = 560
+    parts.append(fc_path(f"M {sx} 926 L {sx} 968", "siswa (student)", sx, 945))
+    parts.append(fc_rect(sx, 1002, 235, 66, ["dashboard siswa: progres %,", "nama tugas, status, tugas kelas", "& indikator overdue"]))
+    parts.append(fc_path(f"M {sx} 1035 L {sx} 1074"))
+    parts.append(fc_diamond(sx, 1126, 150, 102, ["pilih fitur:", "jadwal atau", "tugas / kelas?"]))
 
-  <path d="M 960 300 L 960 332" class="line" marker-end="url(#arr)"/>
+    # Kiri siswa: Jadwal + Validasi Bentrok
+    jx = 375
+    parts.append(fc_path(f"M {sx - 75} 1126 L {jx} 1126 L {jx} 1212", "jadwal", 430, 1126))
+    parts.append(fc_io(jx, 1246, 165, 66, ["input mapel,", "hari, jam mulai", "& jam selesai"]))
+    parts.append(fc_path(f"M {jx} 1279 L {jx} 1320"))
+    parts.append(fc_diamond(jx, 1370, 135, 96, ["validasi", "bentrok jam?"]))
+    parts.append(fc_path(f"M {jx - 67.5} 1370 L 295 1370 L 295 1442", "bentrok", 295, 1405))
+    parts.append(fc_rect(295, 1474, 135, 58, ["tampil pesan error", "& tolak simpan"]))
+    parts.append(f'<path d="M 295 1503 L 295 1532 L {jx} 1532 L {jx} 1279" class="fc-line"/>')
 
-  <!-- Decision Sesi Valid -->
-  <polygon points="960,332 1065,372 960,412 855,372" fill="#FFF8E7" stroke="#E0A93B" stroke-width="1.8" filter="url(#shadow)"/>
-  <text x="960" y="368" class="node-text node-bold" text-anchor="middle">Token Valid /</text>
-  <text x="960" y="384" class="node-text node-bold" text-anchor="middle">Auto-Refresh OK?</text>
+    parts.append(fc_path(f"M {jx} 1418 L {jx} 1555", "aman", jx, 1485))
+    parts.append(fc_rect(jx, 1588, 175, 64, ["jadwal tersimpan + pengingat", "15 menit sebelum mulai"]))
 
-  <!-- Tidak -> Input NIS/NIP/Email -->
-  <path d="M 855 372 L 550 372 L 550 425" class="line" marker-end="url(#arr)"/>
-  <text x="690" y="364" class="badge-no">Tidak (Login / Daftar)</text>
+    # Kanan siswa: Tugas Individu / Kelas + Custom Reminder
+    tx = 640
+    parts.append(fc_path(f"M {sx + 75} 1126 L {tx} 1126 L {tx} 1212", "tugas / kelas", 640, 1152))
+    parts.append(fc_rect(tx, 1246, 205, 66, ["join kode CLS / tambah tugas", "& pilih pengingat kustom", "(minggu / hari / jam / menit)"]))
+    parts.append(fc_path(f"M {tx} 1279 L {tx} 1320"))
+    parts.append(fc_rect(tx, 1354, 205, 66, ["kumpulkan / edit tugas kelas", "(bisa edit catatan tanpa wajib", "upload ulang file)"]))
+    parts.append(fc_path(f"M {tx} 1387 L {tx} 1435"))
+    parts.append(fc_rect(tx, 1468, 205, 64, ["terima notif luar aplikasi +", "getar brutal saat deadline /", "guru merilis tugas kelas baru"]))
 
-  <rect x="420" y="425" width="260" height="62" rx="6" fill="#FFFFFF" stroke="#5B7264" stroke-width="1.5" filter="url(#shadow)"/>
-  <text x="550" y="448" class="node-text node-bold" text-anchor="middle">Input NIS / NIP / Email &amp; Sandi</text>
-  <text x="550" y="466" class="desc-text" text-anchor="middle">Auto-deteksi Identitas Sekolah (SMKN 8)</text>
-  <text x="550" y="480" class="desc-text" text-anchor="middle">menentukan Role: teacher atau student</text>
+    # Merge kiri ke selesai (bawah kiri)
+    parts.append(f'<path d="M {gx} 1367 L {gx} 1815 L 430 1815" class="fc-line"/>')
+    parts.append(f'<path d="M {jx} 1620 L {jx} 1815 L 430 1815" class="fc-line"/>')
+    parts.append(f'<path d="M {tx} 1500 L {tx} 1815 L 430 1815" class="fc-line"/>')
+    parts.append(fc_path("M 430 1815 L 430 1852"))
+    parts.append(fc_term(430, 1880, 135, 46, "selesai"))
 
-  <path d="M 680 456 L 1225 456" class="line" marker-end="url(#arr)"/>
+    # ---- KOLOM KANAN: KELOMPOK, PROGRES SLIDER, REVIEW KETUA ----
+    kx = 1075
+    parts.append(fc_term(kx, 105, 130, 46, "mulai"))
+    parts.append(fc_path(f"M {kx} 128 L {kx} 158"))
+    parts.append(fc_rect(kx, 188, 210, 56, ["buka menu kelompok belajar"]))
+    parts.append(fc_path(f"M {kx} 216 L {kx} 248"))
+    parts.append(fc_diamond(kx, 296, 155, 96, ["buat grup atau", "gabung link?"]))
 
-  <rect x="1225" y="424" width="260" height="64" rx="6" fill="#EDE7F6" stroke="#7E57C2" stroke-width="1.5" filter="url(#shadow)"/>
-  <text x="1355" y="446" class="node-text node-bold" text-anchor="middle" fill="#4527A0">Supabase Auth + lookup_school_identity()</text>
-  <text x="1355" y="464" class="desc-text" text-anchor="middle" fill="#512DA8">Terbitkan JWT + Refresh Token + Simpan Role</text>
-  <text x="1355" y="480" class="desc-text" text-anchor="middle" fill="#512DA8">&amp; Auto-Sinkron Jadwal SMKN 8</text>
+    # Gabung (Member) vs Buat (Owner)
+    parts.append(fc_path(f"M {kx - 77.5} 296 L 940 296 L 940 375", "gabung (member)", 950, 326))
+    parts.append(fc_rect(940, 408, 175, 62, ["klik link / kode undangan", "dan masuk sebagai member"]))
 
-  <path d="M 1355 488 L 1355 520 L 1105 520" class="line" marker-end="url(#arr)"/>
-  <path d="M 960 412 L 960 492" class="line" marker-end="url(#arr)"/>
-  <text x="972" y="438" class="badge-yes">Ya</text>
+    parts.append(fc_path(f"M {kx + 77.5} 296 L 1255 296 L 1255 375", "buat (owner)", 1220, 326))
+    parts.append(fc_io(1255, 408, 195, 64, ["input nama kelompok,", "deskripsi & generate", "jadwalstudio://join/..."]))
 
-  <!-- Load state & start BackgroundSyncService -->
-  <rect x="815" y="492" width="290" height="68" rx="6" fill="#E8F5E9" stroke="#4CAF50" stroke-width="1.6" filter="url(#shadow)"/>
-  <text x="960" y="514" class="node-text node-bold" text-anchor="middle" fill="#1B5E20">Panggil RPC get_app_state() &amp;</text>
-  <text x="960" y="531" class="node-text node-bold" text-anchor="middle" fill="#1B5E20">Aktifkan BackgroundSyncService</text>
-  <text x="960" y="548" class="desc-text" text-anchor="middle">Polling 3.5s/5s + Alarm Eksak + Getaran Brutal _v3</text>
+    # Gabung ke masuk detail kelompok
+    parts.append(f'<path d="M 940 439 L 940 478 L {kx} 478" class="fc-line"/>')
+    parts.append(f'<path d="M 1255 440 L 1255 478 L {kx} 478" class="fc-line"/>')
+    parts.append(fc_path(f"M {kx} 478 L {kx} 508"))
 
-  <path d="M 1105 526 L 1225 526" class="line" marker-end="url(#arr)"/>
-  <rect x="1225" y="498" width="260" height="56" rx="6" fill="#EDE7F6" stroke="#7E57C2" stroke-width="1.5"/>
-  <text x="1355" y="522" class="node-text node-bold" text-anchor="middle" fill="#4527A0">Query State Terfilter RLS</text>
-  <text x="1355" y="539" class="desc-text" text-anchor="middle" fill="#512DA8">Jadwal, Tugas, Kelompok &amp; Kelas Guru</text>
+    parts.append(fc_rect(kx, 540, 290, 62, ["kelola anggota (opsi transfer owner", "ke anggota lain via RPC atomik)"]))
+    parts.append(fc_path(f"M {kx} 571 L {kx} 605"))
 
-  <path d="M 960 560 L 960 595" class="line" marker-end="url(#arr)"/>
+    parts.append(fc_io(kx, 642, 275, 72, ["ketua buat tugas kelompok &", "WAJIB pilih minimal 1 assignee", "(ketua bisa pilih diri sendiri)"]))
+    parts.append(fc_path(f"M {kx} 678 L {kx} 714"))
 
-  <!-- Decision Role -->
-  <polygon points="960,595 1070,637 960,679 850,637" fill="#FFF8E7" stroke="#E0A93B" stroke-width="1.8" filter="url(#shadow)"/>
-  <text x="960" y="633" class="node-text node-bold" text-anchor="middle">Cek Role Akun</text>
-  <text x="960" y="649" class="node-text node-bold" text-anchor="middle">(teacher / student)?</text>
+    parts.append(fc_diamond(kx, 766, 175, 102, ["pengguna termasuk", "daftar yang", "ditugaskan?"]))
 
-  <!-- ==================== CABANG ROLE GURU ==================== -->
-  <path d="M 850 637 L 195 637 L 195 700" class="line-blue" marker-end="url(#arr-blue)"/>
-  <text x="290" y="628" class="badge-blue">Role = teacher (Guru)</text>
+    # Bukan assignee -> view only / warn
+    parts.append(fc_path(f"M {kx + 87.5} 766 L 1315 766 L 1315 840", "tidak", 1255, 766))
+    parts.append(fc_rect(1315, 880, 210, 78, ["mode lihat saja (view-only);", "khusus ketua bisa kirim Warn", "& edit/simpan Note Ketua"]))
 
-  <rect x="60" y="700" width="270" height="72" rx="6" fill="#EBF3FF" stroke="#3D5A80" stroke-width="1.6" filter="url(#shadow)"/>
-  <text x="195" y="723" class="node-text node-bold" text-anchor="middle" fill="#1E3A8A">Dashboard Guru &amp; Kelola Kelas</text>
-  <text x="195" y="741" class="desc-text" text-anchor="middle">- Buat Kelas (Kode CLS... / Deep Link)</text>
-  <text x="195" y="757" class="desc-text" text-anchor="middle">- Kelola Jadwal Mengajar &amp; Mapel</text>
+    # Ya assignee -> geser slider & upload doc
+    parts.append(fc_path(f"M {kx} 817 L {kx} 856", "ya", kx, 834))
+    parts.append(fc_rect(kx, 896, 265, 78, ["geser slider progres 0–100%", "(0%: Belum dikerjakan, 1–99%:", "In Progress, 100%: Selesai)", "+ upload dokumentasi bukti"]))
+    parts.append(fc_path(f"M {kx} 935 L {kx} 975"))
 
-  <path d="M 195 772 L 195 815" class="line-blue" marker-end="url(#arr-blue)"/>
+    parts.append(fc_diamond(kx, 1024, 170, 96, ["tekan simpan", "di progres", "100%?"]))
 
-  <rect x="60" y="815" width="270" height="72" rx="6" fill="#FFFFFF" stroke="#3D5A80" stroke-width="1.5" filter="url(#shadow)"/>
-  <text x="195" y="838" class="node-text node-bold" text-anchor="middle">Tambah Tugas Kelas Guru</text>
-  <text x="195" y="856" class="desc-text" text-anchor="middle">Judul, Deadline, Pengingat Kustom,</text>
-  <text x="195" y="872" class="desc-text" text-anchor="middle">&amp; Lampiran Materi ke classroom_files</text>
+    # <100%
+    parts.append(fc_path(f"M {kx - 85} 1024 L 915 1024 L 915 1106", "belum (0–99%)", 920, 1060))
+    parts.append(fc_rect(915, 1140, 155, 66, ["progres % tersimpan,", "terlihat di tugas", "& dashboard"]))
+    parts.append(f'<path d="M 837.5 1140 L 845 1140 L 845 1756 L 910 1756" class="fc-line" marker-end="url(#fc-arrow)"/>')
+    parts.pop()
+    parts.append(f'<path d="M 915 1173 L 915 1756 L 910 1756" class="fc-line"/>')
+    parts.pop()
+    parts.append(f'<path d="M 915 1173 L 915 1756 L 910 1756" class="fc-line" marker-end="url(#fc-arrow)"/>')
 
-  <path d="M 330 872 L 1225 872" class="line-blue" marker-end="url(#arr-blue)"/>
+    # 100% -> Pending + Notif Ketua
+    parts.append(fc_path(f"M {kx + 85} 1024 L 1275 1024 L 1275 1106", "ya (100%)", 1230, 1024))
+    parts.append(fc_rect(1275, 1142, 235, 70, ["status tugas menjadi Pending", "+ kirim notifikasi getar brutal", "ke HP ketua kelompok"]))
+    parts.append(fc_path(f"M 1275 1177 L 1275 1230"))
 
-  <rect x="1225" y="815" width="260" height="72" rx="6" fill="#EDE7F6" stroke="#7E57C2" stroke-width="1.5" filter="url(#shadow)"/>
-  <text x="1355" y="838" class="node-text node-bold" text-anchor="middle" fill="#4527A0">Simpan classrooms / classroom_tasks</text>
-  <text x="1355" y="856" class="desc-text" text-anchor="middle" fill="#512DA8">Broadcast Sync Real-Time ke Murid</text>
-  <text x="1355" y="872" class="desc-text" text-anchor="middle" fill="#512DA8">anggota kelas (classroom_members)</text>
+    # Ketua review
+    parts.append(fc_rect(1275, 1268, 240, 74, ["ketua buka review tugas, cek", "dokumentasi, & isi Note Ketua", "(anggota hanya bisa melihat)"]))
+    parts.append(fc_path(f"M 1275 1305 L 1275 1348"))
 
-  <!-- Supabase kirim Tugas Baru -> Client Murid Notif -->
-  <path d="M 1225 872 L 960 872 L 960 920" class="line-accent" marker-end="url(#arr-green)"/>
-  <rect x="815" y="920" width="290" height="62" rx="6" fill="#FFF8E1" stroke="#FFA000" stroke-width="1.5" filter="url(#shadow)"/>
-  <text x="960" y="942" class="node-text node-bold" text-anchor="middle" fill="#B45309">Deteksi Tugas Baru / Pengingat Kustom</text>
-  <text x="960" y="959" class="desc-text" text-anchor="middle">Notif Heads-Up di Dalam/Luar Aplikasi + Getar Brutal</text>
-  <text x="960" y="974" class="desc-text" text-anchor="middle">(Hari / Jam / Menit &amp; Tugas Kelas Baru)</text>
+    parts.append(fc_diamond(1275, 1400, 160, 102, ["keputusan", "review ketua:", "accept / deny?"]))
 
-  <!-- Guru Cek Pengumpulan Murid -->
-  <path d="M 195 887 L 195 1010" class="line-blue" marker-end="url(#arr-blue)"/>
-  <rect x="60" y="1010" width="270" height="76" rx="6" fill="#EBF3FF" stroke="#3D5A80" stroke-width="1.6" filter="url(#shadow)"/>
-  <text x="195" y="1034" class="node-text node-bold" text-anchor="middle" fill="#1E3A8A">Lihat &amp; Buka Pengumpulan Siswa</text>
-  <text x="195" y="1052" class="desc-text" text-anchor="middle">Unduh file classroom_submissions</text>
-  <text x="195" y="1068" class="desc-text" text-anchor="middle">via FileProvider (classroom_downloads/)</text>
+    # ACCEPT -> Diterima + tombol Batal
+    ax2 = 1045
+    parts.append(fc_path(f"M 1195 1400 L {ax2} 1400 L {ax2} 1480", "accept", 1120, 1400))
+    parts.append(fc_rect(ax2, 1518, 225, 74, ["status Diterima + notif ke", "anggota penyelesai tugas", "(ketua punya tombol Batal)"]))
+    parts.append(fc_path(f"M {ax2} 1555 L {ax2} 1595"))
+    parts.append(fc_diamond(ax2, 1640, 140, 88, ["ketua tekan", "tombol batal?"]))
+    parts.append(fc_path(f"M {ax2 - 70} 1640 L 890 1640 L 890 1268 L 1155 1268", "ya -> pending", 890, 1455))
 
-  <!-- ==================== CABANG ROLE SISWA ==================== -->
-  <path d="M 960 679 L 960 705 L 675 705" class="line-accent" marker-end="url(#arr-green)"/>
-  <text x="775" y="696" class="badge-yes">Role = student (Siswa)</text>
+    # DENY -> Progres 0% + Notif + Note Ketua (route cleanly around right side BELOW view-only box)
+    parts.append(fc_path(f"M 1275 1451 L 1275 1518", "deny", 1275, 1482))
+    parts.append(fc_rect(1275, 1555, 240, 72, ["status Ditolak, progres turun", "ke 0% + simpan Note Ketua", "+ notif perbaikan ke anggota"]))
+    parts.append(f'<path d="M 1395 1555 L 1435 1555 L 1435 948 L 1185 948 L 1185 935" class="fc-line" marker-end="url(#fc-arrow)"/>')
 
-  <rect x="415" y="675" width="260" height="64" rx="6" fill="#E8F5E9" stroke="#4CAF50" stroke-width="1.6" filter="url(#shadow)"/>
-  <text x="545" y="698" class="node-text node-bold" text-anchor="middle" fill="#1B5E20">Dashboard Siswa</text>
-  <text x="545" y="715" class="desc-text" text-anchor="middle">Ringkasan % Kelompok, Nama Tugas, Status,</text>
-  <text x="545" y="730" class="desc-text" text-anchor="middle">Deadline Terdekat &amp; Tugas Kelas Guru</text>
+    # Catat Log Rapat -> Selesai
+    parts.append(fc_path(f"M {ax2} 1684 L {ax2} 1720", "tidak", ax2, 1700))
+    parts.append(fc_rect(ax2, 1756, 260, 70, ["catat notulensi rapat (group_logs)", "& auto-generate event kalender", "jika next_meeting_date terisi"]))
+    parts.append(fc_path(f"M {ax2} 1791 L {ax2} 1848"))
+    parts.append(fc_term(ax2, 1876, 135, 46, "selesai"))
 
-  <path d="M 545 739 L 545 772" class="line" marker-end="url(#arr)"/>
-
-  <!-- Siswa: Gabung & Kumpul Tugas Kelas / Jadwal & Tugas Individu -->
-  <rect x="395" y="772" width="310" height="82" rx="6" fill="#FFFFFF" stroke="#5B7264" stroke-width="1.5" filter="url(#shadow)"/>
-  <text x="550" y="795" class="node-text node-bold" text-anchor="middle">Jadwal, Tugas Individu &amp; Tugas Kelas</text>
-  <text x="550" y="813" class="desc-text" text-anchor="middle">- Tambah Jadwal (Validasi Anti-Bentrok)</text>
-  <text x="550" y="829" class="desc-text" text-anchor="middle">- Join Kode CLS... &amp; Kumpul/Edit Tugas Kelas</text>
-  <text x="550" y="845" class="desc-text" text-anchor="middle">- Atur Pengingat Kustom (Minggu/Hari/Jam/Menit)</text>
-
-  <path d="M 550 854 L 550 1015" class="line" marker-end="url(#arr)"/>
-  <!-- Siswa kumpul tugas kelas terbaca Guru -->
-  <path d="M 395 813 L 350 813 L 350 1048 L 330 1048" class="line-blue" marker-end="url(#arr-blue)"/>
-
-  <!-- ==================== MODUL KELOMPOK & REVIEW v1.2.8 ==================== -->
-  <rect x="390" y="1015" width="320" height="84" rx="6" fill="#FFFFFF" stroke="#2E4841" stroke-width="1.7" filter="url(#shadow)"/>
-  <text x="550" y="1039" class="node-text node-bold" text-anchor="middle" fill="#2E4841">Kolaborasi Kelompok (Owner &amp; Member)</text>
-  <text x="550" y="1057" class="desc-text" text-anchor="middle">- Buat Grup / Gabung Link &amp; Transfer Owner (RPC)</text>
-  <text x="550" y="1073" class="desc-text" text-anchor="middle">- Ketua Wajib Pilih Anggota Assignee Saat Buat Tugas</text>
-  <text x="550" y="1089" class="desc-text" text-anchor="middle">- Anggota/Ketua Non-Assignee Hanya View Saja</text>
-
-  <path d="M 550 1099 L 550 1135" class="line" marker-end="url(#arr)"/>
-
-  <!-- Assignee geser slider & upload doc -->
-  <rect x="390" y="1135" width="320" height="86" rx="6" fill="#FFFFFF" stroke="#4B6355" stroke-width="1.5" filter="url(#shadow)"/>
-  <text x="550" y="1158" class="node-text node-bold" text-anchor="middle">Assignee Geser Progres Bar &amp; Dokumentasi</text>
-  <text x="550" y="1176" class="desc-text" text-anchor="middle">0%: Belum dikerjakan | 1–99%: In Progress | 100%: Selesai</text>
-  <text x="550" y="1192" class="desc-text" text-anchor="middle">+ Upload Dokumentasi (PDF/JPG/DOCX) + Track History</text>
-  <text x="550" y="1208" class="desc-text" text-anchor="middle">Ketua dapat kirim Peringatan (Warn) -&gt; Notif Anggota</text>
-
-  <path d="M 710 1178 L 820 1178" class="line" marker-end="url(#arr)"/>
-
-  <!-- Cek Simpan di 100%? -->
-  <polygon points="960,1135 1070,1178 960,1221 850,1178" fill="#FFF8E7" stroke="#E0A93B" stroke-width="1.8" filter="url(#shadow)"/>
-  <text x="960" y="1174" class="node-text node-bold" text-anchor="middle">Simpan Perubahan</text>
-  <text x="960" y="1190" class="node-text node-bold" text-anchor="middle">di Progres 100%?</text>
-
-  <!-- < 100% -->
-  <path d="M 960 1135 L 960 1070 L 1225 1070" class="line" marker-end="url(#arr)"/>
-  <text x="1030" y="1062" class="desc-text" font-weight="bold">Belum (0–99%)</text>
-
-  <!-- 100% -> Pending & Notif Ketua -->
-  <path d="M 1070 1178 L 1225 1178" class="line-accent" marker-end="url(#arr-green)"/>
-  <text x="1092" y="1169" class="badge-yes">Ya (100%)</text>
-
-  <rect x="1225" y="1040" width="260" height="62" rx="6" fill="#EDE7F6" stroke="#7E57C2" stroke-width="1.5"/>
-  <text x="1355" y="1064" class="node-text node-bold" text-anchor="middle" fill="#4527A0">Update tasks &amp; task_warnings</text>
-  <text x="1355" y="1082" class="desc-text" text-anchor="middle" fill="#512DA8">Simpan % ke DB + Push Lampiran ke Storage</text>
-
-  <rect x="1225" y="1142" width="260" height="72" rx="6" fill="#FFF8E1" stroke="#FFA000" stroke-width="1.6" filter="url(#shadow)"/>
-  <text x="1355" y="1165" class="node-text node-bold" text-anchor="middle" fill="#B45309">Status = Pending + Notif Ketua</text>
-  <text x="1355" y="1183" class="desc-text" text-anchor="middle">Set approval_status='pending', submitted_by</text>
-  <text x="1355" y="1199" class="desc-text" text-anchor="middle">&amp; kirim notif getar ke HP Ketua</text>
-
-  <!-- Review Ketua Flow -->
-  <path d="M 1355 1214 L 1355 1280 L 710 1280" class="line" marker-end="url(#arr)"/>
-
-  <rect x="390" y="1250" width="320" height="76" rx="6" fill="#FFFFFF" stroke="#2E4841" stroke-width="1.6" filter="url(#shadow)"/>
-  <text x="550" y="1273" class="node-text node-bold" text-anchor="middle">Ketua Review Tugas (Pending) &amp; Note Ketua</text>
-  <text x="550" y="1291" class="desc-text" text-anchor="middle">Hanya Ketua yang dapat edit "Note Ketua"</text>
-  <text x="550" y="1307" class="desc-text" text-anchor="middle">(Anggota hanya lihat) &amp; pilih Accept atau Deny</text>
-
-  <path d="M 710 1288 L 850 1335" class="line" marker-end="url(#arr)"/>
-
-  <polygon points="960,1295 1070,1338 960,1381 850,1338" fill="#FFF8E7" stroke="#E0A93B" stroke-width="1.8" filter="url(#shadow)"/>
-  <text x="960" y="1334" class="node-text node-bold" text-anchor="middle">Keputusan</text>
-  <text x="960" y="1350" class="node-text node-bold" text-anchor="middle">Ketua?</text>
-
-  <!-- ACCEPT -->
-  <path d="M 1070 1338 L 1225 1338" class="line-accent" marker-end="url(#arr-green)"/>
-  <text x="1105" y="1329" class="badge-yes">Accept</text>
-
-  <rect x="1225" y="1300" width="260" height="80" rx="6" fill="#E8F5E9" stroke="#2E7D32" stroke-width="1.6" filter="url(#shadow)"/>
-  <text x="1355" y="1322" class="node-text node-bold" text-anchor="middle" fill="#1B5E20">Status = Diterima (Approved)</text>
-  <text x="1355" y="1340" class="desc-text" text-anchor="middle">RPC review_group_task('accept')</text>
-  <text x="1355" y="1356" class="desc-text" text-anchor="middle">Kunci progres + Notif Anggota Disetujui</text>
-  <text x="1355" y="1371" class="desc-text" text-anchor="middle">(Tombol Batal -&gt; kembali ke Pending)</text>
-
-  <!-- DENY -->
-  <path d="M 960 1381 L 960 1455 L 1225 1455" class="line-warn" marker-end="url(#arr-red)"/>
-  <text x="1030" y="1446" class="badge-no">Deny (Tolak + Note Ketua)</text>
-
-  <rect x="1225" y="1416" width="260" height="78" rx="6" fill="#FFEBEE" stroke="#C62828" stroke-width="1.6" filter="url(#shadow)"/>
-  <text x="1355" y="1439" class="node-text node-bold" text-anchor="middle" fill="#B91C1C">Status = Ditolak, Progres Turun 0%</text>
-  <text x="1355" y="1457" class="desc-text" text-anchor="middle">RPC review_group_task('deny', note)</text>
-  <text x="1355" y="1473" class="desc-text" text-anchor="middle">Simpan Note Ketua + Notif Perbaikan</text>
-  <text x="1355" y="1487" class="desc-text" text-anchor="middle">ke Anggota agar dikerjakan ulang</text>
-
-  <!-- Loop back after Deny to Anggota -->
-  <path d="M 1225 1470 L 375 1470 L 375 1178 L 390 1178" class="line-warn" marker-end="url(#arr-red)"/>
-
-  <!-- ==================== LOG RAPAT & KALENDER ==================== -->
-  <path d="M 550 1326 L 550 1560" class="line" marker-end="url(#arr)"/>
-  <rect x="390" y="1560" width="320" height="66" rx="6" fill="#FFFFFF" stroke="#5B7264" stroke-width="1.5" filter="url(#shadow)"/>
-  <text x="550" y="1583" class="node-text node-bold" text-anchor="middle">Log Rapat Kelompok &amp; Kalender Event</text>
-  <text x="550" y="1601" class="desc-text" text-anchor="middle">Notulen rapat + Auto-Event next_meeting_date</text>
-  <text x="550" y="1617" class="desc-text" text-anchor="middle">tersinkron ke tabel group_logs</text>
-
-  <path d="M 710 1593 L 1225 1593" class="line" marker-end="url(#arr)"/>
-  <rect x="1225" y="1562" width="260" height="62" rx="6" fill="#EDE7F6" stroke="#7E57C2" stroke-width="1.5"/>
-  <text x="1355" y="1587" class="node-text node-bold" text-anchor="middle" fill="#4527A0">Simpan group_logs &amp; Sinkron Kalender</text>
-  <text x="1355" y="1606" class="desc-text" text-anchor="middle" fill="#512DA8">Kontribusi &amp; progres langsung diperbarui</text>
-
-  <!-- ==================== LOGOUT & SELESAI ==================== -->
-  <path d="M 550 1626 L 550 1690" class="line" marker-end="url(#arr)"/>
-  <path d="M 195 1086 L 195 1720 L 420 1720" class="line" marker-end="url(#arr)"/>
-
-  <rect x="420" y="1690" width="260" height="60" rx="6" fill="#FFFFFF" stroke="#5B7264" stroke-width="1.5" filter="url(#shadow)"/>
-  <text x="550" y="1713" class="node-text node-bold" text-anchor="middle">Keluar Akun (Logout)</text>
-  <text x="550" y="1731" class="desc-text" text-anchor="middle">Guru / Siswa menekan tombol keluar</text>
-
-  <path d="M 680 1720 L 825 1720" class="line" marker-end="url(#arr)"/>
-  <rect x="825" y="1688" width="270" height="64" rx="6" fill="#FFFFFF" stroke="#4B6355" stroke-width="1.5" filter="url(#shadow)"/>
-  <text x="960" y="1711" class="node-text node-bold" text-anchor="middle">Hapus Sesi KeyStore &amp; Cache Lokal</text>
-  <text x="960" y="1729" class="desc-text" text-anchor="middle">Hentikan BackgroundSyncService + Batalkan</text>
-  <text x="960" y="1744" class="desc-text" text-anchor="middle">Alarm Latar Belakang &amp; Revoke Session</text>
-
-  <path d="M 960 1752 L 960 1800" class="line" marker-end="url(#arr)"/>
-  <rect x="870" y="1800" width="180" height="46" rx="23" fill="#E0EBE4" stroke="#5B7264" stroke-width="2" filter="url(#shadow)"/>
-  <text x="960" y="1828" class="node-text node-bold" text-anchor="middle" fill="#2E4236">SELESAI</text>
-
-  <!-- Footer -->
-  <rect x="30" y="1988" width="1500" height="54" rx="6" fill="#E8F5E9" stroke="#C8E6C9"/>
-  <text x="50" y="2011" class="desc-text" fill="#1B5E20">
-    <tspan font-weight="bold">Arsitektur Sistem v1.2.8:</tspan> Autentikasi multi-role (teacher &amp; student) tervalidasi school_directory (NIS/NIP), eksekusi transaksi sensitif via RPC SECURITY DEFINER
-  </text>
-  <text x="50" y="2029" class="desc-text" fill="#1B5E20">
-    (transfer_group_ownership, review_group_task, join_classroom_by_code), penyimpanan file aman lewat FileProvider, serta BackgroundSyncService + Getar Brutal di luar aplikasi.
-  </text>
-</svg>"""
+    parts.append("</svg>")
     svg_path = "docs_bab3/3.3_diagram_flowchart_sistem.svg"
     png_path = "docs_bab3/3.3_diagram_flowchart_sistem.png"
     with open(svg_path, "w", encoding="utf-8") as f:
-        f.write(svg)
-    render_svg(svg_path, png_path)
+        f.write("\n".join(parts))
+    render_svg(svg_path, png_path, density=160)
 
 
 # ==============================================================================
-# 3. CONCEPTUAL DATA MODEL (CDM v1.2.8 — Multi-Role + Classroom + Review Ketua)
+# 3. CDM v1.2.8 — GAYA ERASER.IO KLASIK (BG KREM, HEADER BIRU MUDA, CROW'S FOOT)
 # ==============================================================================
 def build_cdm_v128():
-    W, H = 3100, 2320
-    BG = "#F9F8F5"
-    BORDER_COLOR = "#D1DCD6"
-    TEXT_MAIN = "#1C1B18"
-    TEXT_MUTED = "#5C6460"
-    LINE_COLOR = "#3B5A50"
+    W, H = 3100, 2120
+    BG = "#FFFDF7"
+    HDR_BLUE = "#B3E0FF"
+    BORDER = "#CBD5E1"
+    GRID = "#E2E8F0"
+    LINE_COL = "#475569"
 
     entities = {
         "USERS": {
-            "x": 95, "y": 150, "w": 465,
-            "title": "USERS / PROFILES (Multi-Role) ★",
-            "header_color": "#2E4841",
+            "x": 145, "y": 140, "w": 465,
+            "title": "USERS / PROFILES",
             "fields": [
-                ("PK", "id", "UUID", "ID unik pengguna (Auth UID)"),
-                ("", "name", "TEXT", "Nama lengkap siswa / guru"),
-                ("UQ", "email", "TEXT", "Email login unik"),
-                ("ATTR", "role", "ENUM", "'student' | 'teacher' (auto NIS/NIP) ★"),
-                ("UQ", "identity_number", "TEXT", "NIS siswa atau NIP guru SMKN 8 ★"),
-                ("", "class_name", "TEXT", "Kelas / mapel pengampu ★"),
-                ("", "photo_url", "TEXT", "Foto profil pengguna"),
+                ("uuid", "id", "PK", "ID akun pengguna"),
+                ("string", "name", "", "Nama lengkap"),
+                ("string", "email", "UQ", "Email unik"),
+                ("enum", "role", "", "student / teacher"),
+                ("string", "identity_number", "UQ", "NIS / NIP SMKN 8"),
+                ("string", "class_name", "", "Kelas / mapel guru"),
+                ("string", "photo_url", "", "Foto profil"),
             ],
         },
         "SCHOOL_DIRECTORY": {
-            "x": 95, "y": 540, "w": 465,
-            "title": "SCHOOL_DIRECTORY (Direktori Sekolah) ★",
-            "header_color": "#1E3A8A",
+            "x": 145, "y": 540, "w": 465,
+            "title": "SCHOOL_DIRECTORY",
             "fields": [
-                ("PK", "id", "UUID", "Primary key direktori"),
-                ("UQ", "identity_number", "TEXT", "Nomor bersih NIS / NIP"),
-                ("", "raw_identity", "TEXT", "Format asli NIP/NIS sekolah"),
-                ("", "role", "ENUM", "'student' | 'teacher'"),
-                ("", "full_name", "TEXT", "Nama resmi sekolah"),
-                ("", "class_or_subject", "TEXT", "Kelas siswa / mapel guru"),
+                ("uuid", "id", "PK", "ID data sekolah"),
+                ("string", "identity_number", "UQ", "Nomor bersih NIS/NIP"),
+                ("string", "raw_identity", "", "Format asli sekolah"),
+                ("enum", "role", "", "student / teacher"),
+                ("string", "full_name", "", "Nama resmi"),
+                ("string", "class_or_subject", "", "Kelas / mapel"),
             ],
         },
         "SUBJECTS": {
-            "x": 95, "y": 900, "w": 465,
-            "title": "SUBJECTS (Mata Pelajaran)",
-            "header_color": "#3B5A50",
+            "x": 145, "y": 900, "w": 465,
+            "title": "SUBJECTS",
             "fields": [
-                ("PK", "id", "UUID", "Primary key mapel"),
-                ("FK", "user_id", "UUID", "Pemilik mapel (-> USERS)"),
-                ("", "name", "TEXT", "Nama mata pelajaran"),
-                ("", "created_at", "TIMESTAMPTZ", "Waktu dibuat"),
+                ("uuid", "id", "PK", "ID mata pelajaran"),
+                ("uuid", "user_id", "FK", "Pemilik mapel"),
+                ("string", "name", "", "Nama mapel"),
             ],
         },
         "SCHEDULES": {
-            "x": 95, "y": 1190, "w": 465,
-            "title": "SCHEDULES (Jadwal Mingguan)",
-            "header_color": "#3B5A50",
+            "x": 145, "y": 1150, "w": 465,
+            "title": "SCHEDULES",
             "fields": [
-                ("PK", "id", "UUID", "Primary key jadwal"),
-                ("FK", "user_id", "UUID", "Pemilik jadwal (-> USERS)"),
-                ("FK", "subject_id", "UUID", "Mapel terkait (-> SUBJECTS)"),
-                ("", "day", "TEXT", "Senin..Minggu"),
-                ("", "start_time", "TEXT", "Jam mulai (validasi anti-bentrok)"),
-                ("", "end_time", "TEXT", "Jam selesai"),
-                ("", "room", "TEXT", "Ruang kelas / lab"),
-                ("", "teacher", "TEXT", "Nama guru / kelas diajar"),
-                ("", "note", "TEXT", "Catatan jadwal"),
+                ("uuid", "id", "PK", "ID jadwal"),
+                ("uuid", "user_id", "FK", "Pemilik jadwal"),
+                ("uuid", "subject_id", "FK", "Mapel terkait"),
+                ("string", "day", "", "Hari (Senin..Minggu)"),
+                ("string", "start_time", "", "Jam mulai"),
+                ("string", "end_time", "", "Jam selesai"),
+                ("string", "room", "", "Ruang / lab"),
+                ("string", "teacher", "", "Nama pengajar"),
             ],
         },
         "CLASSROOMS": {
-            "x": 760, "y": 150, "w": 520,
-            "title": "CLASSROOMS (Kelas Guru) ★",
-            "header_color": "#3D5A80",
+            "x": 830, "y": 140, "w": 480,
+            "title": "CLASSROOMS",
             "fields": [
-                ("PK", "id", "UUID", "Primary key kelas guru"),
-                ("FK", "teacher_id", "UUID", "Guru pembuat kelas (-> USERS)"),
-                ("", "name", "TEXT", "Nama kelas (misal XI PPLG 1)"),
-                ("", "subject_name", "TEXT", "Mata pelajaran kelas"),
-                ("", "description", "TEXT", "Deskripsi kelas"),
-                ("UQ", "invite_code", "TEXT", "Kode undangan CLSxxxxxx"),
+                ("uuid", "id", "PK", "ID ruang kelas guru"),
+                ("uuid", "teacher_id", "FK", "Guru pengampu"),
+                ("string", "name", "", "Nama kelas"),
+                ("string", "subject_name", "", "Nama mapel"),
+                ("string", "invite_code", "UQ", "Kode kelas CLS..."),
             ],
         },
         "CLASSROOM_MEMBERS": {
-            "x": 1440, "y": 150, "w": 480,
-            "title": "CLASSROOM_MEMBERS (Siswa Kelas) ★",
-            "header_color": "#3D5A80",
+            "x": 1490, "y": 140, "w": 460,
+            "title": "CLASSROOM_MEMBERS",
             "fields": [
-                ("FK", "classroom_id", "UUID", "Kelas (-> CLASSROOMS)"),
-                ("FK", "student_id", "UUID", "Siswa anggota (-> USERS)"),
-                ("ATTR", "joined_at", "TIMESTAMPTZ", "Waktu bergabung kelas"),
-                ("UQ", "(classroom_id, student_id)", "COMPOSITE", "1 siswa per kelas"),
+                ("uuid", "classroom_id", "FK", "Kelas guru"),
+                ("uuid", "student_id", "FK", "Siswa bergabung"),
+                ("datetime", "joined_at", "", "Waktu gabung"),
             ],
         },
         "CLASSROOM_TASKS": {
-            "x": 760, "y": 490, "w": 520,
-            "title": "CLASSROOM_TASKS (Tugas Kelas Guru) ★",
-            "header_color": "#3D5A80",
+            "x": 830, "y": 460, "w": 480,
+            "title": "CLASSROOM_TASKS",
             "fields": [
-                ("PK", "id", "UUID", "Primary key tugas kelas"),
-                ("FK", "classroom_id", "UUID", "Kelas induk (-> CLASSROOMS)"),
-                ("FK", "created_by", "UUID", "Guru pembuat (-> USERS)"),
-                ("", "title", "TEXT", "Judul tugas kelas"),
-                ("", "deadline", "TEXT", "Deadline tanggal & jam"),
-                ("", "reminder_offsets", "TEXT", "Pengingat kustom (menit)"),
-                ("", "attachments", "JSONB", "Daftar lampiran materi guru"),
+                ("uuid", "id", "PK", "ID tugas kelas"),
+                ("uuid", "classroom_id", "FK", "Kelas induk"),
+                ("uuid", "created_by", "FK", "Guru pembuat"),
+                ("string", "title", "", "Judul tugas kelas"),
+                ("string", "deadline", "", "Deadline pengumpulan"),
+                ("string", "reminder_offsets", "", "Offset pengingat (menit)"),
+                ("json", "attachments", "", "Lampiran materi guru"),
             ],
         },
         "CLASSROOM_SUBMISSIONS": {
-            "x": 1440, "y": 460, "w": 520,
-            "title": "CLASSROOM_SUBMISSIONS (Pengumpulan Murid) ★",
-            "header_color": "#3D5A80",
+            "x": 1490, "y": 460, "w": 490,
+            "title": "CLASSROOM_SUBMISSIONS",
             "fields": [
-                ("PK", "id", "UUID", "Primary key pengumpulan"),
-                ("FK", "classroom_task_id", "UUID", "Tugas kelas (-> CLASSROOM_TASKS)"),
-                ("FK", "student_id", "UUID", "Murid pengumpul (-> USERS)"),
-                ("", "submission_name", "TEXT", "Judul / nama kiriman"),
-                ("", "notes", "TEXT", "Catatan pengerjaan siswa"),
-                ("", "file_name", "TEXT", "Nama file di classroom_files"),
-                ("", "file_url", "TEXT", "URL unduhan dokumen siswa"),
-                ("", "edit_count", "INT", "Jumlah revisi kiriman"),
-            ],
-        },
-        "GROUPS": {
-            "x": 2520, "y": 150, "w": 500,
-            "title": "GROUPS (Kelompok Belajar)",
-            "header_color": "#2E4841",
-            "fields": [
-                ("PK", "id", "UUID", "Primary key kelompok"),
-                ("FK", "owner_id", "UUID", "Ketua aktif (-> USERS)"),
-                ("", "name", "TEXT", "Nama kelompok belajar"),
-                ("", "description", "TEXT", "Deskripsi / topik projek"),
-                ("UQ", "invite_code", "TEXT", "Kode / link jadwalstudio://join/..."),
-                ("", "created_at", "TIMESTAMPTZ", "Waktu dibentuk"),
+                ("uuid", "id", "PK", "ID pengumpulan"),
+                ("uuid", "classroom_task_id", "FK", "Tugas kelas"),
+                ("uuid", "student_id", "FK", "Murid pengumpul"),
+                ("string", "submission_name", "", "Nama kiriman"),
+                ("string", "notes", "", "Catatan siswa"),
+                ("string", "file_name", "", "Nama berkas"),
+                ("int", "edit_count", "", "Jumlah revisi"),
             ],
         },
         "GROUP_MEMBERS": {
-            "x": 2000, "y": 150, "w": 390,
-            "title": "GROUP_MEMBERS (Peran Tim)",
-            "header_color": "#1E3A8A",
+            "x": 2095, "y": 140, "w": 410,
+            "title": "GROUP_MEMBERS",
             "fields": [
-                ("FK", "group_id", "UUID", "Kelompok (-> GROUPS)"),
-                ("FK", "user_id", "UUID", "Pengguna (-> USERS)"),
-                ("ATTR", "role", "ENUM", "'owner' | 'member' (transfer RPC)"),
-                ("ATTR", "joined_at", "TIMESTAMPTZ", "Waktu bergabung"),
+                ("uuid", "group_id", "FK", "ID kelompok"),
+                ("uuid", "user_id", "FK", "ID anggota"),
+                ("enum", "role", "", "owner / member"),
+                ("datetime", "joined_at", "", "Waktu gabung"),
+            ],
+        },
+        "GROUPS": {
+            "x": 2620, "y": 140, "w": 410,
+            "title": "GROUPS",
+            "fields": [
+                ("uuid", "id", "PK", "ID kelompok"),
+                ("uuid", "owner_id", "FK", "Ketua aktif"),
+                ("string", "name", "", "Nama kelompok"),
+                ("text", "description", "", "Deskripsi projek"),
+                ("string", "invite_code", "UQ", "Kode undangan"),
+            ],
+        },
+        "LOGS": {
+            "x": 2590, "y": 540, "w": 440,
+            "title": "GROUP_LOGS",
+            "fields": [
+                ("uuid", "id", "PK", "ID notulensi"),
+                ("uuid", "group_id", "FK", "Kelompok"),
+                ("uuid", "created_by", "FK", "Pembuat log"),
+                ("string", "date", "", "Tanggal rapat"),
+                ("text", "attendees", "", "Daftar hadir"),
+                ("text", "decisions", "", "Keputusan"),
+                ("text", "action_items", "", "Tindak lanjut"),
+                ("string", "next_meeting_date", "", "Jadwal rapat lanjut"),
             ],
         },
         "TASKS": {
-            "x": 760, "y": 980, "w": 640,
-            "title": "TASKS (Tugas Individu & Kelompok + Review) ★",
-            "header_color": "#2E4841",
+            "x": 830, "y": 980, "w": 570,
+            "title": "TASKS",
             "fields": [
-                ("PK", "id", "UUID", "Primary key tugas"),
-                ("FK", "subject_id", "UUID", "Mapel tugas (-> SUBJECTS)"),
-                ("FK", "group_id", "UUID (NULL)", "Terisi jika tugas kelompok (-> GROUPS)"),
-                ("FK", "created_by", "UUID", "Pembuat awal (-> USERS)"),
-                ("FK", "submitted_by", "UUID (NULL)", "Assignee penyelesai 100% ★"),
-                ("", "title", "TEXT", "Judul tugas"),
-                ("", "deadline", "TEXT", "Deadline tanggal & jam"),
-                ("", "progress", "INT (0..100)", "Slider: 0% Belum | 1–99% In Progress | 100% Selesai ★"),
-                ("", "status", "TEXT", "'To Do' | 'In Progress' | 'Done'"),
-                ("ATTR", "approval_status", "ENUM", "'none' | 'pending' | 'approved' | 'rejected' ★"),
-                ("", "leader_note", "TEXT", "Note Ketua (edit Ketua, view Anggota) ★"),
-                ("", "reminder_offsets", "TEXT", "Offset pengingat (minggu/hari/jam/menit)"),
-                ("", "submitted_at / reviewed_at", "TIMESTAMPTZ", "Timestamp submit 100% & Accept/Deny ★"),
+                ("uuid", "id", "PK", "ID tugas"),
+                ("uuid", "subject_id", "FK", "Mapel tugas"),
+                ("uuid", "group_id", "FK", "Khusus kelompok"),
+                ("uuid", "created_by", "FK", "Pembuat tugas"),
+                ("uuid", "submitted_by", "FK", "Penyelesai 100%"),
+                ("string", "title", "", "Judul tugas"),
+                ("text", "description", "", "Deskripsi"),
+                ("string", "deadline", "", "Deadline wajib"),
+                ("int", "progress", "", "0..100% slider"),
+                ("string", "status", "", "To Do/In Progress/Done"),
+                ("enum", "approval_status", "", "none/pending/approved/rejected"),
+                ("text", "leader_note", "", "Note Ketua (read-only anggota)"),
+                ("string", "reminder_offsets", "", "Minggu/Hari/Jam/Menit"),
             ],
         },
         "TASK_MEMBERS": {
-            "x": 1540, "y": 980, "w": 460,
-            "title": "TASK_MEMBERS (Hak Edit Progres & Docs) ★",
-            "header_color": "#1E3A8A",
+            "x": 1610, "y": 980, "w": 440,
+            "title": "TASK_MEMBERS",
             "fields": [
-                ("FK", "task_id", "UUID", "Tugas kelompok (-> TASKS)"),
-                ("FK", "user_id", "UUID", "Anggota/Ketua ditugaskan (-> USERS)"),
-                ("UQ", "(task_id, user_id)", "COMPOSITE", "Hanya assignee bisa geser % & upload"),
+                ("uuid", "task_id", "FK", "Tugas kelompok"),
+                ("uuid", "user_id", "FK", "Assignee wajib (hak edit)"),
             ],
         },
         "TASK_WARNINGS": {
-            "x": 1540, "y": 1240, "w": 460,
-            "title": "TASK_WARNINGS (Warn Ketua ke Anggota) ★",
-            "header_color": "#B91C1C",
+            "x": 1610, "y": 1190, "w": 460,
+            "title": "TASK_WARNINGS",
             "fields": [
-                ("PK", "id", "UUID", "Primary key peringatan"),
-                ("FK", "task_id", "UUID", "Tugas terkait (-> TASKS)"),
-                ("FK", "group_id", "UUID", "Kelompok terkait (-> GROUPS)"),
-                ("FK", "sender_id", "UUID", "Ketua pengirim warn (-> USERS)"),
-                ("FK", "target_user_id", "UUID", "Anggota penerima warn (-> USERS)"),
-                ("", "message", "TEXT", "Isi pesan peringatan"),
-                ("", "read_at", "TIMESTAMPTZ", "Waktu dibaca anggota"),
+                ("uuid", "id", "PK", "ID peringatan"),
+                ("uuid", "task_id", "FK", "Tugas terkait"),
+                ("uuid", "group_id", "FK", "Kelompok"),
+                ("uuid", "sender_id", "FK", "Ketua pengirim warn"),
+                ("uuid", "target_user_id", "FK", "Anggota penerima"),
+                ("text", "message", "", "Pesan peringatan"),
+                ("datetime", "read_at", "", "Waktu dibaca"),
             ],
         },
         "ATTACHMENTS": {
-            "x": 760, "y": 1620, "w": 520,
-            "title": "ATTACHMENTS (Dokumentasi Tugas)",
-            "header_color": "#3B5A50",
+            "x": 830, "y": 1620, "w": 520,
+            "title": "ATTACHMENTS",
             "fields": [
-                ("PK", "id", "UUID", "Primary key lampiran"),
-                ("FK", "task_id", "UUID", "Tugas terkait (-> TASKS)"),
-                ("FK", "uploaded_by", "UUID", "Pengunggah (assignee) (-> USERS)"),
-                ("", "name", "TEXT", "Nama berkas (PDF/JPG/PNG/DOCX)"),
-                ("", "mime", "TEXT", "Tipe MIME berkas"),
-                ("", "size", "INT", "Ukuran file (maks 10MB)"),
-                ("", "storage_path", "TEXT", "Path pada Supabase bucket attachments"),
+                ("uuid", "id", "PK", "ID lampiran"),
+                ("uuid", "task_id", "FK", "Tugas terkait"),
+                ("uuid", "uploaded_by", "FK", "Pengunggah bukti"),
+                ("string", "name", "", "Nama file"),
+                ("string", "mime", "", "Tipe berkas"),
+                ("int", "size", "", "Ukuran bytes"),
+                ("string", "storage_path", "", "Path Supabase bucket"),
             ],
         },
-        "GROUP_LOGS": {
-            "x": 2480, "y": 980, "w": 520,
-            "title": "GROUP_LOGS (Notulensi Rapat Kelompok)",
-            "header_color": "#3B5A50",
+        "TEMPLATES_APP": {
+            "x": 2540, "y": 1060, "w": 490,
+            "title": "TEMPLATES & APP_VERSIONS",
             "fields": [
-                ("PK", "id", "UUID", "Primary key notulensi"),
-                ("FK", "group_id", "UUID", "Kelompok (-> GROUPS)"),
-                ("FK", "created_by", "UUID", "Pembuat log (-> USERS)"),
-                ("", "date", "TEXT", "Tanggal rapat"),
-                ("", "attendees", "TEXT", "Daftar anggota hadir"),
-                ("", "decisions", "TEXT", "Keputusan pertemuan"),
-                ("", "action_items", "TEXT", "Tindak lanjut tim"),
-                ("", "next_meeting_date", "TEXT", "Jadwal rapat berikut (auto event)"),
-            ],
-        },
-        "SYSTEM_TEMPLATES_RELEASES": {
-            "x": 2480, "y": 1460, "w": 520,
-            "title": "TEMPLATES & APP_VERSIONS ★",
-            "header_color": "#475569",
-            "fields": [
-                ("PK", "school_schedule_templates", "ENTITY", "Master jadwal SMKN 8 (target_type, key, day)"),
-                ("PK", "app_versions", "ENTITY", "Metadata OTA update (version_code, apk_url)"),
-                ("", "is_mandatory", "BOOLEAN", "Paksa update versi terbaru di klien"),
+                ("entity", "school_schedule_templates", "", "Master jadwal kelas/guru SMKN 8"),
+                ("entity", "app_versions", "", "Versi rilis OTA aplikasi APK"),
+                ("boolean", "is_mandatory", "", "Status paksa update versi"),
             ],
         },
     }
 
-    connectors = [
-        # Users relationships
-        {"from": (325, 422), "to": (325, 540), "card_from": "1", "card_to": "0..1", "label": "cocok NIS/NIP", "color": "#1E3A8A"},
-        {"from": (325, 780), "to": (325, 900), "card_from": "0..N", "card_to": "1", "label": "auto mapel"},
-        {"from": (325, 1080), "to": (325, 1190), "card_from": "1", "card_to": "0..N", "label": "dijadwalkan"},
-        {"from": (180, 422), "to": (180, 1190), "card_from": "1", "card_to": "0..N", "label": "milik user", "bend": [(48, 422), (48, 1190)]},
-        {"from": (560, 220), "to": (760, 220), "card_from": "1", "card_to": "0..N", "label": "guru buat kelas", "color": "#3D5A80"},
-        {"from": (560, 340), "to": (760, 1080), "card_from": "1", "card_to": "0..N", "label": "buat / submit tugas", "bend": [(650, 340), (650, 1080)]},
-        # Classrooms
-        {"from": (1280, 230), "to": (1440, 230), "card_from": "1", "card_to": "0..N", "label": "beranggotakan siswa", "color": "#3D5A80"},
-        {"from": (1020, 390), "to": (1020, 490), "card_from": "1", "card_to": "0..N", "label": "memuat tugas kelas", "color": "#3D5A80"},
-        {"from": (1280, 620), "to": (1440, 620), "card_from": "1", "card_to": "0..N", "label": "dikumpulkan siswa", "color": "#3D5A80"},
-        # Groups
-        {"from": (2520, 240), "to": (2390, 240), "card_from": "1", "card_to": "1..N", "label": "punya anggota", "color": "#1E3A8A"},
-        {"from": (560, 175), "to": (2195, 150), "card_from": "1", "card_to": "0..N", "label": "gabung anggota (user_id)", "color": "#1E3A8A", "bend": [(640, 130), (2195, 130)]},
-        {"from": (560, 155), "to": (2770, 150), "card_from": "1", "card_to": "0..N", "label": "owner kelompok (transfer RPC)", "color": "#D97706", "bend": [(640, 102), (2770, 102)]},
-        {"from": (2770, 390), "to": (2740, 980), "card_from": "1", "card_to": "0..N", "label": "catat log rapat"},
-        {"from": (2520, 320), "to": (1400, 1120), "card_from": "0..1", "card_to": "0..N", "label": "memuat tugas kelompok", "bend": [(2220, 320), (2220, 1120)]},
-        # Tasks <-> Subject, TaskMembers, Warnings, Attachments
-        {"from": (560, 990), "to": (760, 1030), "card_from": "1", "card_to": "0..N", "label": "kelompok mapel"},
-        {"from": (1400, 1050), "to": (1540, 1050), "card_from": "1", "card_to": "1..N", "label": "wajib ditugaskan ★", "color": "#1E3A8A", "highlight": True},
-        {"from": (1400, 1340), "to": (1540, 1340), "card_from": "1", "card_to": "0..N", "label": "menerima warn ★", "color": "#B91C1C"},
-        {"from": (1020, 1444), "to": (1020, 1620), "card_from": "1", "card_to": "0..N", "label": "dokumentasi bukti"},
+    row_h, hdr_h = 34, 42
+
+    def box_h(ent):
+        return hdr_h + len(ent["fields"]) * row_h
+
+    # Crow's foot helper markers (pure monochrome line art like Eraser.io)
+    svg = [
+        f'<svg width="{W}" height="{H}" viewBox="0 0 {W} {H}" xmlns="http://www.w3.org/2000/svg">',
+        f'''  <defs>
+    <style>
+      .t-hdr {{ font-family: 'Inter', 'Segoe UI', Arial, sans-serif; font-size: 13.5px; font-weight: 700; fill: #0F172A; text-anchor: middle; }}
+      .t-type {{ font-family: 'Inter', 'Segoe UI', Arial, sans-serif; font-size: 11px; fill: #64748B; }}
+      .t-name {{ font-family: 'Inter', 'Segoe UI', Arial, sans-serif; font-size: 11.5px; font-weight: 500; fill: #0F172A; }}
+      .t-key {{ font-family: 'Inter', 'Segoe UI', Arial, sans-serif; font-size: 11px; font-weight: 600; fill: #334155; text-anchor: middle; }}
+      .t-note {{ font-family: 'Inter', 'Segoe UI', Arial, sans-serif; font-size: 10.5px; fill: #475569; }}
+      .rel-line {{ stroke: {LINE_COL}; stroke-width: 1.5; fill: none; stroke-linejoin: round; }}
+      .rel-lbl {{ font-family: 'Inter', 'Segoe UI', Arial, sans-serif; font-size: 10.5px; fill: #1E293B; text-anchor: middle; }}
+    </style>
+    <marker id="one-bar" viewBox="0 0 12 14" refX="6" refY="7" markerWidth="10" markerHeight="12" orient="auto">
+      <line x1="6" y1="1" x2="6" y2="13" stroke="{LINE_COL}" stroke-width="1.6"/>
+      <line x1="2" y1="1" x2="2" y2="13" stroke="{LINE_COL}" stroke-width="1.6"/>
+    </marker>
+    <marker id="many-zero" viewBox="0 0 22 14" refX="18" refY="7" markerWidth="18" markerHeight="12" orient="auto">
+      <circle cx="5" cy="7" r="3.5" fill="{BG}" stroke="{LINE_COL}" stroke-width="1.4"/>
+      <path d="M 10 7 L 20 1.5 M 10 7 L 20 7 M 10 7 L 20 12.5" stroke="{LINE_COL}" stroke-width="1.5" fill="none"/>
+    </marker>
+    <marker id="many-one" viewBox="0 0 18 14" refX="16" refY="7" markerWidth="15" markerHeight="12" orient="auto">
+      <line x1="5" y1="1" x2="5" y2="13" stroke="{LINE_COL}" stroke-width="1.5"/>
+      <path d="M 7 7 L 17 1.5 M 7 7 L 17 7 M 7 7 L 17 12.5" stroke="{LINE_COL}" stroke-width="1.5" fill="none"/>
+    </marker>
+    <filter id="card-shadow" x="-3%" y="-3%" width="106%" height="106%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#0F172A" flood-opacity="0.06"/>
+    </filter>
+  </defs>''',
+        f'<rect width="{W}" height="{H}" fill="{BG}"/>',
     ]
 
-    svg = []
-    svg.append(f'<svg width="{W}" height="{H}" viewBox="0 0 {W} {H}" xmlns="http://www.w3.org/2000/svg" font-family="Plus Jakarta Sans, Segoe UI, sans-serif">')
-    svg.append('''
-    <defs>
-      <filter id="shadow" x="-5%" y="-5%" width="110%" height="110%">
-        <feDropShadow dx="0" dy="4" stdDeviation="8" flood-color="#000000" flood-opacity="0.07" />
-      </filter>
-      <marker id="arrow" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-        <path d="M 0 1 L 10 5 L 0 9 z" fill="#3B5A50"/>
-      </marker>
-      <marker id="arrow-blue" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-        <path d="M 0 1 L 10 5 L 0 9 z" fill="#1E3A8A"/>
-      </marker>
-    </defs>
-    ''')
-    svg.append(f'<rect width="{W}" height="{H}" fill="{BG}"/>')
-    svg.append('''
-    <g transform="translate(70, 30)">
-      <text x="0" y="34" font-size="34" font-weight="700" fill="#1C1B18">JadwalStudio — Conceptual Data Model (CDM v1.2.8)</text>
-      <text x="0" y="64" font-size="16" font-weight="500" fill="#5C6460">Pemodelan Konseptual Lengkap: Multi-Role (Guru &amp; Siswa), Kelas Guru, Tugas Kelompok + Progres Review (Pending/Accept/Deny/Batal), Note Ketua &amp; Warn</text>
-      <rect x="2420" y="8" width="540" height="40" rx="8" fill="#DEF7EC" stroke="#31C48D"/>
-      <text x="2690" y="34" font-size="14" font-weight="700" fill="#03543F" text-anchor="middle">SYNC LIVE SKEMA SUPABASE POSTGRESQL (v1.2.8)</text>
-    </g>
-    ''')
+    connectors = [
+        # USERS -> SCHOOL_DIRECTORY (1 : 0..N)
+        {"d": "M 375 420 L 375 540", "end": "many-zero", "lbl": "verifikasi NIS/NIP", "lx": 375, "ly": 480},
+        # USERS -> SUBJECTS (1 : 0..N)
+        {"d": "M 145 320 L 82 320 L 82 970 L 145 970", "end": "many-zero", "lbl": "memiliki mapel", "lx": 82, "ly": 740},
+        # USERS -> SCHEDULES (1 : 0..N)
+        {"d": "M 145 280 L 58 280 L 58 1260 L 145 1260", "end": "many-zero", "lbl": "membuat jadwal", "lx": 58, "ly": 1070},
+        # SUBJECTS -> SCHEDULES (1 : 0..N)
+        {"d": "M 375 1044 L 375 1150", "end": "many-zero", "lbl": "dijadwalkan", "lx": 375, "ly": 1097},
+        # USERS -> CLASSROOMS (1 : 0..N)
+        {"d": "M 610 220 L 830 220", "end": "many-zero", "lbl": "guru buat kelas", "lx": 720, "ly": 220},
+        # CLASSROOMS -> CLASSROOM_MEMBERS (1 : 0..N)
+        {"d": "M 1310 215 L 1490 215", "end": "many-zero", "lbl": "beranggotakan", "lx": 1400, "ly": 215},
+        # CLASSROOMS -> CLASSROOM_TASKS (1 : 0..N)
+        {"d": "M 1070 352 L 1070 460", "end": "many-zero", "lbl": "memuat tugas kelas", "lx": 1070, "ly": 406},
+        # CLASSROOM_TASKS -> CLASSROOM_SUBMISSIONS (1 : 0..N)
+        {"d": "M 1310 600 L 1490 600", "end": "many-zero", "lbl": "dikumpulkan siswa", "lx": 1400, "ly": 600},
+        # USERS -> GROUPS (owner) & GROUP_MEMBERS
+        {"d": "M 610 165 L 675 165 L 675 82 L 2300 82 L 2300 140", "end": "many-zero", "lbl": "bergabung kelompok", "lx": 1450, "ly": 82},
+        {"d": "M 610 150 L 655 150 L 655 46 L 2825 46 L 2825 140", "end": "many-zero", "lbl": "membentuk (owner)", "lx": 1740, "ly": 46},
+        # GROUPS -> GROUP_MEMBERS (1 : 1..N)
+        {"d": "M 2620 215 L 2505 215", "end": "many-one", "lbl": "memiliki", "lx": 2562, "ly": 215},
+        # GROUPS -> LOGS (1 : 0..N)
+        {"d": "M 2825 352 L 2825 540", "end": "many-zero", "lbl": "mencatat rapat", "lx": 2825, "ly": 446},
+        # GROUPS -> TASKS (0..1 : 0..N)
+        {"d": "M 2620 310 L 2260 310 L 2260 1120 L 1400 1120", "end": "many-zero", "lbl": "memuat tugas kelompok", "lx": 2260, "ly": 760},
+        # SUBJECTS -> TASKS (1 : 0..N)
+        {"d": "M 610 970 L 720 970 L 720 1045 L 830 1045", "end": "many-zero", "lbl": "mapel tugas", "lx": 720, "ly": 1005},
+        # USERS -> TASKS (created_by)
+        {"d": "M 610 340 L 690 340 L 690 1130 L 830 1130", "end": "many-zero", "lbl": "membuat tugas", "lx": 690, "ly": 740},
+        # TASKS -> TASK_MEMBERS (1 : 1..N)
+        {"d": "M 1400 1035 L 1610 1035", "end": "many-one", "lbl": "wajib ditugaskan", "lx": 1505, "ly": 1035},
+        # TASKS -> TASK_WARNINGS (1 : 0..N)
+        {"d": "M 1400 1300 L 1610 1300", "end": "many-zero", "lbl": "peringatan (warn)", "lx": 1505, "ly": 1300},
+        # TASKS -> ATTACHMENTS (1 : 0..N)
+        {"d": "M 1090 1464 L 1090 1620", "end": "many-zero", "lbl": "dokumentasi bukti", "lx": 1090, "ly": 1542},
+    ]
 
     for c in connectors:
-        p1, p2 = c["from"], c["to"]
-        col = c.get("color", LINE_COLOR)
-        marker = "url(#arrow-blue)" if col == "#1E3A8A" else "url(#arrow)"
-        stroke_w = "3.4" if c.get("highlight") else "2.2"
-        if "bend" in c:
-            bends = c["bend"]
-            d = f"M {p1[0]} {p1[1]} " + " ".join(f"L {bx} {by}" for bx, by in bends) + f" L {p2[0]} {p2[1]}"
-            mid_x = (bends[0][0] + bends[-1][0]) / 2
-            mid_y = (bends[0][1] + bends[-1][1]) / 2
-        else:
-            d = f"M {p1[0]} {p1[1]} L {p2[0]} {p2[1]}"
-            mid_x = (p1[0] + p2[0]) / 2
-            mid_y = (p1[1] + p2[1]) / 2
+        svg.append(
+            f'<path d="{c["d"]}" class="rel-line" marker-start="url(#one-bar)" marker-end="url(#{c["end"]})"/>'
+        )
+    for c in connectors:
+        lbl = html.escape(c["lbl"])
+        pw = len(c["lbl"]) * 6.4 + 12
+        svg.append(
+            f'<rect x="{c["lx"] - pw/2}" y="{c["ly"] - 9}" width="{pw}" height="17" rx="3" fill="{BG}"/>'
+        )
+        svg.append(f'<text x="{c["lx"]}" y="{c["ly"] + 3}" class="rel-lbl">{lbl}</text>')
 
-        svg.append(f'<path d="{d}" stroke="{col}" stroke-width="{stroke_w}" fill="none" marker-end="{marker}"/>')
-        lbl = html.escape(c["label"])
-        pill_w = len(c["label"]) * 7.6 + 18
-        svg.append(f'''
-        <g transform="translate({mid_x - pill_w / 2}, {mid_y - 12})">
-          <rect width="{pill_w}" height="24" rx="4" fill="#FFFFFF" stroke="{col}" stroke-width="1.2" opacity="0.96"/>
-          <text x="{pill_w / 2}" y="16" font-size="11.5" font-weight="600" fill="{col}" text-anchor="middle">{lbl}</text>
-        </g>''')
-        svg.append(f'<text x="{p1[0] + 8}" y="{p1[1] - 8}" font-size="12" font-weight="700" fill="{col}">{html.escape(c["card_from"])}</text>')
-        svg.append(f'<text x="{p2[0] - 26}" y="{p2[1] - 8}" font-size="12" font-weight="700" fill="{col}">{html.escape(c["card_to"])}</text>')
-
-    row_h, hdr_h = 32, 48
+    # Draw classic Eraser.io light-blue-header 4-column tables
     for ent in entities.values():
         x, y, w = ent["x"], ent["y"], ent["w"]
         fields = ent["fields"]
-        total_h = hdr_h + len(fields) * row_h + 12
-        svg.append(f'<g transform="translate({x}, {y})" filter="url(#shadow)">')
-        svg.append(f'<rect width="{w}" height="{total_h}" rx="10" fill="#FFFFFF" stroke="{BORDER_COLOR}" stroke-width="2"/>')
-        hcol = ent["header_color"]
-        svg.append(f'<path d="M 0 10 Q 0 0 10 0 L {w - 10} 0 Q {w} 0 {w} 10 L {w} {hdr_h} L 0 {hdr_h} Z" fill="{hcol}"/>')
-        svg.append(f'<text x="16" y="31" font-size="15.5" font-weight="700" fill="#FFFFFF">{html.escape(ent["title"])}</text>')
-        for idx, (f_type, f_name, f_datatype, _) in enumerate(fields):
+        h = box_h(ent)
+
+        # Column splits proportional to card width
+        c1 = round(w * 0.17)
+        c2 = round(w * 0.50)
+        c3 = round(w * 0.61)
+
+        svg.append(f'<g transform="translate({x}, {y})" filter="url(#card-shadow)">')
+        svg.append(f'<rect width="{w}" height="{h}" rx="6" fill="#FFFFFF" stroke="{BORDER}" stroke-width="1.3"/>')
+        svg.append(
+            f'<path d="M 0 6 Q 0 0 6 0 L {w - 6} 0 Q {w} 0 {w} 6 L {w} {hdr_h} L 0 {hdr_h} Z" fill="{HDR_BLUE}" stroke="{BORDER}" stroke-width="1.1"/>'
+        )
+        svg.append(f'<text x="{w / 2}" y="26" class="t-hdr">{html.escape(ent["title"])}</text>')
+
+        # Vertical dividers
+        svg.append(f'<line x1="{c1}" y1="{hdr_h}" x2="{c1}" y2="{h}" stroke="{GRID}" stroke-width="1"/>')
+        svg.append(f'<line x1="{c2}" y1="{hdr_h}" x2="{c2}" y2="{h}" stroke="{GRID}" stroke-width="1"/>')
+        svg.append(f'<line x1="{c3}" y1="{hdr_h}" x2="{c3}" y2="{h}" stroke="{GRID}" stroke-width="1"/>')
+
+        for idx, (dtype, fname, key, note) in enumerate(fields):
             ry = hdr_h + idx * row_h
-            bg_strip = "#FBFBF9" if idx % 2 == 1 else "#FFFFFF"
-            svg.append(f'<rect x="1" y="{ry}" width="{w - 2}" height="{row_h}" fill="{bg_strip}"/>')
-            badge_color, badge_fg = "#E5E7EB", "#374151"
-            if f_type == "PK":
-                badge_color, badge_fg = "#FEF3C7", "#92400E"
-            elif "FK" in f_type:
-                badge_color, badge_fg = "#DBEAFE", "#1E40AF"
-            elif f_type == "UQ":
-                badge_color, badge_fg = "#F3E8FF", "#6B21A8"
-            elif f_type == "ATTR":
-                badge_color, badge_fg = "#D1FAE5", "#065F46"
-            if f_type:
-                svg.append(f'<rect x="12" y="{ry + 6}" width="44" height="19" rx="4" fill="{badge_color}"/>')
-                svg.append(f'<text x="34" y="{ry + 20}" font-size="10" font-weight="800" fill="{badge_fg}" text-anchor="middle">{html.escape(f_type)}</text>')
-            weight = "700" if f_type == "PK" else "600"
-            svg.append(f'<text x="64" y="{ry + 21}" font-size="13" font-weight="{weight}" fill="{TEXT_MAIN}">{html.escape(f_name)}</text>')
-            svg.append(f'<text x="{w - 14}" y="{ry + 21}" font-size="11.5" font-weight="500" fill="{TEXT_MUTED}" text-anchor="end">{html.escape(f_datatype)}</text>')
-        svg.append('</g>')
+            if idx > 0:
+                svg.append(f'<line x1="0" y1="{ry}" x2="{w}" y2="{ry}" stroke="{GRID}" stroke-width="1"/>')
+            ty = ry + 21
+            svg.append(f'<text x="10" y="{ty}" class="t-type">{html.escape(dtype)}</text>')
+            svg.append(f'<text x="{c1 + 10}" y="{ty}" class="t-name">{html.escape(fname)}</text>')
+            if key:
+                svg.append(f'<text x="{(c2 + c3) / 2}" y="{ty}" class="t-key">{html.escape(key)}</text>')
+            svg.append(f'<text x="{c3 + 8}" y="{ty}" class="t-note">{html.escape(note)}</text>')
+        svg.append("</g>")
 
-    # Legend Box at Bottom
-    svg.append('''
-    <g transform="translate(70, 1980)" filter="url(#shadow)">
-      <rect width="2930" height="270" rx="12" fill="#FFFFFF" stroke="#3B5A50" stroke-width="2"/>
-      <path d="M 0 12 Q 0 0 12 0 L 2918 0 Q 2930 0 2930 12 L 2930 42 L 0 42 Z" fill="#2E4841"/>
-      <text x="22" y="28" font-size="16" font-weight="700" fill="#FFFFFF">PEMBARUAN ARSITEKTUR CDM v1.2.8 (MULTI-ROLE GURU &amp; SISWA, CLASSROOM, PROGRESS APPROVAL &amp; LEADER NOTE)</text>
-
-      <g transform="translate(24, 62)">
-        <text x="0" y="20" font-size="14" font-weight="700" fill="#1E3A8A">1. Multi-Role Guru &amp; Siswa + School Directory</text>
-        <text x="0" y="42" font-size="12.5" fill="#374151">• USERS menyimpan role ('student'|'teacher'), identity_number (NIS/NIP), dan class_name.</text>
-        <text x="0" y="62" font-size="12.5" fill="#374151">• SCHOOL_DIRECTORY otomatis mendeteksi role &amp; mengisi templat jadwal SMKN 8 (SCHOOL_SCHEDULE_TEMPLATES).</text>
-      </g>
-
-      <g transform="translate(760, 62)">
-        <text x="0" y="20" font-size="14" font-weight="700" fill="#3D5A80">2. Modul Ruang Kelas Guru (Classroom)</text>
-        <text x="0" y="42" font-size="12.5" fill="#374151">• CLASSROOMS (kode CLS...) menampung CLASSROOM_MEMBERS, CLASSROOM_TASKS, dan CLASSROOM_SUBMISSIONS.</text>
-        <text x="0" y="62" font-size="12.5" fill="#374151">• Siswa mendapat notifikasi latar belakang saat guru merilis tugas baru; guru dapat membuka berkas pengumpulan siswa.</text>
-      </g>
-
-      <g transform="translate(1520, 62)">
-        <text x="0" y="20" font-size="14" font-weight="700" fill="#2E4841">3. Progres Slider, Assignee Lock &amp; Review Ketua</text>
-        <text x="0" y="42" font-size="12.5" fill="#374151">• TASK_MEMBERS menentukan hak geser progres 0–100% &amp; upload dokumentasi (ketua hanya jika ikut ditugaskan).</text>
-        <text x="0" y="62" font-size="12.5" fill="#374151">• Simpan 100% -&gt; approval_status='pending' + notif Ketua; Accept -&gt; 'approved' (Batal ke Pending); Deny -&gt; 0% ('rejected').</text>
-        <text x="0" y="82" font-size="12.5" fill="#374151">• Kolom leader_note ("Note Ketua") hanya dapat diedit Ketua kelompok; anggota hanya melihat instruksi perbaikannya.</text>
-      </g>
-
-      <g transform="translate(2280, 62)">
-        <text x="0" y="20" font-size="14" font-weight="700" fill="#B91C1C">4. Warn, Transfer Ownership &amp; OTA Update</text>
-        <text x="0" y="42" font-size="12.5" fill="#374151">• TASK_WARNINGS mengirim peringatan Ketua ke assignee terkait + notifikasi getar brutal.</text>
-        <text x="0" y="62" font-size="12.5" fill="#374151">• GROUP_MEMBERS mendukung transfer kepemilikan atomik (owner ke member) via RPC.</text>
-        <text x="0" y="82" font-size="12.5" fill="#374151">• APP_VERSIONS mengelola rilis OTA APK wajib langsung di aplikasi.</text>
-      </g>
-    </g>''')
-
-    svg.append('</svg>')
+    svg.append("</svg>")
     svg_str = "\n".join(svg)
 
     repo_svg = "docs_bab3/3.7_diagram_cdm_jadwalstudio.svg"
     repo_png = "docs_bab3/3.7_diagram_cdm_jadwalstudio.png"
     with open(repo_svg, "w", encoding="utf-8") as f:
         f.write(svg_str)
+
     dl_svg = os.path.join(DOWNLOADS_DIR, "CDM_JadwalStudio_v1.2.8.svg")
     dl_png = os.path.join(DOWNLOADS_DIR, "CDM_JadwalStudio_v1.2.8.png")
     dl_pdf = os.path.join(DOWNLOADS_DIR, "CDM_JadwalStudio_v1.2.8.pdf")
     dl_hd = os.path.join(DOWNLOADS_DIR, "CDM_JadwalStudio_HD.png")
-    render_svg(repo_svg, repo_png, dl_pdf, density=135)
+    render_svg(repo_svg, repo_png, dl_pdf, density=140)
 
     for src, dst in [(repo_svg, dl_svg), (repo_png, dl_png), (repo_png, dl_hd)]:
         if os.path.exists(src):
@@ -899,4 +703,4 @@ if __name__ == "__main__":
     build_flowchart_manual()
     build_flowchart_sistem()
     build_cdm_v128()
-    print("Done generating Flowchart Manual, Flowchart Sistem, and CDM v1.2.8!")
+    print("All classic-style diagrams generated successfully!")
