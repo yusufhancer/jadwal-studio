@@ -1,25 +1,46 @@
-import subprocess
+import html
 import os
+import subprocess
 
 os.makedirs("docs_bab3", exist_ok=True)
+DOWNLOADS_DIR = "/home/yusuf/Downloads"
 
-def convert_to_png(svg_path, png_path, density=150):
-    cmd = ["magick", "-density", str(density), svg_path, png_path]
-    res = subprocess.run(cmd, capture_output=True, text=True)
+
+def render_svg(svg_path, png_path, pdf_path=None, density=150):
+    res = subprocess.run(
+        ["magick", "-density", str(density), svg_path, png_path],
+        capture_output=True,
+        text=True,
+    )
     if res.returncode != 0:
-        cmd = ["convert", "-density", str(density), svg_path, png_path]
-        res = subprocess.run(cmd, capture_output=True, text=True)
-    print(f"Generated {png_path} (exit {res.returncode})")
+        res = subprocess.run(
+            ["convert", "-density", str(density), svg_path, png_path],
+            capture_output=True,
+            text=True,
+        )
+    print(f"PNG {png_path}: exit={res.returncode}")
+    if res.returncode != 0:
+        print(res.stderr)
 
-# -------------------------------------------------------------
-# 1. FLOWCHART MANUAL (As-Is Process)
-# -------------------------------------------------------------
-svg_manual = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 1480" width="1100" height="1480">
+    if pdf_path:
+        res_pdf = subprocess.run(
+            ["magick", "-density", str(density), svg_path, pdf_path],
+            capture_output=True,
+            text=True,
+        )
+        print(f"PDF {pdf_path}: exit={res_pdf.returncode}")
+
+
+# ==============================================================================
+# 1. FLOWCHART MANUAL (As-Is Process) — TANPA TERMINATOR MULAI & SELESAI
+# ==============================================================================
+def build_flowchart_manual():
+    svg = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1180 1420" width="1180" height="1420">
   <defs>
     <style>
       .title { font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size: 22px; font-weight: bold; fill: #2C3E35; }
       .subtitle { font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size: 13px; fill: #607268; }
-      .lane-title { font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size: 15px; font-weight: bold; fill: #FFFFFF; }
+      .lane-title { font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size: 14px; font-weight: bold; fill: #FFFFFF; }
       .node-text { font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size: 12px; fill: #263238; }
       .node-bold { font-weight: bold; }
       .desc-text { font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size: 11px; fill: #546E7A; }
@@ -30,196 +51,175 @@ svg_manual = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 1480" 
     <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
       <path d="M 0 1 L 10 5 L 0 9 z" fill="#546E7A" />
     </marker>
-    <marker id="arrow-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-      <path d="M 0 1 L 10 5 L 0 9 z" fill="#D32F2F" />
-    </marker>
     <filter id="shadow" x="-5%" y="-5%" width="110%" height="110%">
       <feDropShadow dx="0" dy="2" stdDeviation="3" flood-opacity="0.08"/>
     </filter>
   </defs>
 
-  <!-- Background -->
-  <rect width="1100" height="1480" fill="#FBFBF9"/>
+  <rect width="1180" height="1280" fill="#FBFBF9"/>
 
-  <!-- Header Header Banner -->
-  <rect x="30" y="25" width="1040" height="65" rx="8" fill="#E8EFEA" stroke="#C4D7CC" stroke-width="1.5"/>
-  <text x="50" y="55" class="title">Gambar 3.2 Flowchart Manual (Prosedur Berjalan Saat Ini)</text>
-  <text x="50" y="75" class="subtitle">Sistem Pengelolaan Jadwal Pelajaran dan Tugas Sebelum Implementasi JadwalStudio</text>
+  <!-- Header Banner -->
+  <rect x="30" y="20" width="1120" height="65" rx="8" fill="#E8EFEA" stroke="#C4D7CC" stroke-width="1.5"/>
+  <text x="50" y="49" class="title">Gambar 3.2 Flowchart Manual (Prosedur Berjalan Sebelum JadwalStudio)</text>
+  <text x="50" y="70" class="subtitle">Alur Kerja Konvensional Guru, Siswa/Ketua Kelompok, dan Anggota (Tanpa Sistem Terpusat)</text>
 
-  <!-- Swimlanes Backgrounds -->
-  <!-- Lane 1: Guru / Dosen -->
-  <rect x="30" y="110" width="310" height="1330" fill="#FFFFFF" stroke="#DCE4DF" stroke-width="1.5"/>
-  <rect x="30" y="110" width="310" height="42" fill="#5B7264"/>
-  <text x="185" y="136" class="lane-title" text-anchor="middle">GURU / DOSEN</text>
+  <!-- Swimlanes -->
+  <rect x="30" y="100" width="330" height="1085" fill="#FFFFFF" stroke="#DCE4DF" stroke-width="1.5"/>
+  <rect x="30" y="100" width="330" height="42" fill="#5B7264"/>
+  <text x="195" y="126" class="lane-title" text-anchor="middle">GURU / PENGAJAR</text>
 
-  <!-- Lane 2: Siswa (Pengguna Utama) -->
-  <rect x="340" y="110" width="420" height="1330" fill="#FFFFFF" stroke="#DCE4DF" stroke-width="1.5"/>
-  <rect x="340" y="110" width="420" height="42" fill="#4B6355"/>
-  <text x="550" y="136" class="lane-title" text-anchor="middle">SISWA / MAHASISWA (MANDIRI / KETUA)</text>
+  <rect x="360" y="100" width="460" height="1085" fill="#FFFFFF" stroke="#DCE4DF" stroke-width="1.5"/>
+  <rect x="360" y="100" width="460" height="42" fill="#4B6355"/>
+  <text x="590" y="126" class="lane-title" text-anchor="middle">SISWA / KETUA KELOMPOK</text>
 
-  <!-- Lane 3: Rekan Kelompok -->
-  <rect x="760" y="110" width="310" height="1330" fill="#FFFFFF" stroke="#DCE4DF" stroke-width="1.5"/>
-  <rect x="760" y="110" width="310" height="42" fill="#5B7264"/>
-  <text x="915" y="136" class="lane-title" text-anchor="middle">ANGGOTA KELOMPOK</text>
+  <rect x="820" y="100" width="330" height="1085" fill="#FFFFFF" stroke="#DCE4DF" stroke-width="1.5"/>
+  <rect x="820" y="100" width="330" height="42" fill="#5B7264"/>
+  <text x="985" y="126" class="lane-title" text-anchor="middle">ANGGOTA KELOMPOK</text>
 
-  <!-- Swimlane Content -->
+  <!-- Langkah 1 langsung aktivitas (Tanpa MULAI) -->
+  <rect x="65" y="168" width="260" height="74" rx="6" fill="#FFFFFF" stroke="#5B7264" stroke-width="1.6" filter="url(#shadow)"/>
+  <text x="195" y="192" class="node-text node-bold" text-anchor="middle">Menyampaikan Jadwal Pelajaran,</text>
+  <text x="195" y="210" class="node-text" text-anchor="middle">Materi &amp; Tugas Kelas Baru</text>
+  <text x="195" y="228" class="desc-text" text-anchor="middle">(Lisan di kelas / papan tulis / chat WA)</text>
 
-  <!-- 1. Start (Guru) -->
-  <rect x="95" y="180" width="180" height="46" rx="23" fill="#E0EBE4" stroke="#5B7264" stroke-width="2" filter="url(#shadow)"/>
-  <text x="185" y="208" class="node-text node-bold" text-anchor="middle" fill="#2E4236">MULAI</text>
+  <!-- Guru -> Siswa -->
+  <path d="M 325 205 L 455 205" class="line" marker-end="url(#arrow)"/>
 
-  <!-- Line Guru start to info -->
-  <path d="M 185 226 L 185 255" class="line" marker-end="url(#arrow)"/>
+  <rect x="455" y="168" width="270" height="74" rx="6" fill="#FFFFFF" stroke="#4B6355" stroke-width="1.6" filter="url(#shadow)"/>
+  <text x="590" y="192" class="node-text node-bold" text-anchor="middle">Mencatat Jadwal &amp; Tugas Manual</text>
+  <text x="590" y="210" class="node-text" text-anchor="middle">di Buku Tulis / Catatan HP</text>
+  <text x="590" y="228" class="desc-text" text-anchor="middle">(Tanpa cek NIS/NIP &amp; tanpa sinkron otomatis)</text>
 
-  <!-- 2. Process Guru: Memberikan Jadwal & Tugas -->
-  <rect x="70" y="255" width="230" height="70" rx="6" fill="#FFFFFF" stroke="#5B7264" stroke-width="1.5" filter="url(#shadow)"/>
-  <text x="185" y="278" class="node-text node-bold" text-anchor="middle">Memberikan Materi,</text>
-  <text x="185" y="296" class="node-text" text-anchor="middle">Jadwal &amp; Instruksi Tugas</text>
-  <text x="185" y="313" class="desc-text" text-anchor="middle">(Lisan di kelas / broadcast WA)</text>
+  <path d="M 590 242 L 590 282" class="line" marker-end="url(#arrow)"/>
 
-  <!-- Line from Guru to Siswa Receive -->
-  <path d="M 300 290 L 440 290" class="line" marker-end="url(#arrow)"/>
+  <!-- Decision Jenis Tugas -->
+  <polygon points="590,282 705,332 590,382 475,332" fill="#FFF8E7" stroke="#E0A93B" stroke-width="1.8" filter="url(#shadow)"/>
+  <text x="590" y="328" class="node-text node-bold" text-anchor="middle">Jenis Penugasan</text>
+  <text x="590" y="344" class="node-text node-bold" text-anchor="middle">yang Dikerjakan?</text>
 
-  <!-- 3. Siswa: Catat Manual -->
-  <rect x="440" y="255" width="220" height="70" rx="6" fill="#FFFFFF" stroke="#4B6355" stroke-width="1.5" filter="url(#shadow)"/>
-  <text x="550" y="278" class="node-text node-bold" text-anchor="middle">Mencatat Jadwal &amp; Tugas</text>
-  <text x="550" y="296" class="node-text" text-anchor="middle">di Catatan Manual</text>
-  <text x="550" y="313" class="desc-text" text-anchor="middle">(Buku agenda / memo HP pribadi)</text>
+  <!-- Cabang Kiri: Tugas Kelas / Individu -->
+  <path d="M 475 332 L 425 332 L 425 415" class="line" marker-end="url(#arrow)"/>
+  <text x="380" y="324" class="node-text node-bold" fill="#2E7D32">Individu / Kelas</text>
 
-  <!-- Line down to Decision -->
-  <path d="M 550 325 L 550 365" class="line" marker-end="url(#arrow)"/>
+  <rect x="372" y="415" width="180" height="66" rx="6" fill="#FFFFFF" stroke="#4B6355" stroke-width="1.5" filter="url(#shadow)"/>
+  <text x="462" y="439" class="node-text node-bold" text-anchor="middle">Kerjakan Mandiri &amp;</text>
+  <text x="462" y="456" class="node-text" text-anchor="middle">Kirim File via Chat WA</text>
+  <text x="462" y="472" class="desc-text" text-anchor="middle">Tanpa pengingat bertahap</text>
 
-  <!-- 4. Decision: Jenis Tugas? -->
-  <polygon points="550,365 650,410 550,455 450,410" fill="#FFF8E7" stroke="#E0A93B" stroke-width="1.8" filter="url(#shadow)"/>
-  <text x="550" y="407" class="node-text node-bold" text-anchor="middle">Jenis</text>
-  <text x="550" y="423" class="node-text node-bold" text-anchor="middle">Tugas?</text>
+  <path d="M 462 481 L 462 520" class="line" marker-end="url(#arrow)"/>
 
-  <!-- Decision Labels -->
-  <text x="410" y="405" class="node-text node-bold" fill="#2E7D32">Individu</text>
-  <text x="665" y="405" class="node-text node-bold" fill="#1565C0">Kelompok</text>
+  <rect x="372" y="520" width="180" height="72" rx="6" fill="#FFEBEE" stroke="#EF9A9A" stroke-width="1.5"/>
+  <text x="462" y="542" class="tag-text" text-anchor="middle">! Rawan Telat &amp; Bentrok</text>
+  <text x="462" y="559" class="desc-text" text-anchor="middle">Tidak ada notif tugas baru</text>
+  <text x="462" y="575" class="desc-text" text-anchor="middle">&amp; jadwal sering bertabrakan</text>
 
-  <!-- BRANCH A: TUGAS INDIVIDU -->
-  <path d="M 450 410 L 390 410 L 390 490" class="line" marker-end="url(#arrow)"/>
+  <path d="M 462 592 L 462 1110 L 495 1110" class="line" marker-end="url(#arrow)"/>
 
-  <rect x="350" y="490" width="160" height="60" rx="6" fill="#FFFFFF" stroke="#4B6355" stroke-width="1.5" filter="url(#shadow)"/>
-  <text x="430" y="515" class="node-text node-bold" text-anchor="middle">Pengerjaan Mandiri</text>
-  <text x="430" y="533" class="desc-text" text-anchor="middle">Tanpa pengingat otomatis</text>
+  <!-- Cabang Kanan: Tugas Kelompok -->
+  <path d="M 705 332 L 735 332 L 735 415" class="line" marker-end="url(#arrow)"/>
+  <text x="720" y="324" class="node-text node-bold" fill="#1565C0">Kelompok</text>
 
-  <path d="M 430 550 L 430 595" class="line" marker-end="url(#arrow)"/>
+  <rect x="595" y="415" width="210" height="66" rx="6" fill="#FFFFFF" stroke="#4B6355" stroke-width="1.5" filter="url(#shadow)"/>
+  <text x="700" y="438" class="node-text node-bold" text-anchor="middle">Buat Grup Chat WA Baru</text>
+  <text x="700" y="456" class="node-text" text-anchor="middle">&amp; Bagi Tugas via Teks</text>
+  <text x="700" y="472" class="desc-text" text-anchor="middle">Belum jelas siapa ditugaskan</text>
 
-  <!-- Problem Callout Individu -->
-  <rect x="350" y="595" width="160" height="65" rx="6" fill="#FFEBEE" stroke="#EF9A9A" stroke-width="1.5"/>
-  <text x="430" y="618" class="tag-text" text-anchor="middle">! Rawan Lupa Deadline</text>
-  <text x="430" y="636" class="desc-text" text-anchor="middle">Jadwal bentrok &amp; catatan</text>
-  <text x="430" y="650" class="desc-text" text-anchor="middle">sering terabaikan</text>
+  <!-- Ketua -> Anggota -->
+  <path d="M 805 448 L 860 448 L 860 510" class="line" marker-end="url(#arrow)"/>
 
-  <path d="M 430 660 L 430 1140 L 490 1140" class="line" marker-end="url(#arrow)"/>
+  <rect x="850" y="510" width="270" height="64" rx="6" fill="#FFFFFF" stroke="#5B7264" stroke-width="1.5" filter="url(#shadow)"/>
+  <text x="985" y="534" class="node-text node-bold" text-anchor="middle">Gabung Grup &amp; Mengerjakan</text>
+  <text x="985" y="551" class="node-text" text-anchor="middle">Bagian Masing-Masing</text>
+  <text x="985" y="566" class="desc-text" text-anchor="middle">Tidak ada bar progres 0–100%</text>
 
-  <!-- BRANCH B: TUGAS KELOMPOK -->
-  <path d="M 650 410 L 710 410 L 710 470" class="line" marker-end="url(#arrow)"/>
+  <path d="M 985 574 L 985 620" class="line" marker-end="url(#arrow)"/>
 
-  <!-- B1: Buat Grup WA -->
-  <rect x="610" y="470" width="200" height="60" rx="6" fill="#FFFFFF" stroke="#4B6355" stroke-width="1.5" filter="url(#shadow)"/>
-  <text x="710" y="495" class="node-text node-bold" text-anchor="middle">Membuat Grup WA Baru</text>
-  <text x="710" y="513" class="node-text" text-anchor="middle">&amp; Undang Anggota</text>
+  <rect x="850" y="620" width="270" height="64" rx="6" fill="#FFF9C4" stroke="#FBC02D" stroke-width="1.5"/>
+  <text x="985" y="643" class="node-text node-bold" text-anchor="middle" fill="#F57F17">Saling Tanya Status di Chat:</text>
+  <text x="985" y="661" class="desc-text" text-anchor="middle" fill="#5D4037">"Bagian ini sudah berapa persen?"</text>
+  <text x="985" y="676" class="desc-text" text-anchor="middle" fill="#5D4037">Ketua mengingatkan manual satu-satu</text>
 
-  <!-- Line to Anggota -->
-  <path d="M 810 500 L 830 500 L 830 550 L 860 550" class="line" marker-end="url(#arrow)"/>
+  <path d="M 985 684 L 985 730" class="line" marker-end="url(#arrow)"/>
 
-  <rect x="830" y="550" width="170" height="50" rx="6" fill="#FFFFFF" stroke="#5B7264" stroke-width="1.5" filter="url(#shadow)"/>
-  <text x="915" y="572" class="node-text node-bold" text-anchor="middle">Bergabung ke Grup WA</text>
-  <text x="915" y="588" class="desc-text" text-anchor="middle">Konfirmasi keikutsertaan</text>
+  <rect x="850" y="730" width="270" height="66" rx="6" fill="#FFFFFF" stroke="#5B7264" stroke-width="1.5" filter="url(#shadow)"/>
+  <text x="985" y="753" class="node-text node-bold" text-anchor="middle">Kirim Dokumentasi / Berkas</text>
+  <text x="985" y="771" class="node-text" text-anchor="middle">via Chat WA / Link Acak</text>
+  <text x="985" y="787" class="desc-text" text-anchor="middle">File tertimbun &amp; siapa pun bisa ubah</text>
 
-  <!-- Diskusi pembagian tugas -->
-  <path d="M 915 600 L 915 640 L 660 640" class="line" marker-end="url(#arrow)"/>
+  <!-- Anggota -> Ketua Review Manual -->
+  <path d="M 850 763 L 690 763 L 690 830" class="line" marker-end="url(#arrow)"/>
 
-  <rect x="540" y="660" width="220" height="70" rx="6" fill="#FFFFFF" stroke="#4B6355" stroke-width="1.5" filter="url(#shadow)"/>
-  <text x="650" y="683" class="node-text node-bold" text-anchor="middle">Diskusi Pembagian Tugas</text>
-  <text x="650" y="701" class="node-text" text-anchor="middle">via Obrolan Chat Text</text>
-  <text x="650" y="718" class="desc-text" text-anchor="middle">(Rawan salah paham &amp; tidak rapi)</text>
+  <rect x="575" y="830" width="230" height="68" rx="6" fill="#FFFFFF" stroke="#4B6355" stroke-width="1.5" filter="url(#shadow)"/>
+  <text x="690" y="853" class="node-text node-bold" text-anchor="middle">Cek Berkas &amp; Review Manual</text>
+  <text x="690" y="871" class="node-text" text-anchor="middle">Apakah Sudah Sesuai?</text>
+  <text x="690" y="887" class="desc-text" text-anchor="middle">Komentar revisi tercecer di obrolan</text>
 
-  <!-- Anggota kerja masing2 -->
-  <path d="M 650 730 L 650 770 L 915 770 L 915 800" class="line" marker-end="url(#arrow)"/>
+  <path d="M 690 898 L 690 932" class="line" marker-end="url(#arrow)"/>
 
-  <rect x="820" y="800" width="190" height="65" rx="6" fill="#FFFFFF" stroke="#5B7264" stroke-width="1.5" filter="url(#shadow)"/>
-  <text x="915" y="823" class="node-text node-bold" text-anchor="middle">Pengerjaan Masing-Masing</text>
-  <text x="915" y="841" class="node-text" text-anchor="middle">Tanpa Tracking Status</text>
-  <text x="915" y="857" class="desc-text" text-anchor="middle">(Tidak tahu siapa yang aktif)</text>
+  <polygon points="690,932 785,972 690,1012 595,972" fill="#FFF8E7" stroke="#E0A93B" stroke-width="1.8" filter="url(#shadow)"/>
+  <text x="690" y="968" class="node-text node-bold" text-anchor="middle">Hasil</text>
+  <text x="690" y="984" class="node-text node-bold" text-anchor="middle">Diterima?</text>
 
-  <!-- Saling tanya status -->
-  <path d="M 915 865 L 915 900" class="line" marker-end="url(#arrow)"/>
+  <!-- Ditolak Manual -> Anggota revisi -->
+  <path d="M 785 972 L 985 972 L 985 796" class="line-accent" marker-end="url(#arrow)"/>
+  <text x="885" y="964" class="tag-text" text-anchor="middle">Tolak / Revisi via Chat</text>
 
-  <rect x="820" y="900" width="190" height="55" rx="6" fill="#FFF9C4" stroke="#FBC02D" stroke-width="1.5"/>
-  <text x="915" y="922" class="node-text node-bold" text-anchor="middle" fill="#F57F17">Saling Tanya di Grup:</text>
-  <text x="915" y="940" class="desc-text" text-anchor="middle" fill="#5D4037">"Bagian lu udah selesai?"</text>
+  <!-- Diterima -> Kompilasi -->
+  <path d="M 690 1012 L 690 1075" class="line" marker-end="url(#arrow)"/>
+  <text x="702" y="1045" class="node-text node-bold" fill="#2E7D32">Diterima</text>
 
-  <!-- Kirim file tercecer -->
-  <path d="M 915 955 L 915 990" class="line" marker-end="url(#arrow)"/>
+  <!-- Konvergensi Serahkan Tugas -->
+  <rect x="495" y="1075" width="290" height="68" rx="6" fill="#FFFFFF" stroke="#4B6355" stroke-width="1.6" filter="url(#shadow)"/>
+  <text x="640" y="1099" class="node-text node-bold" text-anchor="middle">Kompilasi Manual &amp; Serahkan</text>
+  <text x="640" y="1117" class="node-text" text-anchor="middle">Berkas Tugas ke Guru</text>
+  <text x="640" y="1133" class="desc-text" text-anchor="middle">(Rawan salah versi file &amp; pergantian ketua tak tercatat)</text>
 
-  <rect x="820" y="990" width="190" height="65" rx="6" fill="#FFFFFF" stroke="#5B7264" stroke-width="1.5" filter="url(#shadow)"/>
-  <text x="915" y="1013" class="node-text node-bold" text-anchor="middle">Kirim File via Chat WA</text>
-  <text x="915" y="1031" class="node-text" text-anchor="middle">atau Link Google Drive</text>
-  <text x="915" y="1047" class="desc-text" text-anchor="middle">(File tertumpuk obrolan)</text>
+  <!-- Siswa -> Guru -->
+  <path d="M 495 1109 L 325 1109" class="line" marker-end="url(#arrow)"/>
 
-  <!-- Kembali ke Siswa/Ketua untuk kompilasi -->
-  <path d="M 820 1022 L 670 1022 L 670 1070" class="line" marker-end="url(#arrow)"/>
+  <!-- Langkah terakhir langsung aktivitas (Tanpa SELESAI) -->
+  <rect x="65" y="1070" width="260" height="78" rx="6" fill="#E8EFEA" stroke="#5B7264" stroke-width="1.8" filter="url(#shadow)"/>
+  <text x="195" y="1097" class="node-text node-bold" text-anchor="middle">Menerima Berkas dari Chat,</text>
+  <text x="195" y="1115" class="node-text" text-anchor="middle">Memeriksa Kelengkapan &amp; Mencatat</text>
+  <text x="195" y="1133" class="node-text" text-anchor="middle">Nilai Siswa Secara Manual</text>
 
-  <rect x="560" y="1070" width="220" height="70" rx="6" fill="#FFFFFF" stroke="#4B6355" stroke-width="1.5" filter="url(#shadow)"/>
-  <text x="670" y="1093" class="node-text node-bold" text-anchor="middle">Kompilasi Manual</text>
-  <text x="670" y="1111" class="node-text" text-anchor="middle">Menggabungkan File Anggota</text>
-  <text x="670" y="1127" class="desc-text" text-anchor="middle">(Rawan revisi &amp; duplikasi versi)</text>
-
-  <!-- Konvergensi Tugas Akhir -->
-  <path d="M 670 1140 L 670 1175 L 590 1175" class="line"/>
-  <path d="M 490 1140 L 490 1175 L 590 1175" class="line"/>
-  <path d="M 590 1175 L 590 1210" class="line" marker-end="url(#arrow)"/>
-
-  <rect x="480" y="1210" width="220" height="60" rx="6" fill="#FFFFFF" stroke="#4B6355" stroke-width="1.5" filter="url(#shadow)"/>
-  <text x="590" y="1234" class="node-text node-bold" text-anchor="middle">Menyerahkan Hasil Tugas</text>
-  <text x="590" y="1252" class="node-text" text-anchor="middle">ke Guru / Dosen</text>
-
-  <!-- Penyerahan ke Guru -->
-  <path d="M 480 1240 L 290 1240" class="line" marker-end="url(#arrow)"/>
-
-  <rect x="80" y="1210" width="210" height="60" rx="6" fill="#FFFFFF" stroke="#5B7264" stroke-width="1.5" filter="url(#shadow)"/>
-  <text x="185" y="1234" class="node-text node-bold" text-anchor="middle">Menerima &amp; Menilai</text>
-  <text x="185" y="1252" class="node-text" text-anchor="middle">Hasil Pengerjaan Tugas</text>
-
-  <!-- Selesai -->
-  <path d="M 185 1270 L 185 1320" class="line" marker-end="url(#arrow)"/>
-
-  <rect x="95" y="1320" width="180" height="46" rx="23" fill="#E0EBE4" stroke="#5B7264" stroke-width="2" filter="url(#shadow)"/>
-  <text x="185" y="1348" class="node-text node-bold" text-anchor="middle" fill="#2E4236">SELESAI</text>
-
-  <!-- Pain point summary footnote box -->
-  <rect x="40" y="1390" width="1020" height="40" rx="6" fill="#FFF3E0" stroke="#FFE0B2"/>
-  <text x="50" y="1415" class="desc-text" fill="#E65100">
-    <tspan font-weight="bold">Kelemahan Sistem Berjalan:</tspan> Informasi jadwal sering bentrok, deadline terlupakan karena notulen di grup tertimbun chat, pembagian tugas tidak transparan, dan bukti pengerjaan tersebar tanpa validasi terpusat.
+  <!-- Footnote -->
+  <rect x="30" y="1202" width="1120" height="54" rx="6" fill="#FFF3E0" stroke="#FFE0B2"/>
+  <text x="48" y="1225" class="desc-text" fill="#E65100">
+    <tspan font-weight="bold">Kelemahan Prosedur Manual:</tspan> Tidak ada pemisahan peran terstruktur (Guru vs Siswa vs Ketua/Anggota), tidak ada notif tugas baru maupun pengingat eksak,
+  </text>
+  <text x="48" y="1243" class="desc-text" fill="#E65100">
+    jadwal bentrok tak terdeteksi, siapa yang ditugaskan tak terkunci, serta alur review/catatan revisi dari ketua maupun guru bercampur di chat.
   </text>
 </svg>"""
+    svg = svg.replace('viewBox="0 0 1180 1420" width="1180" height="1420"', 'viewBox="0 0 1180 1280" width="1180" height="1280"')
+    svg_path = "docs_bab3/3.2_diagram_flowchart_manual.svg"
+    png_path = "docs_bab3/3.2_diagram_flowchart_manual.png"
+    with open(svg_path, "w", encoding="utf-8") as f:
+        f.write(svg)
+    render_svg(svg_path, png_path)
 
-with open("docs_bab3/3.2_diagram_flowchart_manual.svg", "w") as f:
-    f.write(svg_manual)
 
-convert_to_png("docs_bab3/3.2_diagram_flowchart_manual.svg", "docs_bab3/3.2_diagram_flowchart_manual.png", 150)
-
-# -------------------------------------------------------------
-# 2. FLOWCHART SISTEM (To-Be Process - JadwalStudio)
-# -------------------------------------------------------------
-svg_sistem = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1180 1860" width="1180" height="1860">
+# ==============================================================================
+# 2. FLOWCHART SISTEM (To-Be Process — JadwalStudio v1.2.8 Multi-Role)
+# ==============================================================================
+def build_flowchart_sistem():
+    svg = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1560 2060" width="1560" height="2060">
   <defs>
     <style>
-      .title { font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size: 22px; font-weight: bold; fill: #2C3E35; }
+      .title { font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size: 24px; font-weight: bold; fill: #2C3E35; }
       .subtitle { font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size: 13px; fill: #607268; }
-      .lane-title { font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size: 15px; font-weight: bold; fill: #FFFFFF; }
+      .lane-title { font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size: 14px; font-weight: bold; fill: #FFFFFF; }
       .node-text { font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size: 12px; fill: #263238; }
       .node-bold { font-weight: bold; }
       .desc-text { font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size: 11px; fill: #546E7A; }
-      .line { stroke: #546E7A; stroke-width: 1.8; fill: none; }
-      .line-accent { stroke: #2E7D32; stroke-width: 1.8; fill: none; }
-      .line-warn { stroke: #C62828; stroke-width: 1.8; stroke-dasharray: 4,4; fill: none; }
+      .line { stroke: #546E7A; stroke-width: 1.9; fill: none; }
+      .line-accent { stroke: #2E7D32; stroke-width: 2.0; fill: none; }
+      .line-warn { stroke: #C62828; stroke-width: 1.9; stroke-dasharray: 5,4; fill: none; }
+      .line-blue { stroke: #1E3A8A; stroke-width: 2.0; fill: none; }
       .badge-yes { font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size: 11px; font-weight: bold; fill: #2E7D32; }
       .badge-no { font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size: 11px; font-weight: bold; fill: #C62828; }
+      .badge-blue { font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size: 11px; font-weight: bold; fill: #1E3A8A; }
     </style>
     <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
       <path d="M 0 1 L 10 5 L 0 9 z" fill="#546E7A" />
@@ -230,415 +230,673 @@ svg_sistem = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1180 1860" 
     <marker id="arr-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
       <path d="M 0 1 L 10 5 L 0 9 z" fill="#C62828" />
     </marker>
+    <marker id="arr-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#1E3A8A" />
+    </marker>
     <filter id="shadow" x="-5%" y="-5%" width="110%" height="110%">
       <feDropShadow dx="0" dy="2" stdDeviation="3" flood-opacity="0.08"/>
     </filter>
   </defs>
 
-  <!-- Background -->
-  <rect width="1180" height="1860" fill="#FBFBF9"/>
-
-  <!-- Banner Header -->
-  <rect x="30" y="20" width="1120" height="65" rx="8" fill="#E8EFEA" stroke="#C4D7CC" stroke-width="1.5"/>
-  <text x="50" y="48" class="title">Gambar 3.3 Flowchart Sistem JadwalStudio (Usulan Sistem Baru)</text>
-  <text x="50" y="68" class="subtitle">Alur Kerja Terpadu: Autentikasi, Manajemen Jadwal, Tugas Individu, Kolaborasi Kelompok &amp; Kalender</text>
-
-  <!-- Swimlanes Backgrounds -->
-  <!-- Lane 1: Siswa / Pengguna -->
-  <rect x="30" y="100" width="340" height="1720" fill="#FFFFFF" stroke="#DCE4DF" stroke-width="1.5"/>
-  <rect x="30" y="100" width="340" height="42" fill="#5B7264"/>
-  <text x="200" y="126" class="lane-title" text-anchor="middle">PENGGUNA (SISWA / MAHASISWA)</text>
-
-  <!-- Lane 2: Aplikasi Mobile JadwalStudio (Kotlin/Compose) -->
-  <rect x="370" y="100" width="460" height="1720" fill="#FFFFFF" stroke="#DCE4DF" stroke-width="1.5"/>
-  <rect x="370" y="100" width="460" height="42" fill="#4B6355"/>
-  <text x="600" y="126" class="lane-title" text-anchor="middle">APLIKASI ANDROID (JADWALSTUDIO CLIENT)</text>
-
-  <!-- Lane 3: Backend & Database (Supabase Cloud) -->
-  <rect x="830" y="100" width="320" height="1720" fill="#FFFFFF" stroke="#DCE4DF" stroke-width="1.5"/>
-  <rect x="830" y="100" width="320" height="42" fill="#3D5346"/>
-  <text x="990" y="126" class="lane-title" text-anchor="middle">BACKEND &amp; SUPABASE DATABASE</text>
-
-  <!-- 1. Start -->
-  <rect x="110" y="165" width="180" height="45" rx="22" fill="#E0EBE4" stroke="#5B7264" stroke-width="2" filter="url(#shadow)"/>
-  <text x="200" y="193" class="node-text node-bold" text-anchor="middle" fill="#2E4236">MULAI</text>
-
-  <path d="M 200 210 L 200 245" class="line" marker-end="url(#arr)"/>
-
-  <!-- User opens app -->
-  <rect x="90" y="245" width="220" height="50" rx="6" fill="#FFFFFF" stroke="#5B7264" stroke-width="1.5" filter="url(#shadow)"/>
-  <text x="200" y="267" class="node-text node-bold" text-anchor="middle">Buka Aplikasi JadwalStudio</text>
-  <text x="200" y="284" class="desc-text" text-anchor="middle">Inisialisasi Splash &amp; Session</text>
-
-  <path d="M 310 270 L 480 270" class="line" marker-end="url(#arr)"/>
-
-  <!-- App checks session in KeyStore -->
-  <rect x="480" y="245" width="240" height="50" rx="6" fill="#FFFFFF" stroke="#4B6355" stroke-width="1.5" filter="url(#shadow)"/>
-  <text x="600" y="267" class="node-text node-bold" text-anchor="middle">Cek Token Sesi Terenkripsi</text>
-  <text x="600" y="284" class="desc-text" text-anchor="middle">(AndroidKeyStore AES-256)</text>
-
-  <path d="M 600 295 L 600 330" class="line" marker-end="url(#arr)"/>
-
-  <!-- Decision: Sesi Valid? -->
-  <polygon points="600,330 690,365 600,400 510,365" fill="#FFF8E7" stroke="#E0A93B" stroke-width="1.8" filter="url(#shadow)"/>
-  <text x="600" y="362" class="node-text node-bold" text-anchor="middle">Sesi Aktif</text>
-  <text x="600" y="376" class="node-text node-bold" text-anchor="middle">&amp; Valid?</text>
-
-  <!-- Tidak valid -> Form Login -->
-  <path d="M 510 365 L 200 365 L 200 420" class="line" marker-end="url(#arr)"/>
-  <text x="320" y="358" class="badge-no">Tidak</text>
-
-  <rect x="85" y="420" width="230" height="60" rx="6" fill="#FFFFFF" stroke="#5B7264" stroke-width="1.5" filter="url(#shadow)"/>
-  <text x="200" y="443" class="node-text node-bold" text-anchor="middle">Input Akun (Login / Register)</text>
-  <text x="200" y="461" class="desc-text" text-anchor="middle">Email &amp; Password</text>
-
-  <!-- Send credentials to Supabase Auth -->
-  <path d="M 315 450 L 890 450" class="line" marker-end="url(#arr)"/>
-
-  <rect x="890" y="420" width="200" height="60" rx="6" fill="#EDE7F6" stroke="#7E57C2" stroke-width="1.5" filter="url(#shadow)"/>
-  <text x="990" y="443" class="node-text node-bold" text-anchor="middle" fill="#4527A0">Supabase Auth</text>
-  <text x="990" y="461" class="desc-text" text-anchor="middle" fill="#512DA8">Verifikasi &amp; Terbitkan JWT</text>
-
-  <!-- Token back to app -->
-  <path d="M 990 480 L 990 520 L 730 520" class="line" marker-end="url(#arr)"/>
-
-  <!-- Decision Sesi Valid = Ya connects down to load app state -->
-  <path d="M 600 400 L 600 500" class="line" marker-end="url(#arr)"/>
-  <text x="610" y="425" class="badge-yes">Ya</text>
-
-  <!-- Load App State RPC -->
-  <rect x="470" y="500" width="260" height="65" rx="6" fill="#FFFFFF" stroke="#4B6355" stroke-width="1.5" filter="url(#shadow)"/>
-  <text x="600" y="523" class="node-text node-bold" text-anchor="middle">Request get_app_state()</text>
-  <text x="600" y="541" class="desc-text" text-anchor="middle">Ambil Data Jadwal, Tugas, Kelompok</text>
-
-  <path d="M 730 535 L 890 535" class="line" marker-end="url(#arr)"/>
-
-  <rect x="890" y="510" width="200" height="60" rx="6" fill="#EDE7F6" stroke="#7E57C2" stroke-width="1.5" filter="url(#shadow)"/>
-  <text x="990" y="533" class="node-text node-bold" text-anchor="middle" fill="#4527A0">Query RPC Supabase</text>
-  <text x="990" y="551" class="desc-text" text-anchor="middle" fill="#512DA8">Filter RLS per user_id</text>
-
-  <path d="M 990 570 L 990 610 L 730 610" class="line" marker-end="url(#arr)"/>
-
-  <!-- Tampilkan Dashboard -->
-  <rect x="470" y="590" width="260" height="70" rx="6" fill="#E8F5E9" stroke="#4CAF50" stroke-width="1.8" filter="url(#shadow)"/>
-  <text x="600" y="613" class="node-text node-bold" text-anchor="middle" fill="#1B5E20">Tampilkan Dashboard</text>
-  <text x="600" y="630" class="desc-text" text-anchor="middle">- Progres % &amp; Upcoming Deadlines</text>
-  <text x="600" y="645" class="desc-text" text-anchor="middle">- Hitung Otomatis Overdue (Merah)</text>
-
-  <path d="M 470 625 L 315 625" class="line" marker-end="url(#arr)"/>
-
-  <!-- User Navigates Menu -->
-  <rect x="85" y="595" width="230" height="60" rx="6" fill="#FFFFFF" stroke="#5B7264" stroke-width="1.5" filter="url(#shadow)"/>
-  <text x="200" y="618" class="node-text node-bold" text-anchor="middle">Pilih Menu Aksi di Aplikasi</text>
-  <text x="200" y="636" class="desc-text" text-anchor="middle">(Bottom Bar / Quick Add)</text>
-
-  <!-- Router Line Down -->
-  <path d="M 200 655 L 200 700" class="line" marker-end="url(#arr)"/>
-
-  <!-- Decision: Menu Mana? -->
-  <polygon points="200,700 290,740 200,780 110,740" fill="#FFF8E7" stroke="#E0A93B" stroke-width="1.8" filter="url(#shadow)"/>
-  <text x="200" y="736" class="node-text node-bold" text-anchor="middle">Pilihan</text>
-  <text x="200" y="750" class="node-text node-bold" text-anchor="middle">Fitur?</text>
-
-  <!-- ==================== FITUR 1: JADWAL PELAJARAN ==================== -->
-  <path d="M 290 740 L 400 740 L 400 800" class="line" marker-end="url(#arr)"/>
-  <text x="320" y="732" class="desc-text" font-weight="bold" fill="#37474F">1. Jadwal</text>
-
-  <rect x="85" y="800" width="230" height="65" rx="6" fill="#FFFFFF" stroke="#5B7264" stroke-width="1.5" filter="url(#shadow)"/>
-  <text x="200" y="823" class="node-text node-bold" text-anchor="middle">Input Form Jadwal</text>
-  <text x="200" y="840" class="desc-text" text-anchor="middle">Hari, Mapel, Jam Mulai-Selesai,</text>
-  <text x="200" y="854" class="desc-text" text-anchor="middle">Ruangan &amp; Nama Guru</text>
-
-  <path d="M 315 832 L 470 832" class="line" marker-end="url(#arr)"/>
-
-  <!-- Validasi Jam & Bentrok -->
-  <polygon points="600,805 700,845 600,885 500,845" fill="#FFF8E7" stroke="#E0A93B" stroke-width="1.8" filter="url(#shadow)"/>
-  <text x="600" y="840" class="node-text node-bold" text-anchor="middle">Validasi Bentrok</text>
-  <text x="600" y="855" class="node-text node-bold" text-anchor="middle">&amp; Jam Selesai &gt; Mulai?</text>
-
-  <!-- Jika Bentrok -> Error -->
-  <path d="M 600 805 L 600 770 L 450 770" class="line-warn" marker-end="url(#arr-red)"/>
-  <text x="610" y="785" class="badge-no">Bentrok / Salah</text>
-
-  <rect x="340" y="755" width="110" height="30" rx="4" fill="#FFEBEE" stroke="#FFCDD2"/>
-  <text x="395" y="774" class="desc-text" font-weight="bold" fill="#C62828" text-anchor="middle">Pesan Error</text>
-
-  <!-- Jika Valid -> Simpan Jadwal ke Supabase -->
-  <path d="M 700 845 L 890 845" class="line-accent" marker-end="url(#arr-green)"/>
-  <text x="735" y="838" class="badge-yes">Valid</text>
-
-  <rect x="890" y="820" width="200" height="50" rx="6" fill="#EDE7F6" stroke="#7E57C2" stroke-width="1.5" filter="url(#shadow)"/>
-  <text x="990" y="842" class="node-text node-bold" text-anchor="middle" fill="#4527A0">Insert / Update Schedules</text>
-  <text x="990" y="858" class="desc-text" text-anchor="middle" fill="#512DA8">Tampil di Hari &amp; Kalender</text>
-
-  <!-- ==================== FITUR 2: TUGAS INDIVIDU ==================== -->
-  <path d="M 200 780 L 200 930" class="line" marker-end="url(#arr)"/>
-  <text x="210" y="890" class="desc-text" font-weight="bold" fill="#37474F">2. Tugas Pribadi</text>
-
-  <rect x="85" y="930" width="230" height="70" rx="6" fill="#FFFFFF" stroke="#5B7264" stroke-width="1.5" filter="url(#shadow)"/>
-  <text x="200" y="952" class="node-text node-bold" text-anchor="middle">Input Tugas Individu</text>
-  <text x="200" y="969" class="desc-text" text-anchor="middle">- Judul, Mapel, Deadline (Wajib)</text>
-  <text x="200" y="984" class="desc-text" text-anchor="middle">- Prioritas &amp; Evidence (File/Link)</text>
-
-  <path d="M 315 965 L 470 965" class="line" marker-end="url(#arr)"/>
-
-  <!-- Client checks priority rule -->
-  <rect x="470" y="935" width="260" height="60" rx="6" fill="#FFFFFF" stroke="#4B6355" stroke-width="1.5" filter="url(#shadow)"/>
-  <text x="600" y="958" class="node-text node-bold" text-anchor="middle">Kalkulasi Prioritas Otomatis</text>
-  <text x="600" y="976" class="desc-text" text-anchor="middle">Tandai jika deadline &lt; 3 hari</text>
-
-  <path d="M 730 965 L 890 965" class="line" marker-end="url(#arr)"/>
-
-  <rect x="890" y="935" width="200" height="60" rx="6" fill="#EDE7F6" stroke="#7E57C2" stroke-width="1.5" filter="url(#shadow)"/>
-  <text x="990" y="958" class="node-text node-bold" text-anchor="middle" fill="#4527A0">Insert Tasks &amp; Attachments</text>
-  <text x="990" y="976" class="desc-text" text-anchor="middle" fill="#512DA8">Status Awal 'To Do'</text>
-
-  <!-- User updates task progress -->
-  <path d="M 990 995 L 990 1055 L 315 1055" class="line" marker-end="url(#arr)"/>
-
-  <rect x="85" y="1025" width="230" height="60" rx="6" fill="#FFFFFF" stroke="#5B7264" stroke-width="1.5" filter="url(#shadow)"/>
-  <text x="200" y="1048" class="node-text node-bold" text-anchor="middle">Update Status &amp; Evidence</text>
-  <text x="200" y="1066" class="desc-text" text-anchor="middle">(To Do -> In Progress -> Done)</text>
-
-  <!-- ==================== FITUR 3: KOLABORASI KELOMPOK ==================== -->
-  <path d="M 110 740 L 45 740 L 45 1160 L 85 1160" class="line" marker-end="url(#arr)"/>
-  <text x="50" y="800" class="desc-text" font-weight="bold" fill="#37474F" transform="rotate(-90 50,800)">3. Tugas Kelompok</text>
-
-  <rect x="85" y="1135" width="230" height="65" rx="6" fill="#FFFFFF" stroke="#5B7264" stroke-width="1.5" filter="url(#shadow)"/>
-  <text x="200" y="1158" class="node-text node-bold" text-anchor="middle">Buat Kelompok / Gabung</text>
-  <text x="200" y="1175" class="desc-text" text-anchor="middle">Pilih 1 Mapel (Role: Owner)</text>
-  <text x="200" y="1189" class="desc-text" text-anchor="middle">atau Join via Link (Role: Member)</text>
-
-  <path d="M 315 1168 L 470 1168" class="line" marker-end="url(#arr)"/>
-
-  <!-- Link Token Generation -->
-  <rect x="470" y="1140" width="260" height="60" rx="6" fill="#FFFFFF" stroke="#4B6355" stroke-width="1.5" filter="url(#shadow)"/>
-  <text x="600" y="1163" class="node-text node-bold" text-anchor="middle">Sistem Generate Deep Link</text>
-  <text x="600" y="1181" class="desc-text" text-anchor="middle">jadwalstudio://join/&lt;token&gt;</text>
-
-  <path d="M 730 1168 L 890 1168" class="line" marker-end="url(#arr)"/>
-
-  <rect x="890" y="1140" width="200" height="60" rx="6" fill="#EDE7F6" stroke="#7E57C2" stroke-width="1.5" filter="url(#shadow)"/>
-  <text x="990" y="1163" class="node-text node-bold" text-anchor="middle" fill="#4527A0">Insert Groups &amp; Members</text>
-  <text x="990" y="1181" class="desc-text" text-anchor="middle" fill="#512DA8">Role: Owner / Member</text>
-
-  <!-- Pembagian Tugas Kelompok -->
-  <path d="M 990 1200 L 990 1250 L 315 1250" class="line" marker-end="url(#arr)"/>
-
-  <rect x="85" y="1225" width="230" height="65" rx="6" fill="#FFFFFF" stroke="#5B7264" stroke-width="1.5" filter="url(#shadow)"/>
-  <text x="200" y="1248" class="node-text node-bold" text-anchor="middle">Delegasi Tugas Kelompok</text>
-  <text x="200" y="1265" class="desc-text" text-anchor="middle">Owner / Pembuat Task meng-assign</text>
-  <text x="200" y="1279" class="desc-text" text-anchor="middle">ke 1 atau lebih anggota tim</text>
-
-  <path d="M 315 1258 L 470 1258" class="line" marker-end="url(#arr)"/>
-
-  <!-- Update status by member & contribution calc -->
-  <rect x="470" y="1230" width="260" height="60" rx="6" fill="#FFFFFF" stroke="#4B6355" stroke-width="1.5" filter="url(#shadow)"/>
-  <text x="600" y="1253" class="node-text node-bold" text-anchor="middle">Kalkulasi Kontribusi Anggota</text>
-  <text x="600" y="1271" class="desc-text" text-anchor="middle">% = (Finished Tasks / Assigned) * 100</text>
-
-  <path d="M 730 1258 L 890 1258" class="line" marker-end="url(#arr)"/>
-
-  <rect x="890" y="1230" width="200" height="60" rx="6" fill="#EDE7F6" stroke="#7E57C2" stroke-width="1.5" filter="url(#shadow)"/>
-  <text x="990" y="1253" class="node-text node-bold" text-anchor="middle" fill="#4527A0">Sync Task Members</text>
-  <text x="990" y="1271" class="desc-text" text-anchor="middle" fill="#512DA8">Status Done &amp; Bukti Pengerjaan</text>
-
-  <!-- ==================== FITUR 4: NOTULENSI & KALENDER ==================== -->
-  <path d="M 990 1290 L 990 1345 L 315 1345" class="line" marker-end="url(#arr)"/>
-
-  <rect x="85" y="1320" width="230" height="60" rx="6" fill="#FFFFFF" stroke="#5B7264" stroke-width="1.5" filter="url(#shadow)"/>
-  <text x="200" y="1343" class="node-text node-bold" text-anchor="middle">Pencatatan Log Meeting</text>
-  <text x="200" y="1361" class="desc-text" text-anchor="middle">Tanggal, Hasil &amp; Next Meeting Date</text>
-
-  <path d="M 315 1350 L 470 1350" class="line" marker-end="url(#arr)"/>
-
-  <rect x="470" y="1320" width="260" height="65" rx="6" fill="#FFFFFF" stroke="#4B6355" stroke-width="1.5" filter="url(#shadow)"/>
-  <text x="600" y="1343" class="node-text node-bold" text-anchor="middle">Auto-Generate Event Kalender</text>
-  <text x="600" y="1361" class="desc-text" text-anchor="middle">Jika next meeting terisi, buat event</text>
-  <text x="600" y="1375" class="desc-text" text-anchor="middle">serentak di kalender semua anggota</text>
-
-  <path d="M 730 1350 L 890 1350" class="line" marker-end="url(#arr)"/>
-
-  <rect x="890" y="1325" width="200" height="55" rx="6" fill="#EDE7F6" stroke="#7E57C2" stroke-width="1.5" filter="url(#shadow)"/>
-  <text x="990" y="1348" class="node-text node-bold" text-anchor="middle" fill="#4527A0">Insert Logs &amp; Events</text>
-  <text x="990" y="1366" class="desc-text" text-anchor="middle" fill="#512DA8">Sinkron ke Semua Anggota</text>
-
-  <!-- ==================== LOGOUT / EXIT ==================== -->
-  <path d="M 200 1380 L 200 1440" class="line" marker-end="url(#arr)"/>
-
-  <rect x="85" y="1440" width="230" height="60" rx="6" fill="#FFFFFF" stroke="#5B7264" stroke-width="1.5" filter="url(#shadow)"/>
-  <text x="200" y="1463" class="node-text node-bold" text-anchor="middle">Opsi Keluar / Logout</text>
-  <text x="200" y="1481" class="desc-text" text-anchor="middle">Hapus Token Sesi dari Perangkat</text>
-
-  <path d="M 315 1470 L 470 1470" class="line" marker-end="url(#arr)"/>
-
-  <rect x="470" y="1445" width="260" height="50" rx="6" fill="#FFFFFF" stroke="#4B6355" stroke-width="1.5" filter="url(#shadow)"/>
-  <text x="600" y="1467" class="node-text node-bold" text-anchor="middle">Clear Session Cache &amp; KeyStore</text>
-  <text x="600" y="1483" class="desc-text" text-anchor="middle">Reset State Navigasi ke Auth</text>
-
-  <path d="M 600 1495 L 600 1545" class="line" marker-end="url(#arr)"/>
-
-  <!-- End node -->
-  <rect x="510" y="1545" width="180" height="46" rx="23" fill="#E0EBE4" stroke="#5B7264" stroke-width="2" filter="url(#shadow)"/>
-  <text x="600" y="1573" class="node-text node-bold" text-anchor="middle" fill="#2E4236">SELESAI</text>
-
-  <!-- Footer explanation note -->
-  <rect x="40" y="1650" width="1100" height="55" rx="6" fill="#E8F5E9" stroke="#C8E6C9"/>
-  <text x="60" y="1675" class="desc-text" fill="#1B5E20">
-    <tspan font-weight="bold">Keterangan Arsitektur Sistem:</tspan> Seluruh data tersimpan secara terpusat di Supabase PostgreSQL dengan pengamanan Row Level Security (RLS). Aplikasi Android Jetpack Compose memanfaatkan cache lokal terenkripsi (AtomicFile) untuk performa responsif dan validasi bentrok jadwal di sisi client/server.
+  <rect width="1560" height="2060" fill="#FBFBF9"/>
+
+  <!-- Banner -->
+  <rect x="30" y="20" width="1500" height="68" rx="8" fill="#E8EFEA" stroke="#C4D7CC" stroke-width="1.5"/>
+  <text x="50" y="50" class="title">Gambar 3.3 Flowchart Sistem JadwalStudio v1.2.8 (Multi-Role: Guru, Ketua &amp; Anggota)</text>
+  <text x="50" y="72" class="subtitle">Alur Sistem Terpadu: Auth NIS/NIP, Ruang Kelas Guru, Tugas &amp; Progres Bar 0–100%, Review Ketua (Pending/Accept/Deny/Batal), Notifikasi Latar Belakang &amp; Getar</text>
+
+  <!-- 4 Swimlanes -->
+  <rect x="30" y="105" width="330" height="1865" fill="#FFFFFF" stroke="#DCE4DF" stroke-width="1.5"/>
+  <rect x="30" y="105" width="330" height="44" fill="#3D5A80"/>
+  <text x="195" y="132" class="lane-title" text-anchor="middle">GURU (PENGAJAR)</text>
+
+  <rect x="360" y="105" width="380" height="1865" fill="#FFFFFF" stroke="#DCE4DF" stroke-width="1.5"/>
+  <rect x="360" y="105" width="380" height="44" fill="#5B7264"/>
+  <text x="550" y="132" class="lane-title" text-anchor="middle">SISWA (MANDIRI / KETUA / ANGGOTA)</text>
+
+  <rect x="740" y="105" width="440" height="1865" fill="#FFFFFF" stroke="#DCE4DF" stroke-width="1.5"/>
+  <rect x="740" y="105" width="440" height="44" fill="#4B6355"/>
+  <text x="960" y="132" class="lane-title" text-anchor="middle">APLIKASI ANDROID (CLIENT &amp; BACKGROUND SERVICE)</text>
+
+  <rect x="1180" y="105" width="350" height="1865" fill="#FFFFFF" stroke="#DCE4DF" stroke-width="1.5"/>
+  <rect x="1180" y="105" width="350" height="44" fill="#3D5346"/>
+  <text x="1355" y="132" class="lane-title" text-anchor="middle">SUPABASE CLOUD (AUTH, RLS, RPC &amp; STORAGE)</text>
+
+  <!-- 1. MULAI (Siswa/Guru membuka aplikasi) -->
+  <rect x="460" y="170" width="180" height="44" rx="22" fill="#E0EBE4" stroke="#5B7264" stroke-width="2" filter="url(#shadow)"/>
+  <text x="550" y="197" class="node-text node-bold" text-anchor="middle" fill="#2E4236">MULAI</text>
+  <path d="M 550 214 L 550 245" class="line" marker-end="url(#arr)"/>
+
+  <!-- Buka App -->
+  <rect x="430" y="245" width="240" height="52" rx="6" fill="#FFFFFF" stroke="#5B7264" stroke-width="1.5" filter="url(#shadow)"/>
+  <text x="550" y="268" class="node-text node-bold" text-anchor="middle">Buka Aplikasi JadwalStudio</text>
+  <text x="550" y="285" class="desc-text" text-anchor="middle">Guru atau Siswa masuk ke Splash</text>
+
+  <path d="M 670 271 L 820 271" class="line" marker-end="url(#arr)"/>
+
+  <!-- Client cek sesi & update -->
+  <rect x="820" y="242" width="280" height="58" rx="6" fill="#FFFFFF" stroke="#4B6355" stroke-width="1.5" filter="url(#shadow)"/>
+  <text x="960" y="265" class="node-text node-bold" text-anchor="middle">Cek Sesi (KeyStore AES-256)</text>
+  <text x="960" y="283" class="desc-text" text-anchor="middle">+ Cek Auto-Update (app_versions)</text>
+
+  <path d="M 960 300 L 960 332" class="line" marker-end="url(#arr)"/>
+
+  <!-- Decision Sesi Valid -->
+  <polygon points="960,332 1065,372 960,412 855,372" fill="#FFF8E7" stroke="#E0A93B" stroke-width="1.8" filter="url(#shadow)"/>
+  <text x="960" y="368" class="node-text node-bold" text-anchor="middle">Token Valid /</text>
+  <text x="960" y="384" class="node-text node-bold" text-anchor="middle">Auto-Refresh OK?</text>
+
+  <!-- Tidak -> Input NIS/NIP/Email -->
+  <path d="M 855 372 L 550 372 L 550 425" class="line" marker-end="url(#arr)"/>
+  <text x="690" y="364" class="badge-no">Tidak (Login / Daftar)</text>
+
+  <rect x="420" y="425" width="260" height="62" rx="6" fill="#FFFFFF" stroke="#5B7264" stroke-width="1.5" filter="url(#shadow)"/>
+  <text x="550" y="448" class="node-text node-bold" text-anchor="middle">Input NIS / NIP / Email &amp; Sandi</text>
+  <text x="550" y="466" class="desc-text" text-anchor="middle">Auto-deteksi Identitas Sekolah (SMKN 8)</text>
+  <text x="550" y="480" class="desc-text" text-anchor="middle">menentukan Role: teacher atau student</text>
+
+  <path d="M 680 456 L 1225 456" class="line" marker-end="url(#arr)"/>
+
+  <rect x="1225" y="424" width="260" height="64" rx="6" fill="#EDE7F6" stroke="#7E57C2" stroke-width="1.5" filter="url(#shadow)"/>
+  <text x="1355" y="446" class="node-text node-bold" text-anchor="middle" fill="#4527A0">Supabase Auth + lookup_school_identity()</text>
+  <text x="1355" y="464" class="desc-text" text-anchor="middle" fill="#512DA8">Terbitkan JWT + Refresh Token + Simpan Role</text>
+  <text x="1355" y="480" class="desc-text" text-anchor="middle" fill="#512DA8">&amp; Auto-Sinkron Jadwal SMKN 8</text>
+
+  <path d="M 1355 488 L 1355 520 L 1105 520" class="line" marker-end="url(#arr)"/>
+  <path d="M 960 412 L 960 492" class="line" marker-end="url(#arr)"/>
+  <text x="972" y="438" class="badge-yes">Ya</text>
+
+  <!-- Load state & start BackgroundSyncService -->
+  <rect x="815" y="492" width="290" height="68" rx="6" fill="#E8F5E9" stroke="#4CAF50" stroke-width="1.6" filter="url(#shadow)"/>
+  <text x="960" y="514" class="node-text node-bold" text-anchor="middle" fill="#1B5E20">Panggil RPC get_app_state() &amp;</text>
+  <text x="960" y="531" class="node-text node-bold" text-anchor="middle" fill="#1B5E20">Aktifkan BackgroundSyncService</text>
+  <text x="960" y="548" class="desc-text" text-anchor="middle">Polling 3.5s/5s + Alarm Eksak + Getaran Brutal _v3</text>
+
+  <path d="M 1105 526 L 1225 526" class="line" marker-end="url(#arr)"/>
+  <rect x="1225" y="498" width="260" height="56" rx="6" fill="#EDE7F6" stroke="#7E57C2" stroke-width="1.5"/>
+  <text x="1355" y="522" class="node-text node-bold" text-anchor="middle" fill="#4527A0">Query State Terfilter RLS</text>
+  <text x="1355" y="539" class="desc-text" text-anchor="middle" fill="#512DA8">Jadwal, Tugas, Kelompok &amp; Kelas Guru</text>
+
+  <path d="M 960 560 L 960 595" class="line" marker-end="url(#arr)"/>
+
+  <!-- Decision Role -->
+  <polygon points="960,595 1070,637 960,679 850,637" fill="#FFF8E7" stroke="#E0A93B" stroke-width="1.8" filter="url(#shadow)"/>
+  <text x="960" y="633" class="node-text node-bold" text-anchor="middle">Cek Role Akun</text>
+  <text x="960" y="649" class="node-text node-bold" text-anchor="middle">(teacher / student)?</text>
+
+  <!-- ==================== CABANG ROLE GURU ==================== -->
+  <path d="M 850 637 L 195 637 L 195 700" class="line-blue" marker-end="url(#arr-blue)"/>
+  <text x="290" y="628" class="badge-blue">Role = teacher (Guru)</text>
+
+  <rect x="60" y="700" width="270" height="72" rx="6" fill="#EBF3FF" stroke="#3D5A80" stroke-width="1.6" filter="url(#shadow)"/>
+  <text x="195" y="723" class="node-text node-bold" text-anchor="middle" fill="#1E3A8A">Dashboard Guru &amp; Kelola Kelas</text>
+  <text x="195" y="741" class="desc-text" text-anchor="middle">- Buat Kelas (Kode CLS... / Deep Link)</text>
+  <text x="195" y="757" class="desc-text" text-anchor="middle">- Kelola Jadwal Mengajar &amp; Mapel</text>
+
+  <path d="M 195 772 L 195 815" class="line-blue" marker-end="url(#arr-blue)"/>
+
+  <rect x="60" y="815" width="270" height="72" rx="6" fill="#FFFFFF" stroke="#3D5A80" stroke-width="1.5" filter="url(#shadow)"/>
+  <text x="195" y="838" class="node-text node-bold" text-anchor="middle">Tambah Tugas Kelas Guru</text>
+  <text x="195" y="856" class="desc-text" text-anchor="middle">Judul, Deadline, Pengingat Kustom,</text>
+  <text x="195" y="872" class="desc-text" text-anchor="middle">&amp; Lampiran Materi ke classroom_files</text>
+
+  <path d="M 330 872 L 1225 872" class="line-blue" marker-end="url(#arr-blue)"/>
+
+  <rect x="1225" y="815" width="260" height="72" rx="6" fill="#EDE7F6" stroke="#7E57C2" stroke-width="1.5" filter="url(#shadow)"/>
+  <text x="1355" y="838" class="node-text node-bold" text-anchor="middle" fill="#4527A0">Simpan classrooms / classroom_tasks</text>
+  <text x="1355" y="856" class="desc-text" text-anchor="middle" fill="#512DA8">Broadcast Sync Real-Time ke Murid</text>
+  <text x="1355" y="872" class="desc-text" text-anchor="middle" fill="#512DA8">anggota kelas (classroom_members)</text>
+
+  <!-- Supabase kirim Tugas Baru -> Client Murid Notif -->
+  <path d="M 1225 872 L 960 872 L 960 920" class="line-accent" marker-end="url(#arr-green)"/>
+  <rect x="815" y="920" width="290" height="62" rx="6" fill="#FFF8E1" stroke="#FFA000" stroke-width="1.5" filter="url(#shadow)"/>
+  <text x="960" y="942" class="node-text node-bold" text-anchor="middle" fill="#B45309">Deteksi Tugas Baru / Pengingat Kustom</text>
+  <text x="960" y="959" class="desc-text" text-anchor="middle">Notif Heads-Up di Dalam/Luar Aplikasi + Getar Brutal</text>
+  <text x="960" y="974" class="desc-text" text-anchor="middle">(Hari / Jam / Menit &amp; Tugas Kelas Baru)</text>
+
+  <!-- Guru Cek Pengumpulan Murid -->
+  <path d="M 195 887 L 195 1010" class="line-blue" marker-end="url(#arr-blue)"/>
+  <rect x="60" y="1010" width="270" height="76" rx="6" fill="#EBF3FF" stroke="#3D5A80" stroke-width="1.6" filter="url(#shadow)"/>
+  <text x="195" y="1034" class="node-text node-bold" text-anchor="middle" fill="#1E3A8A">Lihat &amp; Buka Pengumpulan Siswa</text>
+  <text x="195" y="1052" class="desc-text" text-anchor="middle">Unduh file classroom_submissions</text>
+  <text x="195" y="1068" class="desc-text" text-anchor="middle">via FileProvider (classroom_downloads/)</text>
+
+  <!-- ==================== CABANG ROLE SISWA ==================== -->
+  <path d="M 960 679 L 960 705 L 675 705" class="line-accent" marker-end="url(#arr-green)"/>
+  <text x="775" y="696" class="badge-yes">Role = student (Siswa)</text>
+
+  <rect x="415" y="675" width="260" height="64" rx="6" fill="#E8F5E9" stroke="#4CAF50" stroke-width="1.6" filter="url(#shadow)"/>
+  <text x="545" y="698" class="node-text node-bold" text-anchor="middle" fill="#1B5E20">Dashboard Siswa</text>
+  <text x="545" y="715" class="desc-text" text-anchor="middle">Ringkasan % Kelompok, Nama Tugas, Status,</text>
+  <text x="545" y="730" class="desc-text" text-anchor="middle">Deadline Terdekat &amp; Tugas Kelas Guru</text>
+
+  <path d="M 545 739 L 545 772" class="line" marker-end="url(#arr)"/>
+
+  <!-- Siswa: Gabung & Kumpul Tugas Kelas / Jadwal & Tugas Individu -->
+  <rect x="395" y="772" width="310" height="82" rx="6" fill="#FFFFFF" stroke="#5B7264" stroke-width="1.5" filter="url(#shadow)"/>
+  <text x="550" y="795" class="node-text node-bold" text-anchor="middle">Jadwal, Tugas Individu &amp; Tugas Kelas</text>
+  <text x="550" y="813" class="desc-text" text-anchor="middle">- Tambah Jadwal (Validasi Anti-Bentrok)</text>
+  <text x="550" y="829" class="desc-text" text-anchor="middle">- Join Kode CLS... &amp; Kumpul/Edit Tugas Kelas</text>
+  <text x="550" y="845" class="desc-text" text-anchor="middle">- Atur Pengingat Kustom (Minggu/Hari/Jam/Menit)</text>
+
+  <path d="M 550 854 L 550 1015" class="line" marker-end="url(#arr)"/>
+  <!-- Siswa kumpul tugas kelas terbaca Guru -->
+  <path d="M 395 813 L 350 813 L 350 1048 L 330 1048" class="line-blue" marker-end="url(#arr-blue)"/>
+
+  <!-- ==================== MODUL KELOMPOK & REVIEW v1.2.8 ==================== -->
+  <rect x="390" y="1015" width="320" height="84" rx="6" fill="#FFFFFF" stroke="#2E4841" stroke-width="1.7" filter="url(#shadow)"/>
+  <text x="550" y="1039" class="node-text node-bold" text-anchor="middle" fill="#2E4841">Kolaborasi Kelompok (Owner &amp; Member)</text>
+  <text x="550" y="1057" class="desc-text" text-anchor="middle">- Buat Grup / Gabung Link &amp; Transfer Owner (RPC)</text>
+  <text x="550" y="1073" class="desc-text" text-anchor="middle">- Ketua Wajib Pilih Anggota Assignee Saat Buat Tugas</text>
+  <text x="550" y="1089" class="desc-text" text-anchor="middle">- Anggota/Ketua Non-Assignee Hanya View Saja</text>
+
+  <path d="M 550 1099 L 550 1135" class="line" marker-end="url(#arr)"/>
+
+  <!-- Assignee geser slider & upload doc -->
+  <rect x="390" y="1135" width="320" height="86" rx="6" fill="#FFFFFF" stroke="#4B6355" stroke-width="1.5" filter="url(#shadow)"/>
+  <text x="550" y="1158" class="node-text node-bold" text-anchor="middle">Assignee Geser Progres Bar &amp; Dokumentasi</text>
+  <text x="550" y="1176" class="desc-text" text-anchor="middle">0%: Belum dikerjakan | 1–99%: In Progress | 100%: Selesai</text>
+  <text x="550" y="1192" class="desc-text" text-anchor="middle">+ Upload Dokumentasi (PDF/JPG/DOCX) + Track History</text>
+  <text x="550" y="1208" class="desc-text" text-anchor="middle">Ketua dapat kirim Peringatan (Warn) -&gt; Notif Anggota</text>
+
+  <path d="M 710 1178 L 820 1178" class="line" marker-end="url(#arr)"/>
+
+  <!-- Cek Simpan di 100%? -->
+  <polygon points="960,1135 1070,1178 960,1221 850,1178" fill="#FFF8E7" stroke="#E0A93B" stroke-width="1.8" filter="url(#shadow)"/>
+  <text x="960" y="1174" class="node-text node-bold" text-anchor="middle">Simpan Perubahan</text>
+  <text x="960" y="1190" class="node-text node-bold" text-anchor="middle">di Progres 100%?</text>
+
+  <!-- < 100% -->
+  <path d="M 960 1135 L 960 1070 L 1225 1070" class="line" marker-end="url(#arr)"/>
+  <text x="1030" y="1062" class="desc-text" font-weight="bold">Belum (0–99%)</text>
+
+  <!-- 100% -> Pending & Notif Ketua -->
+  <path d="M 1070 1178 L 1225 1178" class="line-accent" marker-end="url(#arr-green)"/>
+  <text x="1092" y="1169" class="badge-yes">Ya (100%)</text>
+
+  <rect x="1225" y="1040" width="260" height="62" rx="6" fill="#EDE7F6" stroke="#7E57C2" stroke-width="1.5"/>
+  <text x="1355" y="1064" class="node-text node-bold" text-anchor="middle" fill="#4527A0">Update tasks &amp; task_warnings</text>
+  <text x="1355" y="1082" class="desc-text" text-anchor="middle" fill="#512DA8">Simpan % ke DB + Push Lampiran ke Storage</text>
+
+  <rect x="1225" y="1142" width="260" height="72" rx="6" fill="#FFF8E1" stroke="#FFA000" stroke-width="1.6" filter="url(#shadow)"/>
+  <text x="1355" y="1165" class="node-text node-bold" text-anchor="middle" fill="#B45309">Status = Pending + Notif Ketua</text>
+  <text x="1355" y="1183" class="desc-text" text-anchor="middle">Set approval_status='pending', submitted_by</text>
+  <text x="1355" y="1199" class="desc-text" text-anchor="middle">&amp; kirim notif getar ke HP Ketua</text>
+
+  <!-- Review Ketua Flow -->
+  <path d="M 1355 1214 L 1355 1280 L 710 1280" class="line" marker-end="url(#arr)"/>
+
+  <rect x="390" y="1250" width="320" height="76" rx="6" fill="#FFFFFF" stroke="#2E4841" stroke-width="1.6" filter="url(#shadow)"/>
+  <text x="550" y="1273" class="node-text node-bold" text-anchor="middle">Ketua Review Tugas (Pending) &amp; Note Ketua</text>
+  <text x="550" y="1291" class="desc-text" text-anchor="middle">Hanya Ketua yang dapat edit "Note Ketua"</text>
+  <text x="550" y="1307" class="desc-text" text-anchor="middle">(Anggota hanya lihat) &amp; pilih Accept atau Deny</text>
+
+  <path d="M 710 1288 L 850 1335" class="line" marker-end="url(#arr)"/>
+
+  <polygon points="960,1295 1070,1338 960,1381 850,1338" fill="#FFF8E7" stroke="#E0A93B" stroke-width="1.8" filter="url(#shadow)"/>
+  <text x="960" y="1334" class="node-text node-bold" text-anchor="middle">Keputusan</text>
+  <text x="960" y="1350" class="node-text node-bold" text-anchor="middle">Ketua?</text>
+
+  <!-- ACCEPT -->
+  <path d="M 1070 1338 L 1225 1338" class="line-accent" marker-end="url(#arr-green)"/>
+  <text x="1105" y="1329" class="badge-yes">Accept</text>
+
+  <rect x="1225" y="1300" width="260" height="80" rx="6" fill="#E8F5E9" stroke="#2E7D32" stroke-width="1.6" filter="url(#shadow)"/>
+  <text x="1355" y="1322" class="node-text node-bold" text-anchor="middle" fill="#1B5E20">Status = Diterima (Approved)</text>
+  <text x="1355" y="1340" class="desc-text" text-anchor="middle">RPC review_group_task('accept')</text>
+  <text x="1355" y="1356" class="desc-text" text-anchor="middle">Kunci progres + Notif Anggota Disetujui</text>
+  <text x="1355" y="1371" class="desc-text" text-anchor="middle">(Tombol Batal -&gt; kembali ke Pending)</text>
+
+  <!-- DENY -->
+  <path d="M 960 1381 L 960 1455 L 1225 1455" class="line-warn" marker-end="url(#arr-red)"/>
+  <text x="1030" y="1446" class="badge-no">Deny (Tolak + Note Ketua)</text>
+
+  <rect x="1225" y="1416" width="260" height="78" rx="6" fill="#FFEBEE" stroke="#C62828" stroke-width="1.6" filter="url(#shadow)"/>
+  <text x="1355" y="1439" class="node-text node-bold" text-anchor="middle" fill="#B91C1C">Status = Ditolak, Progres Turun 0%</text>
+  <text x="1355" y="1457" class="desc-text" text-anchor="middle">RPC review_group_task('deny', note)</text>
+  <text x="1355" y="1473" class="desc-text" text-anchor="middle">Simpan Note Ketua + Notif Perbaikan</text>
+  <text x="1355" y="1487" class="desc-text" text-anchor="middle">ke Anggota agar dikerjakan ulang</text>
+
+  <!-- Loop back after Deny to Anggota -->
+  <path d="M 1225 1470 L 375 1470 L 375 1178 L 390 1178" class="line-warn" marker-end="url(#arr-red)"/>
+
+  <!-- ==================== LOG RAPAT & KALENDER ==================== -->
+  <path d="M 550 1326 L 550 1560" class="line" marker-end="url(#arr)"/>
+  <rect x="390" y="1560" width="320" height="66" rx="6" fill="#FFFFFF" stroke="#5B7264" stroke-width="1.5" filter="url(#shadow)"/>
+  <text x="550" y="1583" class="node-text node-bold" text-anchor="middle">Log Rapat Kelompok &amp; Kalender Event</text>
+  <text x="550" y="1601" class="desc-text" text-anchor="middle">Notulen rapat + Auto-Event next_meeting_date</text>
+  <text x="550" y="1617" class="desc-text" text-anchor="middle">tersinkron ke tabel group_logs</text>
+
+  <path d="M 710 1593 L 1225 1593" class="line" marker-end="url(#arr)"/>
+  <rect x="1225" y="1562" width="260" height="62" rx="6" fill="#EDE7F6" stroke="#7E57C2" stroke-width="1.5"/>
+  <text x="1355" y="1587" class="node-text node-bold" text-anchor="middle" fill="#4527A0">Simpan group_logs &amp; Sinkron Kalender</text>
+  <text x="1355" y="1606" class="desc-text" text-anchor="middle" fill="#512DA8">Kontribusi &amp; progres langsung diperbarui</text>
+
+  <!-- ==================== LOGOUT & SELESAI ==================== -->
+  <path d="M 550 1626 L 550 1690" class="line" marker-end="url(#arr)"/>
+  <path d="M 195 1086 L 195 1720 L 420 1720" class="line" marker-end="url(#arr)"/>
+
+  <rect x="420" y="1690" width="260" height="60" rx="6" fill="#FFFFFF" stroke="#5B7264" stroke-width="1.5" filter="url(#shadow)"/>
+  <text x="550" y="1713" class="node-text node-bold" text-anchor="middle">Keluar Akun (Logout)</text>
+  <text x="550" y="1731" class="desc-text" text-anchor="middle">Guru / Siswa menekan tombol keluar</text>
+
+  <path d="M 680 1720 L 825 1720" class="line" marker-end="url(#arr)"/>
+  <rect x="825" y="1688" width="270" height="64" rx="6" fill="#FFFFFF" stroke="#4B6355" stroke-width="1.5" filter="url(#shadow)"/>
+  <text x="960" y="1711" class="node-text node-bold" text-anchor="middle">Hapus Sesi KeyStore &amp; Cache Lokal</text>
+  <text x="960" y="1729" class="desc-text" text-anchor="middle">Hentikan BackgroundSyncService + Batalkan</text>
+  <text x="960" y="1744" class="desc-text" text-anchor="middle">Alarm Latar Belakang &amp; Revoke Session</text>
+
+  <path d="M 960 1752 L 960 1800" class="line" marker-end="url(#arr)"/>
+  <rect x="870" y="1800" width="180" height="46" rx="23" fill="#E0EBE4" stroke="#5B7264" stroke-width="2" filter="url(#shadow)"/>
+  <text x="960" y="1828" class="node-text node-bold" text-anchor="middle" fill="#2E4236">SELESAI</text>
+
+  <!-- Footer -->
+  <rect x="30" y="1988" width="1500" height="54" rx="6" fill="#E8F5E9" stroke="#C8E6C9"/>
+  <text x="50" y="2011" class="desc-text" fill="#1B5E20">
+    <tspan font-weight="bold">Arsitektur Sistem v1.2.8:</tspan> Autentikasi multi-role (teacher &amp; student) tervalidasi school_directory (NIS/NIP), eksekusi transaksi sensitif via RPC SECURITY DEFINER
+  </text>
+  <text x="50" y="2029" class="desc-text" fill="#1B5E20">
+    (transfer_group_ownership, review_group_task, join_classroom_by_code), penyimpanan file aman lewat FileProvider, serta BackgroundSyncService + Getar Brutal di luar aplikasi.
   </text>
 </svg>"""
+    svg_path = "docs_bab3/3.3_diagram_flowchart_sistem.svg"
+    png_path = "docs_bab3/3.3_diagram_flowchart_sistem.png"
+    with open(svg_path, "w", encoding="utf-8") as f:
+        f.write(svg)
+    render_svg(svg_path, png_path)
 
-with open("docs_bab3/3.3_diagram_flowchart_sistem.svg", "w") as f:
-    f.write(svg_sistem)
 
-convert_to_png("docs_bab3/3.3_diagram_flowchart_sistem.svg", "docs_bab3/3.3_diagram_flowchart_sistem.png", 150)
+# ==============================================================================
+# 3. CONCEPTUAL DATA MODEL (CDM v1.2.8 — Multi-Role + Classroom + Review Ketua)
+# ==============================================================================
+def build_cdm_v128():
+    W, H = 3100, 2320
+    BG = "#F9F8F5"
+    BORDER_COLOR = "#D1DCD6"
+    TEXT_MAIN = "#1C1B18"
+    TEXT_MUTED = "#5C6460"
+    LINE_COLOR = "#3B5A50"
 
-# -------------------------------------------------------------
-# 3. TIME SCHEDULE (Gantt Chart Visual)
-# -------------------------------------------------------------
-svg_schedule = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1140 760" width="1140" height="760">
-  <defs>
-    <style>
-      .title { font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size: 20px; font-weight: bold; fill: #2C3E35; }
-      .subtitle { font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size: 13px; fill: #607268; }
-      .th { font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size: 12px; font-weight: bold; fill: #FFFFFF; }
-      .th-sub { font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size: 11px; font-weight: bold; fill: #D7E3DC; }
-      .td-text { font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size: 12px; fill: #263238; }
-      .td-bold { font-weight: bold; }
-      .pic-badge { font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size: 10px; font-weight: bold; fill: #37474F; }
-      .bar-label { font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size: 10px; font-weight: bold; fill: #FFFFFF; }
-      .grid-line { stroke: #ECEFF1; stroke-width: 1; }
-      .row-alt { fill: #FAFAFA; }
-      .row-base { fill: #FFFFFF; }
-    </style>
-    <filter id="shadow" x="-5%" y="-5%" width="110%" height="110%">
-      <feDropShadow dx="0" dy="2" stdDeviation="2" flood-opacity="0.08"/>
-    </filter>
-  </defs>
+    entities = {
+        "USERS": {
+            "x": 95, "y": 150, "w": 465,
+            "title": "USERS / PROFILES (Multi-Role) ★",
+            "header_color": "#2E4841",
+            "fields": [
+                ("PK", "id", "UUID", "ID unik pengguna (Auth UID)"),
+                ("", "name", "TEXT", "Nama lengkap siswa / guru"),
+                ("UQ", "email", "TEXT", "Email login unik"),
+                ("ATTR", "role", "ENUM", "'student' | 'teacher' (auto NIS/NIP) ★"),
+                ("UQ", "identity_number", "TEXT", "NIS siswa atau NIP guru SMKN 8 ★"),
+                ("", "class_name", "TEXT", "Kelas / mapel pengampu ★"),
+                ("", "photo_url", "TEXT", "Foto profil pengguna"),
+            ],
+        },
+        "SCHOOL_DIRECTORY": {
+            "x": 95, "y": 540, "w": 465,
+            "title": "SCHOOL_DIRECTORY (Direktori Sekolah) ★",
+            "header_color": "#1E3A8A",
+            "fields": [
+                ("PK", "id", "UUID", "Primary key direktori"),
+                ("UQ", "identity_number", "TEXT", "Nomor bersih NIS / NIP"),
+                ("", "raw_identity", "TEXT", "Format asli NIP/NIS sekolah"),
+                ("", "role", "ENUM", "'student' | 'teacher'"),
+                ("", "full_name", "TEXT", "Nama resmi sekolah"),
+                ("", "class_or_subject", "TEXT", "Kelas siswa / mapel guru"),
+            ],
+        },
+        "SUBJECTS": {
+            "x": 95, "y": 900, "w": 465,
+            "title": "SUBJECTS (Mata Pelajaran)",
+            "header_color": "#3B5A50",
+            "fields": [
+                ("PK", "id", "UUID", "Primary key mapel"),
+                ("FK", "user_id", "UUID", "Pemilik mapel (-> USERS)"),
+                ("", "name", "TEXT", "Nama mata pelajaran"),
+                ("", "created_at", "TIMESTAMPTZ", "Waktu dibuat"),
+            ],
+        },
+        "SCHEDULES": {
+            "x": 95, "y": 1190, "w": 465,
+            "title": "SCHEDULES (Jadwal Mingguan)",
+            "header_color": "#3B5A50",
+            "fields": [
+                ("PK", "id", "UUID", "Primary key jadwal"),
+                ("FK", "user_id", "UUID", "Pemilik jadwal (-> USERS)"),
+                ("FK", "subject_id", "UUID", "Mapel terkait (-> SUBJECTS)"),
+                ("", "day", "TEXT", "Senin..Minggu"),
+                ("", "start_time", "TEXT", "Jam mulai (validasi anti-bentrok)"),
+                ("", "end_time", "TEXT", "Jam selesai"),
+                ("", "room", "TEXT", "Ruang kelas / lab"),
+                ("", "teacher", "TEXT", "Nama guru / kelas diajar"),
+                ("", "note", "TEXT", "Catatan jadwal"),
+            ],
+        },
+        "CLASSROOMS": {
+            "x": 760, "y": 150, "w": 520,
+            "title": "CLASSROOMS (Kelas Guru) ★",
+            "header_color": "#3D5A80",
+            "fields": [
+                ("PK", "id", "UUID", "Primary key kelas guru"),
+                ("FK", "teacher_id", "UUID", "Guru pembuat kelas (-> USERS)"),
+                ("", "name", "TEXT", "Nama kelas (misal XI PPLG 1)"),
+                ("", "subject_name", "TEXT", "Mata pelajaran kelas"),
+                ("", "description", "TEXT", "Deskripsi kelas"),
+                ("UQ", "invite_code", "TEXT", "Kode undangan CLSxxxxxx"),
+            ],
+        },
+        "CLASSROOM_MEMBERS": {
+            "x": 1440, "y": 150, "w": 480,
+            "title": "CLASSROOM_MEMBERS (Siswa Kelas) ★",
+            "header_color": "#3D5A80",
+            "fields": [
+                ("FK", "classroom_id", "UUID", "Kelas (-> CLASSROOMS)"),
+                ("FK", "student_id", "UUID", "Siswa anggota (-> USERS)"),
+                ("ATTR", "joined_at", "TIMESTAMPTZ", "Waktu bergabung kelas"),
+                ("UQ", "(classroom_id, student_id)", "COMPOSITE", "1 siswa per kelas"),
+            ],
+        },
+        "CLASSROOM_TASKS": {
+            "x": 760, "y": 490, "w": 520,
+            "title": "CLASSROOM_TASKS (Tugas Kelas Guru) ★",
+            "header_color": "#3D5A80",
+            "fields": [
+                ("PK", "id", "UUID", "Primary key tugas kelas"),
+                ("FK", "classroom_id", "UUID", "Kelas induk (-> CLASSROOMS)"),
+                ("FK", "created_by", "UUID", "Guru pembuat (-> USERS)"),
+                ("", "title", "TEXT", "Judul tugas kelas"),
+                ("", "deadline", "TEXT", "Deadline tanggal & jam"),
+                ("", "reminder_offsets", "TEXT", "Pengingat kustom (menit)"),
+                ("", "attachments", "JSONB", "Daftar lampiran materi guru"),
+            ],
+        },
+        "CLASSROOM_SUBMISSIONS": {
+            "x": 1440, "y": 460, "w": 520,
+            "title": "CLASSROOM_SUBMISSIONS (Pengumpulan Murid) ★",
+            "header_color": "#3D5A80",
+            "fields": [
+                ("PK", "id", "UUID", "Primary key pengumpulan"),
+                ("FK", "classroom_task_id", "UUID", "Tugas kelas (-> CLASSROOM_TASKS)"),
+                ("FK", "student_id", "UUID", "Murid pengumpul (-> USERS)"),
+                ("", "submission_name", "TEXT", "Judul / nama kiriman"),
+                ("", "notes", "TEXT", "Catatan pengerjaan siswa"),
+                ("", "file_name", "TEXT", "Nama file di classroom_files"),
+                ("", "file_url", "TEXT", "URL unduhan dokumen siswa"),
+                ("", "edit_count", "INT", "Jumlah revisi kiriman"),
+            ],
+        },
+        "GROUPS": {
+            "x": 2520, "y": 150, "w": 500,
+            "title": "GROUPS (Kelompok Belajar)",
+            "header_color": "#2E4841",
+            "fields": [
+                ("PK", "id", "UUID", "Primary key kelompok"),
+                ("FK", "owner_id", "UUID", "Ketua aktif (-> USERS)"),
+                ("", "name", "TEXT", "Nama kelompok belajar"),
+                ("", "description", "TEXT", "Deskripsi / topik projek"),
+                ("UQ", "invite_code", "TEXT", "Kode / link jadwalstudio://join/..."),
+                ("", "created_at", "TIMESTAMPTZ", "Waktu dibentuk"),
+            ],
+        },
+        "GROUP_MEMBERS": {
+            "x": 2000, "y": 150, "w": 390,
+            "title": "GROUP_MEMBERS (Peran Tim)",
+            "header_color": "#1E3A8A",
+            "fields": [
+                ("FK", "group_id", "UUID", "Kelompok (-> GROUPS)"),
+                ("FK", "user_id", "UUID", "Pengguna (-> USERS)"),
+                ("ATTR", "role", "ENUM", "'owner' | 'member' (transfer RPC)"),
+                ("ATTR", "joined_at", "TIMESTAMPTZ", "Waktu bergabung"),
+            ],
+        },
+        "TASKS": {
+            "x": 760, "y": 980, "w": 640,
+            "title": "TASKS (Tugas Individu & Kelompok + Review) ★",
+            "header_color": "#2E4841",
+            "fields": [
+                ("PK", "id", "UUID", "Primary key tugas"),
+                ("FK", "subject_id", "UUID", "Mapel tugas (-> SUBJECTS)"),
+                ("FK", "group_id", "UUID (NULL)", "Terisi jika tugas kelompok (-> GROUPS)"),
+                ("FK", "created_by", "UUID", "Pembuat awal (-> USERS)"),
+                ("FK", "submitted_by", "UUID (NULL)", "Assignee penyelesai 100% ★"),
+                ("", "title", "TEXT", "Judul tugas"),
+                ("", "deadline", "TEXT", "Deadline tanggal & jam"),
+                ("", "progress", "INT (0..100)", "Slider: 0% Belum | 1–99% In Progress | 100% Selesai ★"),
+                ("", "status", "TEXT", "'To Do' | 'In Progress' | 'Done'"),
+                ("ATTR", "approval_status", "ENUM", "'none' | 'pending' | 'approved' | 'rejected' ★"),
+                ("", "leader_note", "TEXT", "Note Ketua (edit Ketua, view Anggota) ★"),
+                ("", "reminder_offsets", "TEXT", "Offset pengingat (minggu/hari/jam/menit)"),
+                ("", "submitted_at / reviewed_at", "TIMESTAMPTZ", "Timestamp submit 100% & Accept/Deny ★"),
+            ],
+        },
+        "TASK_MEMBERS": {
+            "x": 1540, "y": 980, "w": 460,
+            "title": "TASK_MEMBERS (Hak Edit Progres & Docs) ★",
+            "header_color": "#1E3A8A",
+            "fields": [
+                ("FK", "task_id", "UUID", "Tugas kelompok (-> TASKS)"),
+                ("FK", "user_id", "UUID", "Anggota/Ketua ditugaskan (-> USERS)"),
+                ("UQ", "(task_id, user_id)", "COMPOSITE", "Hanya assignee bisa geser % & upload"),
+            ],
+        },
+        "TASK_WARNINGS": {
+            "x": 1540, "y": 1240, "w": 460,
+            "title": "TASK_WARNINGS (Warn Ketua ke Anggota) ★",
+            "header_color": "#B91C1C",
+            "fields": [
+                ("PK", "id", "UUID", "Primary key peringatan"),
+                ("FK", "task_id", "UUID", "Tugas terkait (-> TASKS)"),
+                ("FK", "group_id", "UUID", "Kelompok terkait (-> GROUPS)"),
+                ("FK", "sender_id", "UUID", "Ketua pengirim warn (-> USERS)"),
+                ("FK", "target_user_id", "UUID", "Anggota penerima warn (-> USERS)"),
+                ("", "message", "TEXT", "Isi pesan peringatan"),
+                ("", "read_at", "TIMESTAMPTZ", "Waktu dibaca anggota"),
+            ],
+        },
+        "ATTACHMENTS": {
+            "x": 760, "y": 1620, "w": 520,
+            "title": "ATTACHMENTS (Dokumentasi Tugas)",
+            "header_color": "#3B5A50",
+            "fields": [
+                ("PK", "id", "UUID", "Primary key lampiran"),
+                ("FK", "task_id", "UUID", "Tugas terkait (-> TASKS)"),
+                ("FK", "uploaded_by", "UUID", "Pengunggah (assignee) (-> USERS)"),
+                ("", "name", "TEXT", "Nama berkas (PDF/JPG/PNG/DOCX)"),
+                ("", "mime", "TEXT", "Tipe MIME berkas"),
+                ("", "size", "INT", "Ukuran file (maks 10MB)"),
+                ("", "storage_path", "TEXT", "Path pada Supabase bucket attachments"),
+            ],
+        },
+        "GROUP_LOGS": {
+            "x": 2480, "y": 980, "w": 520,
+            "title": "GROUP_LOGS (Notulensi Rapat Kelompok)",
+            "header_color": "#3B5A50",
+            "fields": [
+                ("PK", "id", "UUID", "Primary key notulensi"),
+                ("FK", "group_id", "UUID", "Kelompok (-> GROUPS)"),
+                ("FK", "created_by", "UUID", "Pembuat log (-> USERS)"),
+                ("", "date", "TEXT", "Tanggal rapat"),
+                ("", "attendees", "TEXT", "Daftar anggota hadir"),
+                ("", "decisions", "TEXT", "Keputusan pertemuan"),
+                ("", "action_items", "TEXT", "Tindak lanjut tim"),
+                ("", "next_meeting_date", "TEXT", "Jadwal rapat berikut (auto event)"),
+            ],
+        },
+        "SYSTEM_TEMPLATES_RELEASES": {
+            "x": 2480, "y": 1460, "w": 520,
+            "title": "TEMPLATES & APP_VERSIONS ★",
+            "header_color": "#475569",
+            "fields": [
+                ("PK", "school_schedule_templates", "ENTITY", "Master jadwal SMKN 8 (target_type, key, day)"),
+                ("PK", "app_versions", "ENTITY", "Metadata OTA update (version_code, apk_url)"),
+                ("", "is_mandatory", "BOOLEAN", "Paksa update versi terbaru di klien"),
+            ],
+        },
+    }
 
-  <!-- Background -->
-  <rect width="1140" height="760" fill="#FBFBF9"/>
+    connectors = [
+        # Users relationships
+        {"from": (325, 422), "to": (325, 540), "card_from": "1", "card_to": "0..1", "label": "cocok NIS/NIP", "color": "#1E3A8A"},
+        {"from": (325, 780), "to": (325, 900), "card_from": "0..N", "card_to": "1", "label": "auto mapel"},
+        {"from": (325, 1080), "to": (325, 1190), "card_from": "1", "card_to": "0..N", "label": "dijadwalkan"},
+        {"from": (180, 422), "to": (180, 1190), "card_from": "1", "card_to": "0..N", "label": "milik user", "bend": [(48, 422), (48, 1190)]},
+        {"from": (560, 220), "to": (760, 220), "card_from": "1", "card_to": "0..N", "label": "guru buat kelas", "color": "#3D5A80"},
+        {"from": (560, 340), "to": (760, 1080), "card_from": "1", "card_to": "0..N", "label": "buat / submit tugas", "bend": [(650, 340), (650, 1080)]},
+        # Classrooms
+        {"from": (1280, 230), "to": (1440, 230), "card_from": "1", "card_to": "0..N", "label": "beranggotakan siswa", "color": "#3D5A80"},
+        {"from": (1020, 390), "to": (1020, 490), "card_from": "1", "card_to": "0..N", "label": "memuat tugas kelas", "color": "#3D5A80"},
+        {"from": (1280, 620), "to": (1440, 620), "card_from": "1", "card_to": "0..N", "label": "dikumpulkan siswa", "color": "#3D5A80"},
+        # Groups
+        {"from": (2520, 240), "to": (2390, 240), "card_from": "1", "card_to": "1..N", "label": "punya anggota", "color": "#1E3A8A"},
+        {"from": (560, 175), "to": (2195, 150), "card_from": "1", "card_to": "0..N", "label": "gabung anggota (user_id)", "color": "#1E3A8A", "bend": [(640, 130), (2195, 130)]},
+        {"from": (560, 155), "to": (2770, 150), "card_from": "1", "card_to": "0..N", "label": "owner kelompok (transfer RPC)", "color": "#D97706", "bend": [(640, 102), (2770, 102)]},
+        {"from": (2770, 390), "to": (2740, 980), "card_from": "1", "card_to": "0..N", "label": "catat log rapat"},
+        {"from": (2520, 320), "to": (1400, 1120), "card_from": "0..1", "card_to": "0..N", "label": "memuat tugas kelompok", "bend": [(2220, 320), (2220, 1120)]},
+        # Tasks <-> Subject, TaskMembers, Warnings, Attachments
+        {"from": (560, 990), "to": (760, 1030), "card_from": "1", "card_to": "0..N", "label": "kelompok mapel"},
+        {"from": (1400, 1050), "to": (1540, 1050), "card_from": "1", "card_to": "1..N", "label": "wajib ditugaskan ★", "color": "#1E3A8A", "highlight": True},
+        {"from": (1400, 1340), "to": (1540, 1340), "card_from": "1", "card_to": "0..N", "label": "menerima warn ★", "color": "#B91C1C"},
+        {"from": (1020, 1444), "to": (1020, 1620), "card_from": "1", "card_to": "0..N", "label": "dokumentasi bukti"},
+    ]
 
-  <!-- Banner Header -->
-  <rect x="25" y="20" width="1090" height="60" rx="8" fill="#E8EFEA" stroke="#C4D7CC" stroke-width="1.5"/>
-  <text x="45" y="46" class="title">Tabel 3.1 &amp; Diagram Time Schedule Pelaksanaan Proyek JadwalStudio</text>
-  <text x="45" y="66" class="subtitle">Metodologi SDLC Waterfall (16 Minggu / 4 Bulan: September - Desember 2026)</text>
+    svg = []
+    svg.append(f'<svg width="{W}" height="{H}" viewBox="0 0 {W} {H}" xmlns="http://www.w3.org/2000/svg" font-family="Plus Jakarta Sans, Segoe UI, sans-serif">')
+    svg.append('''
+    <defs>
+      <filter id="shadow" x="-5%" y="-5%" width="110%" height="110%">
+        <feDropShadow dx="0" dy="4" stdDeviation="8" flood-color="#000000" flood-opacity="0.07" />
+      </filter>
+      <marker id="arrow" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <path d="M 0 1 L 10 5 L 0 9 z" fill="#3B5A50"/>
+      </marker>
+      <marker id="arrow-blue" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <path d="M 0 1 L 10 5 L 0 9 z" fill="#1E3A8A"/>
+      </marker>
+    </defs>
+    ''')
+    svg.append(f'<rect width="{W}" height="{H}" fill="{BG}"/>')
+    svg.append('''
+    <g transform="translate(70, 30)">
+      <text x="0" y="34" font-size="34" font-weight="700" fill="#1C1B18">JadwalStudio — Conceptual Data Model (CDM v1.2.8)</text>
+      <text x="0" y="64" font-size="16" font-weight="500" fill="#5C6460">Pemodelan Konseptual Lengkap: Multi-Role (Guru &amp; Siswa), Kelas Guru, Tugas Kelompok + Progres Review (Pending/Accept/Deny/Batal), Note Ketua &amp; Warn</text>
+      <rect x="2420" y="8" width="540" height="40" rx="8" fill="#DEF7EC" stroke="#31C48D"/>
+      <text x="2690" y="34" font-size="14" font-weight="700" fill="#03543F" text-anchor="middle">SYNC LIVE SKEMA SUPABASE POSTGRESQL (v1.2.8)</text>
+    </g>
+    ''')
 
-  <!-- Table Header Base -->
-  <rect x="25" y="100" width="1090" height="60" fill="#4B6355" rx="6 6 0 0"/>
+    for c in connectors:
+        p1, p2 = c["from"], c["to"]
+        col = c.get("color", LINE_COLOR)
+        marker = "url(#arrow-blue)" if col == "#1E3A8A" else "url(#arrow)"
+        stroke_w = "3.4" if c.get("highlight") else "2.2"
+        if "bend" in c:
+            bends = c["bend"]
+            d = f"M {p1[0]} {p1[1]} " + " ".join(f"L {bx} {by}" for bx, by in bends) + f" L {p2[0]} {p2[1]}"
+            mid_x = (bends[0][0] + bends[-1][0]) / 2
+            mid_y = (bends[0][1] + bends[-1][1]) / 2
+        else:
+            d = f"M {p1[0]} {p1[1]} L {p2[0]} {p2[1]}"
+            mid_x = (p1[0] + p2[0]) / 2
+            mid_y = (p1[1] + p2[1]) / 2
 
-  <!-- Main Table Columns -->
-  <!-- Col 1: No (40px) -->
-  <!-- Col 2: Tahapan Aktivitas (290px) -->
-  <!-- Col 3: PIC (100px) -->
-  <!-- Col 4: Bulan September M1-M4 (160px) -->
-  <!-- Col 5: Bulan Oktober M5-M8 (160px) -->
-  <!-- Col 6: Bulan November M9-M12 (160px) -->
-  <!-- Col 7: Bulan Desember M13-M16 (160px) -->
+        svg.append(f'<path d="{d}" stroke="{col}" stroke-width="{stroke_w}" fill="none" marker-end="{marker}"/>')
+        lbl = html.escape(c["label"])
+        pill_w = len(c["label"]) * 7.6 + 18
+        svg.append(f'''
+        <g transform="translate({mid_x - pill_w / 2}, {mid_y - 12})">
+          <rect width="{pill_w}" height="24" rx="4" fill="#FFFFFF" stroke="{col}" stroke-width="1.2" opacity="0.96"/>
+          <text x="{pill_w / 2}" y="16" font-size="11.5" font-weight="600" fill="{col}" text-anchor="middle">{lbl}</text>
+        </g>''')
+        svg.append(f'<text x="{p1[0] + 8}" y="{p1[1] - 8}" font-size="12" font-weight="700" fill="{col}">{html.escape(c["card_from"])}</text>')
+        svg.append(f'<text x="{p2[0] - 26}" y="{p2[1] - 8}" font-size="12" font-weight="700" fill="{col}">{html.escape(c["card_to"])}</text>')
 
-  <!-- Top Header Row -->
-  <text x="45" y="135" class="th" text-anchor="middle">NO</text>
-  <text x="210" y="135" class="th" text-anchor="middle">TAHAPAN AKTIVITAS (WBS)</text>
-  <text x="390" y="135" class="th" text-anchor="middle">PIC / TIM</text>
+    row_h, hdr_h = 32, 48
+    for ent in entities.values():
+        x, y, w = ent["x"], ent["y"], ent["w"]
+        fields = ent["fields"]
+        total_h = hdr_h + len(fields) * row_h + 12
+        svg.append(f'<g transform="translate({x}, {y})" filter="url(#shadow)">')
+        svg.append(f'<rect width="{w}" height="{total_h}" rx="10" fill="#FFFFFF" stroke="{BORDER_COLOR}" stroke-width="2"/>')
+        hcol = ent["header_color"]
+        svg.append(f'<path d="M 0 10 Q 0 0 10 0 L {w - 10} 0 Q {w} 0 {w} 10 L {w} {hdr_h} L 0 {hdr_h} Z" fill="{hcol}"/>')
+        svg.append(f'<text x="16" y="31" font-size="15.5" font-weight="700" fill="#FFFFFF">{html.escape(ent["title"])}</text>')
+        for idx, (f_type, f_name, f_datatype, _) in enumerate(fields):
+            ry = hdr_h + idx * row_h
+            bg_strip = "#FBFBF9" if idx % 2 == 1 else "#FFFFFF"
+            svg.append(f'<rect x="1" y="{ry}" width="{w - 2}" height="{row_h}" fill="{bg_strip}"/>')
+            badge_color, badge_fg = "#E5E7EB", "#374151"
+            if f_type == "PK":
+                badge_color, badge_fg = "#FEF3C7", "#92400E"
+            elif "FK" in f_type:
+                badge_color, badge_fg = "#DBEAFE", "#1E40AF"
+            elif f_type == "UQ":
+                badge_color, badge_fg = "#F3E8FF", "#6B21A8"
+            elif f_type == "ATTR":
+                badge_color, badge_fg = "#D1FAE5", "#065F46"
+            if f_type:
+                svg.append(f'<rect x="12" y="{ry + 6}" width="44" height="19" rx="4" fill="{badge_color}"/>')
+                svg.append(f'<text x="34" y="{ry + 20}" font-size="10" font-weight="800" fill="{badge_fg}" text-anchor="middle">{html.escape(f_type)}</text>')
+            weight = "700" if f_type == "PK" else "600"
+            svg.append(f'<text x="64" y="{ry + 21}" font-size="13" font-weight="{weight}" fill="{TEXT_MAIN}">{html.escape(f_name)}</text>')
+            svg.append(f'<text x="{w - 14}" y="{ry + 21}" font-size="11.5" font-weight="500" fill="{TEXT_MUTED}" text-anchor="end">{html.escape(f_datatype)}</text>')
+        svg.append('</g>')
 
-  <line x1="70" y1="100" x2="70" y2="160" stroke="#60786A" stroke-width="1"/>
-  <line x1="345" y1="100" x2="345" y2="160" stroke="#60786A" stroke-width="1"/>
-  <line x1="435" y1="100" x2="435" y2="160" stroke="#60786A" stroke-width="1"/>
+    # Legend Box at Bottom
+    svg.append('''
+    <g transform="translate(70, 1980)" filter="url(#shadow)">
+      <rect width="2930" height="270" rx="12" fill="#FFFFFF" stroke="#3B5A50" stroke-width="2"/>
+      <path d="M 0 12 Q 0 0 12 0 L 2918 0 Q 2930 0 2930 12 L 2930 42 L 0 42 Z" fill="#2E4841"/>
+      <text x="22" y="28" font-size="16" font-weight="700" fill="#FFFFFF">PEMBARUAN ARSITEKTUR CDM v1.2.8 (MULTI-ROLE GURU &amp; SISWA, CLASSROOM, PROGRESS APPROVAL &amp; LEADER NOTE)</text>
 
-  <!-- Month Headers -->
-  <rect x="435" y="100" width="170" height="30" fill="#3E5448"/>
-  <text x="520" y="120" class="th" text-anchor="middle">SEPTEMBER 2026</text>
-  <line x1="605" y1="100" x2="605" y2="160" stroke="#60786A" stroke-width="1"/>
+      <g transform="translate(24, 62)">
+        <text x="0" y="20" font-size="14" font-weight="700" fill="#1E3A8A">1. Multi-Role Guru &amp; Siswa + School Directory</text>
+        <text x="0" y="42" font-size="12.5" fill="#374151">• USERS menyimpan role ('student'|'teacher'), identity_number (NIS/NIP), dan class_name.</text>
+        <text x="0" y="62" font-size="12.5" fill="#374151">• SCHOOL_DIRECTORY otomatis mendeteksi role &amp; mengisi templat jadwal SMKN 8 (SCHOOL_SCHEDULE_TEMPLATES).</text>
+      </g>
 
-  <rect x="605" y="100" width="170" height="30" fill="#374B40"/>
-  <text x="690" y="120" class="th" text-anchor="middle">OKTOBER 2026</text>
-  <line x1="775" y1="100" x2="775" y2="160" stroke="#60786A" stroke-width="1"/>
+      <g transform="translate(760, 62)">
+        <text x="0" y="20" font-size="14" font-weight="700" fill="#3D5A80">2. Modul Ruang Kelas Guru (Classroom)</text>
+        <text x="0" y="42" font-size="12.5" fill="#374151">• CLASSROOMS (kode CLS...) menampung CLASSROOM_MEMBERS, CLASSROOM_TASKS, dan CLASSROOM_SUBMISSIONS.</text>
+        <text x="0" y="62" font-size="12.5" fill="#374151">• Siswa mendapat notifikasi latar belakang saat guru merilis tugas baru; guru dapat membuka berkas pengumpulan siswa.</text>
+      </g>
 
-  <rect x="775" y="100" width="170" height="30" fill="#3E5448"/>
-  <text x="860" y="120" class="th" text-anchor="middle">NOVEMBER 2026</text>
-  <line x1="945" y1="100" x2="945" y2="160" stroke="#60786A" stroke-width="1"/>
+      <g transform="translate(1520, 62)">
+        <text x="0" y="20" font-size="14" font-weight="700" fill="#2E4841">3. Progres Slider, Assignee Lock &amp; Review Ketua</text>
+        <text x="0" y="42" font-size="12.5" fill="#374151">• TASK_MEMBERS menentukan hak geser progres 0–100% &amp; upload dokumentasi (ketua hanya jika ikut ditugaskan).</text>
+        <text x="0" y="62" font-size="12.5" fill="#374151">• Simpan 100% -&gt; approval_status='pending' + notif Ketua; Accept -&gt; 'approved' (Batal ke Pending); Deny -&gt; 0% ('rejected').</text>
+        <text x="0" y="82" font-size="12.5" fill="#374151">• Kolom leader_note ("Note Ketua") hanya dapat diedit Ketua kelompok; anggota hanya melihat instruksi perbaikannya.</text>
+      </g>
 
-  <rect x="945" y="100" width="170" height="30" fill="#374B40"/>
-  <text x="1030" y="120" class="th" text-anchor="middle">DESEMBER 2026</text>
+      <g transform="translate(2280, 62)">
+        <text x="0" y="20" font-size="14" font-weight="700" fill="#B91C1C">4. Warn, Transfer Ownership &amp; OTA Update</text>
+        <text x="0" y="42" font-size="12.5" fill="#374151">• TASK_WARNINGS mengirim peringatan Ketua ke assignee terkait + notifikasi getar brutal.</text>
+        <text x="0" y="62" font-size="12.5" fill="#374151">• GROUP_MEMBERS mendukung transfer kepemilikan atomik (owner ke member) via RPC.</text>
+        <text x="0" y="82" font-size="12.5" fill="#374151">• APP_VERSIONS mengelola rilis OTA APK wajib langsung di aplikasi.</text>
+      </g>
+    </g>''')
 
-  <!-- Sub Header: Week Columns (M1 - M16) -->
-  <line x1="435" y1="130" x2="1115" y2="130" stroke="#60786A" stroke-width="1"/>
+    svg.append('</svg>')
+    svg_str = "\n".join(svg)
 
-  <!-- Weeks loop -->
-  <!-- W1: 435 to 477.5 (42.5px each) -->
-"""
+    repo_svg = "docs_bab3/3.7_diagram_cdm_jadwalstudio.svg"
+    repo_png = "docs_bab3/3.7_diagram_cdm_jadwalstudio.png"
+    with open(repo_svg, "w", encoding="utf-8") as f:
+        f.write(svg_str)
+    dl_svg = os.path.join(DOWNLOADS_DIR, "CDM_JadwalStudio_v1.2.8.svg")
+    dl_png = os.path.join(DOWNLOADS_DIR, "CDM_JadwalStudio_v1.2.8.png")
+    dl_pdf = os.path.join(DOWNLOADS_DIR, "CDM_JadwalStudio_v1.2.8.pdf")
+    dl_hd = os.path.join(DOWNLOADS_DIR, "CDM_JadwalStudio_HD.png")
+    render_svg(repo_svg, repo_png, dl_pdf, density=135)
 
-# add 16 week header markers
-week_x = 435
-w_width = 42.5
-weeks_svg = ""
-for i in range(1, 17):
-    mid = week_x + (w_width / 2)
-    weeks_svg += f'<text x="{mid}" y="150" class="th-sub" text-anchor="middle">M{i}</text>\n'
-    if i < 16:
-        weeks_svg += f'<line x1="{week_x + w_width}" y1="130" x2="{week_x + w_width}" y2="160" stroke="#60786A" stroke-width="1"/>\n'
-    week_x += w_width
+    for src, dst in [(repo_svg, dl_svg), (repo_png, dl_png), (repo_png, dl_hd)]:
+        if os.path.exists(src):
+            with open(src, "rb") as rf, open(dst, "wb") as wf:
+                wf.write(rf.read())
+            print(f"Copied -> {dst}")
 
-svg_schedule += weeks_svg
 
-# Rows of Tasks
-tasks = [
-    ("1", "Analisis Kebutuhan & Riset Pelajar", "Cindy", 1, 3, "#5B7264"),
-    ("2", "Perancangan UI/UX Figma & PRD", "Yusuf", 3, 5, "#4B6355"),
-    ("3", "Pemodelan Sistem (Flowchart, DFD, Use Case)", "Bilqis, Cindy", 4, 7, "#607268"),
-    ("4", "Desain Basis Data & Skema Supabase (ERD, PDM)", "Rasya", 5, 8, "#3E5448"),
-    ("5", "Implementasi Frontend Android (Jetpack Compose)", "Yusuf", 7, 12, "#2E7D32"),
-    ("6", "Integrasi Backend Supabase, Auth & KeyStore", "Yusuf, Rasya", 9, 13, "#1565C0"),
-    ("7", "Pengujian Sistem (Blackbox & UAT User)", "Bilqis, Cindy", 13, 15, "#E65100"),
-    ("8", "Perbaikan Bug, Polish UI & Auto-Update", "Yusuf", 14, 16, "#4E342E"),
-    ("9", "Penyusunan Laporan Bab 1-5 & Dokumentasi", "Semua Tim", 14, 16, "#37474F")
-]
-
-row_y = 160
-row_h = 55
-rows_svg = ""
-
-for idx, (num, name, pic, start_w, end_w, bar_color) in enumerate(tasks):
-    bg = "#F7FAF8" if idx % 2 == 1 else "#FFFFFF"
-    rows_svg += f'<!-- Row {num} -->\n'
-    rows_svg += f'<rect x="25" y="{row_y}" width="1090" height="{row_h}" fill="{bg}" stroke="#E0E6E2" stroke-width="1"/>\n'
-    
-    # Texts
-    rows_svg += f'<text x="45" y="{row_y + 32}" class="td-text td-bold" text-anchor="middle">{num}</text>\n'
-    rows_svg += f'<text x="80" y="{row_y + 32}" class="td-text td-bold">{name}</text>\n'
-    
-    # PIC badge
-    rows_svg += f'<rect x="350" y="{row_y + 16}" width="80" height="24" rx="12" fill="#EAECEE"/>\n'
-    rows_svg += f'<text x="390" y="{row_y + 32}" class="pic-badge" text-anchor="middle">{pic}</text>\n'
-    
-    # Grid vertical lines in the Gantt area
-    for w in range(16):
-        gx = 435 + (w * 42.5)
-        rows_svg += f'<line x1="{gx}" y1="{row_y}" x2="{gx}" y2="{row_y + row_h}" class="grid-line"/>\n'
-    
-    # Gantt bar
-    bar_x = 435 + ((start_w - 1) * 42.5) + 3
-    bar_len = ((end_w - start_w + 1) * 42.5) - 6
-    rows_svg += f'<rect x="{bar_x}" y="{row_y + 15}" width="{bar_len}" height="26" rx="13" fill="{bar_color}" filter="url(#shadow)"/>\n'
-    rows_svg += f'<text x="{bar_x + (bar_len / 2)}" y="{row_y + 32}" class="bar-label" text-anchor="middle">M{start_w}-M{end_w}</text>\n'
-    
-    row_y += row_h
-
-svg_schedule += rows_svg
-
-# Legend / Notes at bottom
-svg_schedule += f"""
-  <rect x="25" y="{row_y + 15}" width="1090" height="55" rx="6" fill="#F0F4F1" stroke="#D1DDD5"/>
-  <text x="45" y="{row_y + 37}" class="td-text td-bold" fill="#2E4236">Catatan Time Schedule:</text>
-  <text x="45" y="{row_y + 55}" class="desc-text">
-    Proyek dikerjakan secara paralel kolaboratif selama 1 semester (16 minggu) dengan checkpoint mingguan. Bagian backend Supabase dan frontend Android diintegrasikan bertahap pada fase tengah (M7-M13).
-  </text>
-</svg>"""
-
-with open("docs_bab3/3.13_time_schedule_gantt.svg", "w") as f:
-    f.write(svg_schedule)
-
-convert_to_png("docs_bab3/3.13_time_schedule_gantt.svg", "docs_bab3/3.13_time_schedule_gantt.png", 150)
-
-print("All diagrams and PNGs generated successfully!")
+if __name__ == "__main__":
+    build_flowchart_manual()
+    build_flowchart_sistem()
+    build_cdm_v128()
+    print("Done generating Flowchart Manual, Flowchart Sistem, and CDM v1.2.8!")
