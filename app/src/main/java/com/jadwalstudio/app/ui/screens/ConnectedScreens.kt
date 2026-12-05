@@ -427,7 +427,15 @@ fun ConnectedGroupDetail(group: JSONObject, tasks: List<JSONObject>, userId: Str
         tasks = tasks.map {
             val statusStr = it.optString("status")
             val prog = it.optInt("progress", if (statusStr == "Done") 100 else 0)
-            GroupTaskItem(it.optString("id"), it.optString("title"), it.optString("deadline"), statusStr, prog)
+            GroupTaskItem(
+                id = it.optString("id"),
+                title = it.optString("title"),
+                dueText = it.optString("deadline"),
+                status = statusStr,
+                progress = prog,
+                approvalStatus = it.optString("approval_status", "none"),
+                leaderNote = it.optString("leader_note")
+            )
         },
         onNavigateBack = onBack, onNavigateToAllGroupTasks = onAllTasks, onNavigateToMembers = onMembers, onNavigateToInviteLink = onInvite,
         onNavigateToLogs = onLogs, onNavigateToTransferOwnership = onTransferOwnership,
@@ -664,17 +672,24 @@ fun ConnectedTaskEditor(task: JSONObject, group: JSONObject?, userId: String, on
                         onPreviewAttachment: ((String?, Long, String?) -> Unit)? = null,
                         onSaveMulti: ((JSONObject, List<TaskAttachmentItem>) -> Unit)? = null,
                         onDeleteLocalAttachment: ((String) -> Unit)? = null,
+                        onDeleteServerAttachment: ((String, String) -> Unit)? = null,
                         historyEntries: List<TaskHistoryEntry> = emptyList(),
                         onAddHistory: ((String, String) -> Unit)? = null,
                         onDeleteHistory: ((String) -> Unit)? = null,
                         taskWarnings: List<JSONObject> = emptyList(),
-                        onSendWarning: ((targetUserIds: List<String>, message: String) -> Unit)? = null) {
+                        onSendWarning: ((targetUserIds: List<String>, message: String) -> Unit)? = null,
+                        onReviewGroupTask: ((action: String, leaderNote: String?) -> Unit)? = null) {
     val taskIdKey = task.optString("id")
+    val serverProgress = TaskProgressUtils.clampProgress(
+        task.optInt("progress", if (task.optString("status") == "Done") 100 else 0)
+    )
+    val serverApprovalStatus = task.optString("approval_status", "none").lowercase().ifBlank { "none" }
+    val serverLeaderNote = task.optString("leader_note")
+    val submittedByName = task.optString("submitted_by_name")
+
     var status by rememberSaveable(taskIdKey) { mutableStateOf(task.optString("status", "To Do").ifBlank { "To Do" }) }
-    var progress by rememberSaveable(taskIdKey) {
-        val rawProg = task.optInt("progress", if (task.optString("status") == "Done") 100 else 0)
-        mutableIntStateOf(TaskProgressUtils.clampProgress(rawProg))
-    }
+    var progress by rememberSaveable(taskIdKey) { mutableIntStateOf(serverProgress) }
+    var leaderNote by rememberSaveable(taskIdKey) { mutableStateOf(serverLeaderNote) }
     var deadline by rememberSaveable(taskIdKey) { mutableStateOf(task.optString("deadline")) }
     var reminderOffsets by remember(taskIdKey) {
         mutableStateOf(TaskProgressUtils.parseReminderOffsets(task.optString("reminder_offsets")))
@@ -691,21 +706,33 @@ fun ConnectedTaskEditor(task: JSONObject, group: JSONObject?, userId: String, on
     var confirmDelete by remember { mutableStateOf(false) }
     var showAddHistoryDialog by remember { mutableStateOf(false) }
     var showWarnDialog by remember { mutableStateOf(false) }
+    var showDenyDialog by remember { mutableStateOf(false) }
+    var denyReasonText by remember(taskIdKey) { mutableStateOf(serverLeaderNote) }
+
+    LaunchedEffect(taskIdKey, serverProgress, serverApprovalStatus, serverLeaderNote) {
+        progress = serverProgress
+        status = task.optString("status", "To Do").ifBlank { "To Do" }
+        leaderNote = serverLeaderNote
+        denyReasonText = serverLeaderNote
+    }
+
     val createdBy = task.optString("created_by")
     val isGroupOwner = group != null && group.optString("owner_id") == userId
     val isAssignee = userId.isNotBlank() && userId in savedAssignees
-    // Ketua Kelompok (Owner) memegang kendali metadata, deadline, pembagian tugas, hapus & kirim warn.
+    val isApproved = group != null && serverApprovalStatus == "approved"
+    // Ketua Kelompok (Owner) memegang kendali metadata, deadline, pembagian tugas, Note Ketua, review Accept/Deny/Batal, hapus & kirim warn.
     val canManageTask = if (group == null) {
         createdBy.isBlank() || createdBy == userId
     } else {
         isGroupOwner
     }
-    // Sesuai revisi: HANYA anggota yang ditugaskan yang bisa mengubah progres bar & mengunggah dokumentasi.
+    // HANYA anggota (atau ketua jika ikut ditugaskan) yang bisa mengubah progres bar & mengunggah dokumentasi.
     val canEditProgressAndDocs = if (group == null) {
         canManageTask
     } else {
         isAssignee
     }
+    val canChangeProgressAndDocs = canEditProgressAndDocs && !isApproved
     val effectiveDone = if (group != null) progress == 100 else status == "Done"
     val deadlineText = com.jadwalstudio.app.utils.TaskDateUtils.formatDeadlineBadge(
         deadline,
@@ -716,7 +743,7 @@ fun ConnectedTaskEditor(task: JSONObject, group: JSONObject?, userId: String, on
         completed = effectiveDone
     )
     val canSave = (group == null || assignees.isNotEmpty() || group.items("members").isEmpty()) &&
-        !checkingAttachment && (canManageTask || canEditProgressAndDocs)
+        !checkingAttachment && (canManageTask || canChangeProgressAndDocs)
 
     Box(
         modifier = Modifier
@@ -894,27 +921,45 @@ fun ConnectedTaskEditor(task: JSONObject, group: JSONObject?, userId: String, on
                                 fontWeight = FontWeight.Bold,
                                 color = Color(0xFF2E4841)
                             )
-                            val progLabel = TaskProgressUtils.statusLabelForProgress(progress)
-                            val (pillBg, pillFg) = when {
-                                progress == 100 -> Color(0xFFCEE7D0) to Color(0xFF2E5C34)
-                                progress > 0 -> Color(0xFFFCEFD2) to Color(0xFF9E7019)
-                                else -> Color(0xFFF0ECE5) to Color(0xFF5C5648)
-                            }
-                            Surface(color = pillBg, shape = RoundedCornerShape(8.dp)) {
-                                Text(
-                                    text = "$progress% • $progLabel",
-                                    fontSize = 11.5.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = pillFg,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                                )
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                val progLabel = TaskProgressUtils.statusLabelForProgress(progress)
+                                val (pillBg, pillFg) = when {
+                                    progress == 100 -> Color(0xFFCEE7D0) to Color(0xFF2E5C34)
+                                    progress > 0 -> Color(0xFFFCEFD2) to Color(0xFF9E7019)
+                                    else -> Color(0xFFF0ECE5) to Color(0xFF5C5648)
+                                }
+                                Surface(color = pillBg, shape = RoundedCornerShape(8.dp)) {
+                                    Text(
+                                        text = "$progress% • $progLabel",
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = pillFg,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                    )
+                                }
+                                if (serverApprovalStatus != "none") {
+                                    val (revBg, revFg) = when (serverApprovalStatus) {
+                                        "approved" -> Color(0xFFCEE7D0) to Color(0xFF2E5C34)
+                                        "pending" -> Color(0xFFFFF0CE) to Color(0xFF9E6408)
+                                        else -> Color(0xFFFDECEC) to Color(0xFFB91C1C)
+                                    }
+                                    Surface(color = revBg, shape = RoundedCornerShape(8.dp)) {
+                                        Text(
+                                            text = TaskProgressUtils.approvalLabel(serverApprovalStatus),
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = revFg,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                        )
+                                    }
+                                }
                             }
                         }
                         Slider(
                             value = progress.toFloat(),
-                            onValueChange = { if (canEditProgressAndDocs) progress = it.toInt().coerceIn(0, 100) },
+                            onValueChange = { if (canChangeProgressAndDocs) progress = it.toInt().coerceIn(0, 100) },
                             valueRange = 0f..100f,
-                            enabled = canEditProgressAndDocs,
+                            enabled = canChangeProgressAndDocs,
                             colors = SliderDefaults.colors(
                                 thumbColor = Color(0xFF4F7366),
                                 activeTrackColor = Color(0xFF4F7366),
@@ -924,11 +969,24 @@ fun ConnectedTaskEditor(task: JSONObject, group: JSONObject?, userId: String, on
                             ),
                             modifier = Modifier.fillMaxWidth()
                         )
-                        if (!canEditProgressAndDocs) {
+                        if (isApproved) {
+                            Text(
+                                text = "Tugas berstatus Diterima (Approve) oleh Ketua. Progres terkunci kecuali Ketua menekan Batal.",
+                                fontSize = 11.5.sp,
+                                color = Color(0xFF2E5C34)
+                            )
+                        } else if (!canEditProgressAndDocs) {
                             Text(
                                 text = "Hanya anggota yang ditugaskan pada tugas ini yang dapat menggeser progres bar atau mengunggah dokumentasi.",
                                 fontSize = 11.5.sp,
                                 color = Color(0xFF7A8680)
+                            )
+                        } else if (progress == 100 && serverApprovalStatus != "pending") {
+                            Text(
+                                text = "Tekan \"Simpan Perubahan\" di bawah untuk mengirim status Pending & notifikasi ke Ketua.",
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = Color(0xFF9E6408)
                             )
                         }
                     } else {
@@ -987,7 +1045,7 @@ fun ConnectedTaskEditor(task: JSONObject, group: JSONObject?, userId: String, on
                         onValueChange = { notes = it },
                         label = { Text("Catatan / Tautan (URL)") },
                         placeholder = { Text("Tulis catatan atau tempel link Google Drive/dokumen") },
-                        readOnly = !canEditProgressAndDocs,
+                        readOnly = !canChangeProgressAndDocs,
                         modifier = Modifier.fillMaxWidth(),
                         minLines = 2,
                         shape = RoundedCornerShape(12.dp),
@@ -1011,6 +1069,158 @@ fun ConnectedTaskEditor(task: JSONObject, group: JSONObject?, userId: String, on
             }
 
             if (group != null) {
+                // Kartu Persetujuan Ketua (Accept / Deny / Batal) & Note Ketua
+                val showReviewCard = isGroupOwner ||
+                    serverApprovalStatus != "none" ||
+                    leaderNote.isNotBlank()
+                if (showReviewCard) {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(18.dp),
+                        color = Color.White,
+                        border = BorderStroke(
+                            1.dp,
+                            when (serverApprovalStatus) {
+                                "rejected" -> Color(0xFFE7A9A6)
+                                "approved" -> Color(0xFFB7D6C1)
+                                "pending" -> Color(0xFFE7C58B)
+                                else -> Color(0xFFE5E0D3)
+                            }
+                        )
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "Review & Note Ketua",
+                                    fontSize = 13.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color(0xFF2E4841)
+                                )
+                                if (serverApprovalStatus != "none") {
+                                    val (revBg, revFg) = when (serverApprovalStatus) {
+                                        "approved" -> Color(0xFFCEE7D0) to Color(0xFF2E5C34)
+                                        "pending" -> Color(0xFFFFF0CE) to Color(0xFF9E6408)
+                                        else -> Color(0xFFFDECEC) to Color(0xFFB91C1C)
+                                    }
+                                    Surface(color = revBg, shape = RoundedCornerShape(8.dp)) {
+                                        Text(
+                                            text = TaskProgressUtils.approvalLabel(serverApprovalStatus),
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = revFg,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                        )
+                                    }
+                                }
+                            }
+
+                            if (serverApprovalStatus == "pending") {
+                                Text(
+                                    text = "Tugas mencapai 100% (Pending)${if (submittedByName.isNotBlank()) " oleh $submittedByName" else ""}. Menunggu keputusan Ketua.",
+                                    fontSize = 12.sp,
+                                    color = Color(0xFF9E6408)
+                                )
+                            } else if (serverApprovalStatus == "approved") {
+                                Text(
+                                    text = "Tugas telah diterima (Approved) oleh Ketua.",
+                                    fontSize = 12.sp,
+                                    color = Color(0xFF2E5C34)
+                                )
+                            } else if (serverApprovalStatus == "rejected") {
+                                Text(
+                                    text = "Tugas ditolak Ketua dan progres turun ke 0%. Periksa Note Ketua di bawah untuk perbaikan.",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = Color(0xFFB91C1C)
+                                )
+                            }
+
+                            OutlinedTextField(
+                                value = leaderNote,
+                                onValueChange = { if (isGroupOwner) leaderNote = it },
+                                label = {
+                                    Text(if (isGroupOwner) "Note Ketua (dapat dilihat semua anggota)" else "Note Ketua (hanya lihat)")
+                                },
+                                placeholder = {
+                                    Text(
+                                        if (isGroupOwner) "Tulis arahan, koreksi kesalahan, atau catatan review..."
+                                        else "Belum ada catatan dari Ketua"
+                                    )
+                                },
+                                readOnly = !isGroupOwner,
+                                modifier = Modifier.fillMaxWidth(),
+                                minLines = 2,
+                                shape = RoundedCornerShape(12.dp),
+                                colors = OutlinedTextFieldDefaults.colors(
+                                    focusedBorderColor = Color(0xFF4F7366),
+                                    unfocusedBorderColor = Color(0xFFD6CEBF)
+                                )
+                            )
+
+                            if (isGroupOwner && onReviewGroupTask != null) {
+                                if (leaderNote != serverLeaderNote) {
+                                    OutlinedButton(
+                                        onClick = { onReviewGroupTask("note", leaderNote) },
+                                        modifier = Modifier.fillMaxWidth().height(40.dp),
+                                        shape = RoundedCornerShape(12.dp),
+                                        border = BorderStroke(1.dp, Color(0xFF4F7366)),
+                                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFF4F7366))
+                                    ) {
+                                        Text("Simpan Note Ketua", fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
+                                    }
+                                }
+                                when (serverApprovalStatus) {
+                                    "pending" -> {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                        ) {
+                                            Button(
+                                                onClick = { onReviewGroupTask("accept", leaderNote) },
+                                                modifier = Modifier.weight(1f).height(42.dp),
+                                                shape = RoundedCornerShape(12.dp),
+                                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2E6B47))
+                                            ) {
+                                                Text("Accept", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                            }
+                                            OutlinedButton(
+                                                onClick = {
+                                                    denyReasonText = leaderNote
+                                                    showDenyDialog = true
+                                                },
+                                                modifier = Modifier.weight(1f).height(42.dp),
+                                                shape = RoundedCornerShape(12.dp),
+                                                border = BorderStroke(1.dp, Color(0xFFD9534F)),
+                                                colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFD9534F))
+                                            ) {
+                                                Text("Deny", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                            }
+                                        }
+                                    }
+                                    "approved" -> {
+                                        OutlinedButton(
+                                            onClick = { onReviewGroupTask("cancel", leaderNote) },
+                                            modifier = Modifier.fillMaxWidth().height(42.dp),
+                                            shape = RoundedCornerShape(12.dp),
+                                            border = BorderStroke(1.dp, Color(0xFFC27A1A)),
+                                            colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFF9E6408))
+                                        ) {
+                                            Text("Batal (Kembalikan ke Pending)", fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(18.dp),
@@ -1035,7 +1245,10 @@ fun ConnectedTaskEditor(task: JSONObject, group: JSONObject?, userId: String, on
                                 Text(member.optString("name", "Anggota"), modifier = Modifier.weight(1f), color = Color(0xFF2D312E))
                             }
                         }
-                        if (isGroupOwner && onSendWarning != null && savedAssignees.isNotEmpty()) {
+                        val warnableCount = group.items("members").count {
+                            it.optString("id") in savedAssignees && it.optString("id") != userId
+                        }
+                        if (isGroupOwner && onSendWarning != null && warnableCount > 0) {
                             Spacer(Modifier.height(10.dp))
                             OutlinedButton(
                                 onClick = { showWarnDialog = true },
@@ -1053,24 +1266,37 @@ fun ConnectedTaskEditor(task: JSONObject, group: JSONObject?, userId: String, on
                 }
             }
 
-            if (historyEntries.isNotEmpty() || (canEditProgressAndDocs && onAddHistory != null)) {
+            if (historyEntries.isNotEmpty() || (canChangeProgressAndDocs && onAddHistory != null)) {
                 TaskTrackHistoryCard(
                     entries = historyEntries,
-                    canEdit = canEditProgressAndDocs && onAddHistory != null,
+                    canEdit = canChangeProgressAndDocs && onAddHistory != null,
                     onClickUpdate = { showAddHistoryDialog = true },
-                    onDeleteEntry = if (canEditProgressAndDocs && onDeleteHistory != null) onDeleteHistory else null
+                    onDeleteEntry = if (canChangeProgressAndDocs && onDeleteHistory != null) onDeleteHistory else null
                 )
             }
 
-            task.items("attachments").forEach { file ->
+            val savedLocalList = if (localAttachments.isNotEmpty()) localAttachments else listOfNotNull(localAttachment)
+            val serverAtts = task.items("attachments")
+            val serverIds = serverAtts.map { it.optString("id") }.filter { it.isNotBlank() }.toSet()
+            serverAtts.forEach { file ->
+                val fileId = file.optString("id")
+                val storagePath = file.optString("storage_path")
+                val matchedLocal = savedLocalList.firstOrNull { it.optString("id") == fileId }
                 Surface(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(14.dp))
                         .border(1.dp, Color(0xFFD2E2D9), RoundedCornerShape(14.dp))
                         .clickable {
-                            if (onPreviewAttachment != null) onPreviewAttachment(file.optString("name"), file.optLong("size", 0L), null)
-                            else onOpenAttachment(file.optString("id"))
+                            if (matchedLocal != null && onPreviewAttachment != null) {
+                                onPreviewAttachment(
+                                    file.optString("name"),
+                                    file.optLong("size", 0L),
+                                    matchedLocal.optString("fileUri").takeIf { it.isNotBlank() }
+                                )
+                            } else {
+                                onOpenAttachment(fileId)
+                            }
                         },
                     color = Color(0xFFE8EFEA),
                     shape = RoundedCornerShape(14.dp)
@@ -1088,14 +1314,33 @@ fun ConnectedTaskEditor(task: JSONObject, group: JSONObject?, userId: String, on
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Default.Visibility, contentDescription = null, tint = Color(0xFF4F7366), modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(4.dp))
-                            Text("Pratinjau", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFF4F7366))
+                            Text(
+                                text = if (matchedLocal != null && onPreviewAttachment != null) "Pratinjau" else "Buka",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFF4F7366)
+                            )
+                            if (canChangeProgressAndDocs && onDeleteServerAttachment != null && fileId.isNotBlank()) {
+                                Spacer(Modifier.width(8.dp))
+                                IconButton(
+                                    onClick = { onDeleteServerAttachment(fileId, storagePath) },
+                                    modifier = Modifier.size(24.dp)
+                                ) {
+                                    Icon(
+                                        Icons.Default.Close,
+                                        contentDescription = "Hapus lampiran",
+                                        tint = Color(0xFFB04A4A),
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
+                            }
                         }
                     }
                 }
             }
-            val savedLocalList = if (localAttachments.isNotEmpty()) localAttachments else listOfNotNull(localAttachment)
-            if (task.items("attachments").isEmpty() && savedLocalList.isNotEmpty()) {
-                savedLocalList.forEach { localItem ->
+            val unsyncedLocalList = savedLocalList.filter { it.optString("id") !in serverIds }
+            if (unsyncedLocalList.isNotEmpty()) {
+                unsyncedLocalList.forEach { localItem ->
                     val localAttId = localItem.optString("id")
                     val localName = localItem.optString("name", "Lampiran Tugas")
                     val localSize = localItem.optLong("size", 0L)
@@ -1123,7 +1368,7 @@ fun ConnectedTaskEditor(task: JSONObject, group: JSONObject?, userId: String, on
                                 Icon(Icons.Default.Visibility, contentDescription = null, tint = Color(0xFF4F7366), modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(4.dp))
                                 Text("Pratinjau", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFF4F7366))
-                                if (canEditProgressAndDocs && onDeleteLocalAttachment != null && localAttId.isNotBlank()) {
+                                if (canChangeProgressAndDocs && onDeleteLocalAttachment != null && localAttId.isNotBlank()) {
                                     Spacer(Modifier.width(8.dp))
                                     IconButton(
                                         onClick = { onDeleteLocalAttachment(localAttId) },
@@ -1142,7 +1387,7 @@ fun ConnectedTaskEditor(task: JSONObject, group: JSONObject?, userId: String, on
                     }
                 }
             }
-            if (canEditProgressAndDocs) {
+            if (canChangeProgressAndDocs) {
                 TaskAttachmentPicker(
                     attachments = queuedAttachments,
                     onChecking = { checkingAttachment = it },
@@ -1158,15 +1403,21 @@ fun ConnectedTaskEditor(task: JSONObject, group: JSONObject?, userId: String, on
                     } else null
                 )
             }
-            if (canManageTask || canEditProgressAndDocs) {
+            if (canManageTask || canChangeProgressAndDocs) {
                 Button(
                     onClick = {
                         val payload = JSONObject()
                         if (group != null) {
-                            if (canEditProgressAndDocs) {
+                            if (canChangeProgressAndDocs) {
                                 payload.put("progress", progress)
                                 payload.put("status", TaskProgressUtils.dbStatusForProgress(progress))
                                 payload.put("notes", notes)
+                                if (progress == 100) {
+                                    payload.put("approvalStatus", "pending")
+                                    payload.put("submittedBy", userId)
+                                } else {
+                                    payload.put("approvalStatus", "none")
+                                }
                             }
                         } else {
                             payload.put("status", status)
@@ -1181,10 +1432,11 @@ fun ConnectedTaskEditor(task: JSONObject, group: JSONObject?, userId: String, on
                             payload.put("reminderOffsets", TaskProgressUtils.formatReminderOffsets(reminderOffsets))
                             if (group != null) {
                                 payload.put("assigneeIds", org.json.JSONArray(assignees.toList()))
+                                payload.put("leaderNote", leaderNote)
                             }
                             if (!normalizedDeadline.isNullOrBlank()) payload.put("deadline", normalizedDeadline)
                         }
-                        val docsToUpload = if (canEditProgressAndDocs) queuedAttachments else emptyList()
+                        val docsToUpload = if (canChangeProgressAndDocs) queuedAttachments else emptyList()
                         if (onSaveMulti != null) {
                             onSaveMulti(payload, docsToUpload)
                         } else {
@@ -1217,7 +1469,9 @@ fun ConnectedTaskEditor(task: JSONObject, group: JSONObject?, userId: String, on
         dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Batal") } })
 
     if (showWarnDialog && onSendWarning != null && group != null) {
-        val assigneeMembers = group.items("members").filter { it.optString("id") in savedAssignees }
+        val assigneeMembers = group.items("members").filter {
+            it.optString("id") in savedAssignees && it.optString("id") != userId
+        }
         var warnTargets by remember(taskIdKey) { mutableStateOf(assigneeMembers.map { it.optString("id") }) }
         var warnText by remember { mutableStateOf("Deadline sudah dekat, mohon segera update progres tugas.") }
         AlertDialog(
@@ -1252,6 +1506,41 @@ fun ConnectedTaskEditor(task: JSONObject, group: JSONObject?, userId: String, on
                 ) { Text("Kirim Warn", color = Color(0xFFD9534F), fontWeight = FontWeight.Bold) }
             },
             dismissButton = { TextButton(onClick = { showWarnDialog = false }) { Text("Batal") } }
+        )
+    }
+
+    if (showDenyDialog && onReviewGroupTask != null && group != null) {
+        AlertDialog(
+            onDismissRequest = { showDenyDialog = false },
+            title = { Text("Tolak Tugas (Deny)?", fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        "Progres tugas akan dikembalikan ke 0% (Belum dikerjakan) dan anggota akan menerima notifikasi.",
+                        fontSize = 12.5.sp
+                    )
+                    OutlinedTextField(
+                        value = denyReasonText,
+                        onValueChange = { denyReasonText = it },
+                        label = { Text("Note Ketua (Alasan / Perbaikan)") },
+                        placeholder = { Text("Jelaskan bagian yang salah dan perlu diperbaiki...") },
+                        minLines = 2,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showDenyDialog = false
+                        leaderNote = denyReasonText.trim()
+                        onReviewGroupTask("deny", denyReasonText.trim())
+                    }
+                ) { Text("Tolak (Deny)", color = Color(0xFFD9534F), fontWeight = FontWeight.Bold) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDenyDialog = false }) { Text("Batal") }
+            }
         )
     }
 

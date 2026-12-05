@@ -125,6 +125,7 @@ fun TaskScreen(
     showBottomBar: Boolean = true,
     classrooms: List<ClassroomItem> = emptyList(),
     onOpenClassroom: (String) -> Unit = {},
+    onOpenClassroomTask: (classroomId: String, taskId: String) -> Unit = { _, _ -> },
     onJoinClassroomWithCode: (String, () -> Unit) -> Unit = { _, _ -> }
 ) {
     // 0 = Semua, 1 = Tugas Individu, 2 = Tugas Kelompok, 3 = Kelas Guru
@@ -218,8 +219,8 @@ fun TaskScreen(
 
             Column(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.fillMaxWidth()) {
-            // Area Konten: Jika belum ada mata pelajaran, tampilkan empty state ilustrasi dan tombol sesuai PRD
-            if (subjectList.isEmpty() && filterIdx == 0 && tasks.isEmpty()) {
+            // Area Konten: Jika belum ada mata pelajaran & kelas guru, tampilkan empty state ilustrasi dan tombol sesuai PRD
+            if (subjectList.isEmpty() && filterIdx == 0 && tasks.isEmpty() && classrooms.isEmpty()) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -432,8 +433,12 @@ fun TaskScreen(
                         Text("Kelola Kelompok")
                     }
                 }
-                if (filterIdx == 0 || filterIdx == 3) {
-                    Spacer(Modifier.height(6.dp))
+            }
+            if (filterIdx == 0 || filterIdx == 3) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -472,6 +477,65 @@ fun TaskScreen(
                                 isTeacher = false,
                                 onClick = { onOpenClassroom(cls.id) }
                             )
+                        }
+                        val teacherTasks = classrooms.flatMap { cls -> cls.tasks.map { ct -> cls to ct } }
+                        if (teacherTasks.isNotEmpty()) {
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                "Tugas dari Pengajar (${teacherTasks.size})", fontSize = 17.sp,
+                                fontFamily = LoraFontFamily, fontWeight = FontWeight.Bold, color = TaskTitleDark
+                            )
+                            teacherTasks.forEach { (cls, ct) ->
+                                val ctOverdue = TaskDateUtils.isOverdue(ct.deadline, completed = ct.mySubmission != null)
+                                val (bgBadge, fgBadge, txtBadge) = when {
+                                    ct.mySubmission != null -> Triple(Color(0xFFCEE7D0), Color(0xFF2E5C34), "Terkumpul")
+                                    ctOverdue -> Triple(Color(0xFFFDECEC), Color(0xFFB91C1C), "Ditutup")
+                                    else -> Triple(Color(0xFFFEF4E5), Color(0xFFB45309), "Belum Kumpul")
+                                }
+                                Card(
+                                    onClick = { onOpenClassroomTask(cls.id, ct.id) },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(16.dp),
+                                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFE5E0D3))
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth().padding(14.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                            Text(
+                                                text = "${cls.name}${if (cls.subjectName.isNotBlank()) " • ${cls.subjectName}" else ""}",
+                                                fontSize = 11.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = TaskHeaderGreen
+                                            )
+                                            Text(
+                                                text = ct.title,
+                                                fontSize = 15.5.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                fontFamily = LoraFontFamily,
+                                                color = TaskTitleDark
+                                            )
+                                            Text(
+                                                text = TaskDateUtils.formatDeadlineBadge(ct.deadline, completed = ct.mySubmission != null),
+                                                fontSize = 11.5.sp,
+                                                color = if (ctOverdue) Color(0xFFB91C1C) else Color(0xFF5C5648)
+                                            )
+                                        }
+                                        Spacer(Modifier.width(8.dp))
+                                        Surface(color = bgBadge, shape = RoundedCornerShape(8.dp)) {
+                                            Text(
+                                                text = txtBadge,
+                                                fontSize = 10.5.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = fgBadge,
+                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -750,20 +814,26 @@ private fun TaskRowCard(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
+                        val barColor = when (task.approvalStatus.lowercase()) {
+                            "approved" -> Color(0xFF3F6B43)
+                            "pending" -> Color(0xFFC27A1A)
+                            "rejected" -> Color(0xFFD9534F)
+                            else -> Color(0xFF4F7366)
+                        }
                         androidx.compose.material3.LinearProgressIndicator(
                             progress = { task.progress.coerceIn(0, 100) / 100f },
                             modifier = Modifier
                                 .weight(1f)
                                 .height(6.dp)
                                 .clip(RoundedCornerShape(3.dp)),
-                            color = Color(0xFF4F7366),
+                            color = barColor,
                             trackColor = Color(0xFFEDE8DF)
                         )
                         Text(
-                            text = "${task.progress}% • ${TaskProgressUtils.statusLabelForProgress(task.progress)}",
+                            text = "${task.progress}% • ${TaskProgressUtils.groupTaskBadgeLabel(task.progress, task.approvalStatus)}",
                             fontSize = 10.5.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Color(0xFF2E4841)
+                            color = barColor
                         )
                     }
                 }

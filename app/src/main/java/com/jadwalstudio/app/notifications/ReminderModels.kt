@@ -2,6 +2,7 @@ package com.jadwalstudio.app.notifications
 
 enum class ReminderCategory {
     WARNING,
+    CLASSROOM,
     TASK,
     SCHEDULE,
     EVENT

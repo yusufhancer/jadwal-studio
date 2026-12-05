@@ -123,7 +123,9 @@ data class SubjectTaskItem(
     val groupId: String? = null,
     val groupName: String = "",
     val description: String = "",
-    val notes: String = ""
+    val notes: String = "",
+    val approvalStatus: String = "none",
+    val leaderNote: String = ""
 )
 
 fun SubjectTaskItem.effectiveAttachments(): List<TaskAttachmentItem> =

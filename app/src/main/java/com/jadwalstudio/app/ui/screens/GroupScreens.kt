@@ -68,6 +68,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.jadwalstudio.app.R
@@ -78,7 +79,9 @@ data class GroupTaskItem(
     val title: String,
     val dueText: String,
     val status: String = "Progress",
-    val progress: Int = if (status.equals("Done", true) || status.equals("Selesai", true)) 100 else 0
+    val progress: Int = if (status.equals("Done", true) || status.equals("Selesai", true)) 100 else 0,
+    val approvalStatus: String = "none",
+    val leaderNote: String = ""
 )
 
 val defaultGroupTasks = emptyList<GroupTaskItem>()
@@ -367,14 +370,24 @@ fun GroupDetailScreen(
                                     }
 
                                     Spacer(modifier = Modifier.width(8.dp))
-                                    val progLabel = TaskProgressUtils.statusLabelForProgress(task.progress)
+                                    val progLabel = TaskProgressUtils.groupTaskBadgeLabel(task.progress, task.approvalStatus)
+                                    val (badgeBg, badgeFg) = when (task.approvalStatus.lowercase()) {
+                                        "approved" -> Color(0xFFCEE7D0) to Color(0xFF2E5C34)
+                                        "pending" -> Color(0xFFFFF0CE) to Color(0xFF9E6408)
+                                        "rejected" -> Color(0xFFFDECEC) to Color(0xFFB91C1C)
+                                        else -> when {
+                                            task.progress >= 100 -> Color(0xFFCEE7D0) to Color(0xFF3F6B43)
+                                            task.progress > 0 -> Color(0xFFFCEFD2) to Color(0xFF8C6B1C)
+                                            else -> Color(0xFFEDE8DF) to Color(0xFF5C5648)
+                                        }
+                                    }
                                     Surface(
                                         shape = RoundedCornerShape(12.dp),
-                                        color = if (task.progress >= 100) Color(0xFFCEE7D0) else if (task.progress > 0) Color(0xFFFCEFD2) else Color(0xFFEDE8DF)
+                                        color = badgeBg
                                     ) {
                                         Text(
                                             text = progLabel,
-                                            color = if (task.progress >= 100) Color(0xFF3F6B43) else if (task.progress > 0) Color(0xFF8C6B1C) else Color(0xFF5C5648),
+                                            color = badgeFg,
                                             fontSize = 11.sp,
                                             fontWeight = FontWeight.Bold,
                                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
@@ -818,7 +831,10 @@ fun GroupMembersScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
+                            Row(
+                                modifier = Modifier.weight(1f),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
                                 Surface(
                                     modifier = Modifier.size(38.dp),
                                     shape = CircleShape,
@@ -838,27 +854,36 @@ fun GroupMembersScreen(
                                     text = name,
                                     fontSize = 14.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = Color(0xFF2D312E)
+                                    color = Color(0xFF2D312E),
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
 
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                val isOwnerRole = role.startsWith("Owner", ignoreCase = true)
+                            Spacer(modifier = Modifier.width(10.dp))
+
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                val isOwnerRole = role.startsWith("Owner", ignoreCase = true) ||
+                                        role.startsWith("Ketua", ignoreCase = true)
                                 Surface(
                                     color = if (isOwnerRole) Color(0xFFE0ECE5) else Color(0xFFEDECE1),
                                     shape = CircleShape
                                 ) {
                                     Text(
-                                        text = if (isOwnerRole) "Owner (Ketua)" else "Member (Anggota)",
+                                        text = if (isOwnerRole) "Owner" else "Member",
                                         color = if (isOwnerRole) Color(0xFF28563A) else Color(0xFF736F5D),
                                         fontSize = 11.sp,
                                         fontWeight = FontWeight.Bold,
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                                     )
                                 }
 
                                 if (canManageMembers && !isOwnerRole) {
-                                    Spacer(modifier = Modifier.width(6.dp))
                                     IconButton(
                                         onClick = { memberToDelete = name },
                                         modifier = Modifier.size(28.dp)
@@ -935,6 +960,45 @@ fun GroupMembersScreen(
 
             Spacer(modifier = Modifier.height(14.dp))
 
+            if (canManageMembers && members.size > 1) {
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 24.dp)
+                        .height(46.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .clickable { onNavigateToTransferOwnership() },
+                    color = Color.White,
+                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFE5E0D3))
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.SwapHoriz,
+                            contentDescription = null,
+                            tint = Color(0xFF4F7366),
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "Kelola Kepemilikan (Transfer Owner)",
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFF4F7366),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(14.dp))
+            }
+
             // Hak Akses Card (Perbedaan Wewenang Ketua Kelompok vs Anggota)
             Column(modifier = Modifier.padding(horizontal = 24.dp)) {
                 Text(
@@ -990,7 +1054,9 @@ data class GroupTaskDetailItem(
     val status: String, // "On Progress", "Selesai", "Belum Dimulai"
     val progress: Int = if (status.equals("Done", true) || status.equals("Selesai", true)) 100 else 0,
     val members: List<String> = listOf("A", "Y", "D"),
-    val extraMembersCount: Int = 2
+    val extraMembersCount: Int = 2,
+    val approvalStatus: String = "none",
+    val leaderNote: String = ""
 )
 
 val defaultAllGroupTasks = emptyList<GroupTaskDetailItem>()
@@ -1306,13 +1372,18 @@ private fun GroupTaskCard(task: GroupTaskDetailItem, onClick: () -> Unit = {}) {
                 horizontalAlignment = Alignment.End,
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                // Status Badge sesuai progress bar (0% Belum dikerjakan, 1-99% In Progress, 100% Selesai)
-                val (badgeBg, badgeTextColor) = when {
-                    task.progress >= 100 -> Pair(Color(0xFFCEE7D0), Color(0xFF3F6B43))
-                    task.progress > 0 -> Pair(Color(0xFFFCEFD2), Color(0xFF9E7019))
-                    else -> Pair(Color(0xFFE8E8E8), Color(0xFF666666))
+                // Status Badge sesuai progress bar & review status ketua
+                val (badgeBg, badgeTextColor) = when (task.approvalStatus.lowercase()) {
+                    "approved" -> Pair(Color(0xFFCEE7D0), Color(0xFF2E5C34))
+                    "pending" -> Pair(Color(0xFFFFF0CE), Color(0xFF9E6408))
+                    "rejected" -> Pair(Color(0xFFFDECEC), Color(0xFFB91C1C))
+                    else -> when {
+                        task.progress >= 100 -> Pair(Color(0xFFCEE7D0), Color(0xFF3F6B43))
+                        task.progress > 0 -> Pair(Color(0xFFFCEFD2), Color(0xFF9E7019))
+                        else -> Pair(Color(0xFFE8E8E8), Color(0xFF666666))
+                    }
                 }
-                val progText = TaskProgressUtils.statusLabelForProgress(task.progress)
+                val progText = TaskProgressUtils.groupTaskBadgeLabel(task.progress, task.approvalStatus)
                 Surface(
                     shape = RoundedCornerShape(8.dp),
                     color = badgeBg

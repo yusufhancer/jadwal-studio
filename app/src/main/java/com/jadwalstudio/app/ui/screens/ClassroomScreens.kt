@@ -32,6 +32,7 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MenuBook
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.*
@@ -520,7 +521,8 @@ fun ClassroomDetailScreen(
     onCreateTask: () -> Unit,
     onOpenTask: (ClassroomTaskItem) -> Unit,
     onDeleteClassroom: () -> Unit,
-    onShowMessage: (String) -> Unit
+    onShowMessage: (String) -> Unit,
+    onRefresh: () -> Unit = {}
 ) {
     val context = LocalContext.current
     var showMembers by remember { mutableStateOf(false) }
@@ -557,9 +559,14 @@ fun ClassroomDetailScreen(
                         overflow = TextOverflow.Ellipsis
                     )
                 }
-                if (isTeacher) {
-                    IconButton(onClick = { confirmDelete = true }) {
-                        Icon(Icons.Default.Delete, contentDescription = "Hapus Kelas", tint = Color(0xFFD9534F))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = onRefresh) {
+                        Icon(Icons.Default.Refresh, contentDescription = "Muat Ulang Kelas", tint = ClsGreen)
+                    }
+                    if (isTeacher) {
+                        IconButton(onClick = { confirmDelete = true }) {
+                            Icon(Icons.Default.Delete, contentDescription = "Hapus Kelas", tint = Color(0xFFD9534F))
+                        }
                     }
                 }
             }
@@ -989,7 +996,7 @@ fun ClassroomTaskDetailScreen(
     onBack: () -> Unit,
     onDeleteTask: () -> Unit,
     onOpenRemoteFile: (url: String, fileName: String, mime: String) -> Unit,
-    onSubmitStudentWork: suspend (submissionName: String, notes: String, fileUri: Uri, isEdit: Boolean) -> Unit
+    onSubmitStudentWork: suspend (submissionName: String, notes: String, fileUri: Uri?, isEdit: Boolean) -> Unit
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -1371,7 +1378,10 @@ fun ClassroomTaskDetailScreen(
                                 Icon(Icons.Default.CloudUpload, contentDescription = null, tint = ClsGreen, modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.width(6.dp))
                                 Text(
-                                    text = pickedFileLabel.ifBlank { "Pilih File Apa Saja (Dokumen, Foto, Video, Audio • Maks 25 MB)" },
+                                    text = pickedFileLabel.ifBlank {
+                                        if (mySub != null) "Ganti File (Opsional • Saat ini: ${mySub.fileName})"
+                                        else "Pilih File Apa Saja (Dokumen, Foto, Video, Audio • Maks 25 MB)"
+                                    },
                                     color = ClsGreen,
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,
@@ -1389,10 +1399,11 @@ fun ClassroomTaskDetailScreen(
                                         errorMsg = "Nama pengumpulan wajib diisi."
                                         return@Button
                                     }
-                                    if (u == null) {
+                                    if (u == null && mySub == null) {
                                         errorMsg = "Pilih file yang akan dikumpulkan terlebih dahulu."
                                         return@Button
                                     }
+                                    errorMsg = null
                                     uploading = true
                                     scope.launch {
                                         runCatching {
@@ -1419,6 +1430,19 @@ fun ClassroomTaskDetailScreen(
                                     Text("Mengunggah File...", fontWeight = FontWeight.Bold)
                                 } else {
                                     Text(if (mySub == null) "Kirim Tugas Sekarang" else "Simpan Perubahan", fontWeight = FontWeight.Bold)
+                                }
+                            }
+                            if (mySub != null && isEditing && !uploading) {
+                                TextButton(
+                                    onClick = {
+                                        isEditing = false
+                                        pickedUri = null
+                                        pickedFileLabel = ""
+                                        errorMsg = null
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text("Batal", color = Color(0xFF5C5648), fontWeight = FontWeight.SemiBold)
                                 }
                             }
                         }

@@ -20,6 +20,7 @@ import com.jadwalstudio.app.ui.components.AppBottomNavigationBar
 import com.jadwalstudio.app.ui.components.AppHeader
 import com.jadwalstudio.app.ui.components.BottomNavTab
 import com.jadwalstudio.app.utils.TaskDateUtils
+import com.jadwalstudio.app.utils.TaskProgressUtils
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -206,13 +207,24 @@ fun DashboardScreen(
                             val isOverdue = remember(task.due, task.completed) {
                                 TaskDateUtils.isOverdue(task.due, task.completed)
                             }
+                            val dashStatus = if (task.isGroup) {
+                                TaskProgressUtils.groupTaskBadgeLabel(task.progress, task.approvalStatus)
+                            } else {
+                                TaskProgressUtils.statusLabelForProgress(task.progress)
+                            }
                             UrgentTaskItem(
                                 tag1 = if (task.isUrgent) "PENTING" else "TUGAS",
-                                tag2 = if (task.isGroup) "KELOMPOK" else "INDIVIDU",
+                                tag2 = when {
+                                    task.id.startsWith("cls_") -> "KELAS GURU"
+                                    task.isGroup -> "KELOMPOK"
+                                    else -> "INDIVIDU"
+                                },
                                 title = task.title,
                                 dueText = TaskDateUtils.formatDeadlineSummary(task.due, task.completed),
                                 isOverdueOrUrgent = isOverdue,
                                 showLeftStrip = isOverdue,
+                                statusLabel = dashStatus,
+                                progressPercent = task.progress,
                                 onClick = { onOpenTask(task.id) }
                             )
                         }
@@ -702,6 +714,8 @@ private fun UrgentTaskItem(
     dueText: String,
     isOverdueOrUrgent: Boolean,
     showLeftStrip: Boolean,
+    statusLabel: String = "",
+    progressPercent: Int? = null,
     onClick: () -> Unit = {}
 ) {
     Card(
@@ -728,7 +742,7 @@ private fun UrgentTaskItem(
                     .fillMaxWidth()
                     .padding(14.dp)
             ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                     TaskTag(
                         text = tag1,
                         bgColor = Color(0xFFE9E1E3),
@@ -739,6 +753,14 @@ private fun UrgentTaskItem(
                         bgColor = Color(0xFFF0F2F0),
                         textColor = Color(0xFF334A3E)
                     )
+                    if (progressPercent != null) {
+                        val badgeText = if (statusLabel.isNotBlank()) "$progressPercent% • $statusLabel" else "$progressPercent%"
+                        TaskTag(
+                            text = badgeText,
+                            bgColor = Color(0xFFE8EFEA),
+                            textColor = Color(0xFF2E4841)
+                        )
+                    }
                 }
 
                 Spacer(modifier = Modifier.height(8.dp))

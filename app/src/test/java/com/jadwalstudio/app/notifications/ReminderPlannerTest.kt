@@ -228,4 +228,19 @@ class ReminderPlannerTest {
         assertEquals(ReminderCategory.WARNING, alerts.first().category)
         assertEquals("PERINGATAN", alerts.first().badgeText)
     }
+
+    @Test
+    fun parsesSupabaseServerTimestampsConsistentlyAndProvidesBrutalVibrationPattern() {
+        val pgSpace = ReminderScheduler.parseServerTimestampMillis("2026-12-05 02:48:26.9694+00")
+        val isoZ = ReminderScheduler.parseServerTimestampMillis("2026-12-05T02:48:26Z")
+        val isoPlus7 = ReminderScheduler.parseServerTimestampMillis("2026-12-05T09:48:26+07:00")
+        assertNotNull(pgSpace)
+        assertEquals(pgSpace, isoZ)
+        assertEquals(isoZ, isoPlus7)
+        assertNull(ReminderScheduler.parseServerTimestampMillis("invalid"))
+
+        val pattern = ReminderScheduler.BRUTAL_VIBRATION_PATTERN
+        assertTrue(pattern.size >= 6)
+        assertTrue(pattern.sum() >= 2500L)
+    }
 }

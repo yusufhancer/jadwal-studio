@@ -9,6 +9,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.jadwalstudio.app.BuildConfig
+import com.jadwalstudio.app.notifications.BackgroundSyncService
+import com.jadwalstudio.app.notifications.ReminderScheduler
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Mutex
@@ -69,6 +71,7 @@ data class SchoolIdentityResult(
 class StudioRepository(private val context: Context) {
     private val sessionLock = Mutex()
     private val refreshLock = Mutex()
+    private val tokenRefreshLock = Mutex()
     private val preferences = context.getSharedPreferences("studio_session", Context.MODE_PRIVATE)
     private val cache = AtomicFile(File(context.noBackupFilesDir, "studio-cache.enc"))
     private val vault = Vault()
@@ -77,6 +80,9 @@ class StudioRepository(private val context: Context) {
         private set
     private var token: String = runCatching {
         preferences.getString("session", null)?.let { vault.decrypt(it) } ?: ""
+    }.getOrDefault("")
+    private var refreshToken: String = runCatching {
+        preferences.getString("refresh_session", null)?.let { vault.decrypt(it) } ?: ""
     }.getOrDefault("")
     var signedIn by mutableStateOf(token.isNotBlank())
         private set
@@ -277,28 +283,57 @@ class StudioRepository(private val context: Context) {
         sessionLock.withLock {
             cache.delete()
             token = result.getString("token")
+            refreshToken = result.optString("refresh_token", "")
             state = json("user" to userObj)
             signedIn = true
             hasSeenOnboarding = true
             preferences.edit().apply {
                 putBoolean("onboarding_seen", true)
-                if (remember) putString("session", vault.encrypt(token)) else remove("session")
+                if (remember) {
+                    putString("session", vault.encrypt(token))
+                    if (refreshToken.isNotBlank()) {
+                        putString("refresh_session", vault.encrypt(refreshToken))
+                    } else {
+                        remove("refresh_session")
+                    }
+                } else {
+                    remove("session")
+                    remove("refresh_session")
+                }
             }.apply()
         }
         return finalRole
     }
 
     suspend fun logout() {
-        // Server revocation must succeed before reporting a successful logout.
-        request("POST", "/auth/logout")
-        clearSession()
+        if (baseUrl.contains("supabase.co")) {
+            try {
+                if (token.isNotBlank()) {
+                    request("POST", "/auth/logout")
+                }
+            } catch (_: Exception) {
+                // Expired/revoked JWT or offline must never block logging out locally.
+            } finally {
+                clearSession()
+            }
+        } else {
+            try {
+                request("POST", "/auth/logout")
+            } catch (error: ApiException) {
+                if (error.code !in listOf(401, 403)) throw error
+            }
+            clearSession()
+        }
     }
 
     suspend fun clearSession() = sessionLock.withLock {
         token = ""
+        refreshToken = ""
         signedIn = false
         state = JSONObject()
-        preferences.edit().remove("session").apply()
+        preferences.edit().remove("session").remove("refresh_session").apply()
+        ReminderScheduler.cancelBackgroundSync(context)
+        BackgroundSyncService.stop(context)
         cache.delete()
         withContext(Dispatchers.IO) {
             File(context.cacheDir, "attachments").deleteRecursively()
@@ -307,6 +342,74 @@ class StudioRepository(private val context: Context) {
             File(context.filesDir, "task_history").deleteRecursively()
         }
         Unit
+    }
+
+    private fun isJwtExpiringSoon(jwt: String, leewaySeconds: Long = 90L): Boolean {
+        if (jwt.isBlank()) return false
+        return try {
+            val parts = jwt.split(".")
+            if (parts.size < 2) return false
+            val payload = String(Base64.decode(parts[1], Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP))
+            val exp = JSONObject(payload).optLong("exp", 0L)
+            if (exp <= 0L) false else (System.currentTimeMillis() / 1000L) + leewaySeconds >= exp
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    private fun isExpiredTokenError(status: Int, rawText: String): Boolean {
+        if (status == 401) return true
+        return status == 403 && (
+            rawText.contains("bad_jwt", ignoreCase = true) ||
+                rawText.contains("token is expired", ignoreCase = true) ||
+                rawText.contains("invalid claims", ignoreCase = true) ||
+                rawText.contains("JWT expired", ignoreCase = true)
+            )
+    }
+
+    private suspend fun tryRefreshSession(): Boolean = tokenRefreshLock.withLock {
+        if (!baseUrl.contains("supabase.co") || refreshToken.isBlank()) return@withLock false
+        if (token.isNotBlank() && !isJwtExpiringSoon(token, 30L)) return@withLock true
+        withContext(Dispatchers.IO) {
+            val conn = URL("$baseUrl/auth/v1/token?grant_type=refresh_token").openConnection() as HttpURLConnection
+            try {
+                conn.requestMethod = "POST"
+                conn.connectTimeout = 10000
+                conn.readTimeout = 15000
+                conn.setRequestProperty("Accept", "application/json")
+                conn.setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                conn.setRequestProperty("apikey", BuildConfig.SUPABASE_KEY)
+                conn.doOutput = true
+                val bytes = json("refresh_token" to refreshToken).toString().toByteArray()
+                conn.setFixedLengthStreamingMode(bytes.size)
+                conn.outputStream.use { it.write(bytes) }
+                if (conn.responseCode !in 200..299) return@withContext false
+                val raw = conn.inputStream.bufferedReader().use { it.readText() }
+                val obj = runCatching { JSONObject(raw) }.getOrNull() ?: return@withContext false
+                val newToken = obj.optString("access_token")
+                val newRefresh = obj.optString("refresh_token")
+                if (newToken.isBlank()) return@withContext false
+                token = newToken
+                if (newRefresh.isNotBlank()) refreshToken = newRefresh
+                if (preferences.contains("session")) {
+                    preferences.edit().apply {
+                        putString("session", vault.encrypt(token))
+                        if (refreshToken.isNotBlank()) putString("refresh_session", vault.encrypt(refreshToken))
+                    }.apply()
+                }
+                true
+            } catch (_: Exception) {
+                false
+            } finally {
+                conn.disconnect()
+            }
+        }
+    }
+
+    private suspend fun ensureValidSupabaseToken() {
+        if (baseUrl.contains("supabase.co") && token.isNotBlank() && isJwtExpiringSoon(token, 90L)) {
+            tryRefreshSession()
+        }
     }
 
     fun hasNotifiedWarning(warningId: String): Boolean {
@@ -319,8 +422,190 @@ class StudioRepository(private val context: Context) {
         if (warningId.isBlank()) return
         val existing = (preferences.getStringSet("notified_warnings", emptySet()) ?: emptySet()).toMutableSet()
         if (existing.add(warningId)) {
-            preferences.edit().putStringSet("notified_warnings", existing).apply()
+            preferences.edit().putStringSet("notified_warnings", HashSet(existing)).apply()
         }
+    }
+
+    /** Fires brutal-vibrating local notifications for newly arrived warnings and teacher classroom tasks. */
+    fun notifyIncomingAlerts() {
+        synchronized(notificationLock) {
+            if (!signedIn) return
+            val snapshot = state
+            val userObj = snapshot.optJSONObject("user") ?: return
+            val uid = userObj.optString("id")
+            if (uid.isBlank()) return
+            val role = userObj.optString("role", "student")
+
+            snapshot.items("warnings").forEach { w ->
+                val wid = w.optString("id")
+                val targetUid = w.optString("target_user_id")
+                val readAt = w.optString("read_at")
+                if (wid.isNotBlank() && targetUid == uid && readAt.isBlank() && !hasNotifiedWarning(wid)) {
+                    val posted = ReminderScheduler.postWarningNotification(
+                        context = context,
+                        warningId = wid,
+                        taskTitle = w.optString("task_title", "Tugas Kelompok"),
+                        senderName = w.optString("sender_name", "Ketua Kelompok"),
+                        message = w.optString("message"),
+                        taskId = w.optString("task_id")
+                    )
+                    if (posted) markWarningNotified(wid)
+                }
+            }
+
+            val nowMs = System.currentTimeMillis()
+            val recentWindowMs = 15 * 60_000L
+
+            fun processTaskStream(
+                seenKey: String,
+                initKey: String,
+                timestampField: String = "created_at",
+                entries: List<Triple<String, JSONObject, () -> Boolean>>
+            ) {
+                val initialized = preferences.getBoolean(initKey, false)
+                val seen = (preferences.getStringSet(seenKey, emptySet()) ?: emptySet()).toMutableSet()
+                var changed = false
+                entries.forEach { (eventId, obj, postAlert) ->
+                    if (eventId.isBlank() || eventId in seen) return@forEach
+                    val tsRaw = obj.optString(timestampField).ifBlank { obj.optString("updated_at").ifBlank { obj.optString("created_at") } }
+                    val eventMs = ReminderScheduler.parseServerTimestampMillis(tsRaw)
+                    val isRecent = eventMs != null && (nowMs - eventMs) in 0L..recentWindowMs
+                    if (initialized || isRecent) {
+                        if (postAlert()) {
+                            seen.add(eventId)
+                            changed = true
+                        }
+                    } else {
+                        // Seed older pre-existing tasks/reviews silently on first launch after update.
+                        seen.add(eventId)
+                        changed = true
+                    }
+                }
+                if (changed || !initialized) {
+                    preferences.edit()
+                        .putStringSet(seenKey, HashSet(seen))
+                        .putBoolean(initKey, true)
+                        .apply()
+                }
+            }
+
+            val groupById = snapshot.items("groups").associateBy { it.optString("id") }
+            val groupNameById = groupById.mapValues { it.value.optString("name", "Kelompok") }
+            val groupEntries = snapshot.items("tasks").mapNotNull { t ->
+                val gid = t.optString("group_id").takeUnless { it.isEmpty() || it == "null" } ?: return@mapNotNull null
+                val tid = t.optString("id")
+                if (tid.isBlank() || t.optString("created_by") == uid) return@mapNotNull null
+                val assignees = t.strings("assigneeIds")
+                if (assignees.isNotEmpty() && uid !in assignees) return@mapNotNull null
+                val groupName = groupNameById[gid] ?: "Kelompok"
+                Triple(tid, t) {
+                    ReminderScheduler.postNewGroupTaskNotification(
+                        context = context,
+                        taskId = tid,
+                        groupName = groupName,
+                        taskTitle = t.optString("title", "Tugas Kelompok"),
+                        deadline = t.optString("deadline")
+                    )
+                }
+            }
+            processTaskStream(
+                seenKey = "notified_group_tasks_$uid",
+                initKey = "group_notif_initialized_$uid",
+                entries = groupEntries
+            )
+
+            // Ketua menerima notifikasi saat tugas kelompok mencapai 100% (Pending).
+            val pendingReviewEntries = snapshot.items("tasks").mapNotNull { t ->
+                val gid = t.optString("group_id").takeUnless { it.isEmpty() || it == "null" } ?: return@mapNotNull null
+                val grp = groupById[gid] ?: return@mapNotNull null
+                if (grp.optString("owner_id") != uid) return@mapNotNull null
+                if (!t.optString("approval_status").equals("pending", ignoreCase = true)) return@mapNotNull null
+                val tid = t.optString("id")
+                val submittedBy = t.optString("submitted_by")
+                if (tid.isBlank() || submittedBy == uid) return@mapNotNull null
+                val stamp = t.optString("submitted_at").ifBlank { t.optString("updated_at") }
+                val eventKey = "${tid}_pending_$stamp"
+                Triple(eventKey, t) {
+                    ReminderScheduler.postGroupTaskSubmittedNotification(
+                        context = context,
+                        taskId = tid,
+                        groupName = grp.optString("name", "Kelompok"),
+                        submitterName = t.optString("submitted_by_name", "Anggota"),
+                        taskTitle = t.optString("title", "Tugas Kelompok")
+                    )
+                }
+            }
+            processTaskStream(
+                seenKey = "notified_group_pending_$uid",
+                initKey = "group_pending_initialized_$uid",
+                timestampField = "submitted_at",
+                entries = pendingReviewEntries
+            )
+
+            // Anggota yang ditugaskan menerima notifikasi saat Ketua Accept atau Deny tugas.
+            val memberReviewEntries = snapshot.items("tasks").mapNotNull { t ->
+                val gid = t.optString("group_id").takeUnless { it.isEmpty() || it == "null" } ?: return@mapNotNull null
+                val grp = groupById[gid] ?: return@mapNotNull null
+                if (grp.optString("owner_id") == uid) return@mapNotNull null
+                val approval = t.optString("approval_status").lowercase()
+                if (approval != "approved" && approval != "rejected") return@mapNotNull null
+                val tid = t.optString("id")
+                val assignees = t.strings("assigneeIds")
+                val submittedBy = t.optString("submitted_by")
+                if (tid.isBlank() || (uid !in assignees && submittedBy != uid)) return@mapNotNull null
+                val stamp = t.optString("reviewed_at").ifBlank { t.optString("updated_at") }
+                val eventKey = "${tid}_${approval}_$stamp"
+                Triple(eventKey, t) {
+                    ReminderScheduler.postGroupTaskReviewedNotification(
+                        context = context,
+                        taskId = tid,
+                        groupName = grp.optString("name", "Kelompok"),
+                        taskTitle = t.optString("title", "Tugas Kelompok"),
+                        approved = approval == "approved",
+                        leaderNote = t.optString("leader_note")
+                    )
+                }
+            }
+            processTaskStream(
+                seenKey = "notified_group_reviews_$uid",
+                initKey = "group_review_initialized_$uid",
+                timestampField = "reviewed_at",
+                entries = memberReviewEntries
+            )
+
+            if (role.equals("teacher", ignoreCase = true)) return
+
+            val classroomEntries = snapshot.items("classrooms")
+                .filter { it.optString("teacher_id") != uid }
+                .flatMap { cls ->
+                    val clsName = cls.optString("name", "Kelas")
+                    val teacherName = cls.optString("teacher_name", "Guru")
+                    cls.items("tasks")
+                        .filter { it.optString("created_by") != uid }
+                        .map { ct ->
+                            val taskId = ct.optString("id")
+                            Triple(taskId, ct) {
+                                ReminderScheduler.postNewClassroomTaskNotification(
+                                    context = context,
+                                    classroomTaskId = taskId,
+                                    classroomName = clsName,
+                                    teacherName = teacherName,
+                                    taskTitle = ct.optString("title", "Tugas Baru"),
+                                    deadline = ct.optString("deadline")
+                                )
+                            }
+                        }
+                }
+            processTaskStream(
+                seenKey = "notified_classroom_tasks_$uid",
+                initKey = "classroom_notif_initialized_$uid",
+                entries = classroomEntries
+            )
+        }
+    }
+
+    companion object {
+        private val notificationLock = Any()
     }
 
     private fun attachmentsDir(): File = File(context.filesDir, "task_attachments").apply { mkdirs() }
@@ -339,13 +624,22 @@ class StudioRepository(private val context: Context) {
         else -> "application/octet-stream"
     }
 
+    private data class PersistedAttachment(
+        val id: String,
+        val name: String,
+        val ext: String,
+        val mime: String,
+        val bytes: ByteArray
+    )
+
     private fun persistTaskAttachment(taskId: String, attachment: JSONObject?) {
         if (taskId.isBlank() || attachment == null) return
         persistTaskAttachments(taskId, listOf(attachment))
     }
 
-    private fun persistTaskAttachments(taskId: String, attachments: List<JSONObject>) {
-        if (taskId.isBlank() || attachments.isEmpty()) return
+    private fun persistTaskAttachments(taskId: String, attachments: List<JSONObject>): List<PersistedAttachment> {
+        if (taskId.isBlank() || attachments.isEmpty()) return emptyList()
+        val persisted = mutableListOf<PersistedAttachment>()
         runCatching {
             val meta = readAttachmentMeta()
             val listKey = "${taskId}__list"
@@ -356,6 +650,7 @@ class StudioRepository(private val context: Context) {
                 if (name.isBlank() || content.isBlank()) continue
                 val attId = attachment.optString("id").ifBlank { java.util.UUID.randomUUID().toString() }
                 val ext = name.substringAfterLast('.', "bin").lowercase()
+                val mime = mimeForExt(ext)
                 val bytes = Base64.decode(content, Base64.DEFAULT)
                 val target = File(attachmentsDir(), "${taskId}_${attId}.$ext")
                 target.writeBytes(bytes)
@@ -365,10 +660,17 @@ class StudioRepository(private val context: Context) {
                         "taskId" to taskId,
                         "name" to name,
                         "size" to bytes.size.toLong(),
-                        "mime" to mimeForExt(ext),
+                        "mime" to mime,
                         "fileUri" to android.net.Uri.fromFile(target).toString(),
                         "path" to target.absolutePath
                     )
+                )
+                persisted += PersistedAttachment(
+                    id = attId,
+                    name = name,
+                    ext = ext,
+                    mime = mime,
+                    bytes = bytes
                 )
             }
             if (existing.length() > 0) {
@@ -377,6 +679,92 @@ class StudioRepository(private val context: Context) {
                 attachmentMetaFile().writeText(meta.toString())
             }
         }
+        return persisted
+    }
+
+    private suspend fun uploadTaskAttachmentsToSupabase(taskId: String, items: List<PersistedAttachment>) {
+        ensureValidSupabaseToken()
+        val uid = currentUid()
+        require(uid.isNotBlank() && token.isNotBlank()) { "Akun tidak valid untuk mengunggah lampiran." }
+        for (item in items) {
+            val safeName = item.name.replace(Regex("[^A-Za-z0-9._-]"), "_").ifBlank { "file.${item.ext}" }
+            val storagePath = "$taskId/${item.id}_$safeName"
+            val uploadConn = URL("$baseUrl/storage/v1/object/attachments/$storagePath").openConnection() as HttpURLConnection
+            try {
+                uploadConn.requestMethod = "POST"
+                uploadConn.connectTimeout = 20000
+                uploadConn.readTimeout = 60000
+                uploadConn.setRequestProperty("apikey", BuildConfig.SUPABASE_KEY)
+                uploadConn.setRequestProperty("Authorization", "Bearer $token")
+                uploadConn.setRequestProperty("Content-Type", item.mime)
+                uploadConn.setRequestProperty("x-upsert", "true")
+                uploadConn.doOutput = true
+                uploadConn.setFixedLengthStreamingMode(item.bytes.size)
+                uploadConn.outputStream.use { it.write(item.bytes) }
+                val upStatus = uploadConn.responseCode
+                if (upStatus !in 200..299) {
+                    val err = uploadConn.errorStream?.bufferedReader()?.use { it.readText() }.orEmpty()
+                    val msg = runCatching { JSONObject(err).optString("message") }.getOrDefault("")
+                        .ifBlank { "Gagal mengunggah lampiran ($upStatus)." }
+                    throw ApiException(msg, upStatus)
+                }
+            } finally {
+                uploadConn.disconnect()
+            }
+
+            val rowConn = URL("$baseUrl/rest/v1/attachments").openConnection() as HttpURLConnection
+            try {
+                rowConn.requestMethod = "POST"
+                rowConn.connectTimeout = 15000
+                rowConn.readTimeout = 20000
+                rowConn.setRequestProperty("apikey", BuildConfig.SUPABASE_KEY)
+                rowConn.setRequestProperty("Authorization", "Bearer $token")
+                rowConn.setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                rowConn.setRequestProperty("Prefer", "return=minimal")
+                rowConn.doOutput = true
+                val rowBytes = json(
+                    "id" to item.id,
+                    "task_id" to taskId,
+                    "name" to item.name,
+                    "mime" to item.mime,
+                    "size" to item.bytes.size,
+                    "storage_path" to storagePath,
+                    "uploaded_by" to uid
+                ).toString().toByteArray()
+                rowConn.setFixedLengthStreamingMode(rowBytes.size)
+                rowConn.outputStream.use { it.write(rowBytes) }
+                val rowStatus = rowConn.responseCode
+                if (rowStatus !in 200..299) {
+                    val err = rowConn.errorStream?.bufferedReader()?.use { it.readText() }.orEmpty()
+                    val msg = runCatching { JSONObject(err).optString("message") }.getOrDefault("")
+                        .ifBlank { "Gagal menyimpan metadata lampiran ($rowStatus)." }
+                    throw ApiException(msg, rowStatus)
+                }
+            } finally {
+                rowConn.disconnect()
+            }
+        }
+    }
+
+    suspend fun deleteServerAttachment(attachmentId: String, storagePath: String = "") = withContext(Dispatchers.IO) {
+        require(attachmentId.isNotBlank()) { "ID lampiran tidak valid." }
+        request("DELETE", "/rest/v1/attachments?id=eq.$attachmentId")
+        if (storagePath.isNotBlank() && baseUrl.contains("supabase.co") && token.isNotBlank()) {
+            runCatching {
+                val conn = URL("$baseUrl/storage/v1/object/attachments/$storagePath").openConnection() as HttpURLConnection
+                try {
+                    conn.requestMethod = "DELETE"
+                    conn.connectTimeout = 10000
+                    conn.readTimeout = 15000
+                    conn.setRequestProperty("apikey", BuildConfig.SUPABASE_KEY)
+                    conn.setRequestProperty("Authorization", "Bearer $token")
+                    conn.responseCode
+                } finally {
+                    conn.disconnect()
+                }
+            }
+        }
+        Unit
     }
 
     private fun historyDir(): File = File(context.filesDir, "task_history").apply { mkdirs() }
@@ -555,26 +943,65 @@ class StudioRepository(private val context: Context) {
     }
 
     suspend fun refresh() = refreshLock.withLock refresh@{
-        val requestedToken = token
+        val requestedUid = currentUid()
         try {
             val result = request("GET", "/state")
             sessionLock.withLock {
-                if (token != requestedToken || !signedIn) return@refresh
-                withContext(Dispatchers.IO) {
-                    val bytes = vault.encrypt(result.toString()).toByteArray()
-                    val output = cache.startWrite()
-                    try { output.write(bytes); cache.finishWrite(output) }
-                    catch (error: Exception) { cache.failWrite(output); throw error }
+                if (!signedIn || (requestedUid.isNotBlank() && currentUid() != requestedUid)) return@refresh
+                val newJson = result.toString()
+                if (newJson != state.toString()) {
+                    withContext(Dispatchers.IO) {
+                        val bytes = vault.encrypt(newJson).toByteArray()
+                        val output = cache.startWrite()
+                        try { output.write(bytes); cache.finishWrite(output) }
+                        catch (error: Exception) { cache.failWrite(output); throw error }
+                    }
+                    state = result
                 }
-                state = result
                 offline = false
             }
         } catch (error: Exception) {
             if (error is kotlinx.coroutines.CancellationException) throw error
-            if (token != requestedToken) return@refresh
+            if (!signedIn) return@refresh
             offline = true
             if (error is ApiException && error.code == 401) clearSession()
             throw error
+        }
+    }
+
+    suspend fun refreshQuietly(): Boolean {
+        if (!signedIn || refreshLock.isLocked) return false
+        return refreshLock.withLock refreshQuiet@{
+            if (!signedIn) return@refreshQuiet false
+            val requestedUid = currentUid()
+            try {
+                val result = request("GET", "/state")
+                sessionLock.withLock {
+                    if (!signedIn || (requestedUid.isNotBlank() && currentUid() != requestedUid)) {
+                        return@refreshQuiet false
+                    }
+                    val newJson = result.toString()
+                    if (newJson != state.toString()) {
+                        withContext(Dispatchers.IO) {
+                            val bytes = vault.encrypt(newJson).toByteArray()
+                            val output = cache.startWrite()
+                            try { output.write(bytes); cache.finishWrite(output) }
+                            catch (error: Exception) { cache.failWrite(output); throw error }
+                        }
+                        state = result
+                    }
+                    offline = false
+                }
+                true
+            } catch (error: Exception) {
+                if (error is kotlinx.coroutines.CancellationException) throw error
+                if (error is ApiException && error.code == 401) {
+                    clearSession()
+                } else {
+                    offline = true
+                }
+                false
+            }
         }
     }
 
@@ -699,7 +1126,15 @@ class StudioRepository(private val context: Context) {
         }
     }
 
-    suspend fun request(method: String, path: String, body: JSONObject? = null): JSONObject = withContext(Dispatchers.IO) {
+    suspend fun request(method: String, path: String, body: JSONObject? = null): JSONObject =
+        requestInternal(method, path, body, allowRefreshRetry = true)
+
+    private suspend fun requestInternal(
+        method: String,
+        path: String,
+        body: JSONObject? = null,
+        allowRefreshRetry: Boolean = true
+    ): JSONObject = withContext(Dispatchers.IO) {
         val isSupabase = baseUrl.contains("supabase.co")
         var targetMethod = method
         var targetPath = path
@@ -817,6 +1252,18 @@ class StudioRepository(private val context: Context) {
                         remove("assigneeIds")
                     }
                 }
+                path.matches(Regex("^/tasks/[^/]+/review$")) && method == "POST" -> {
+                    val tid = path.removePrefix("/tasks/").substringBefore("/review")
+                    targetMethod = "POST"
+                    targetPath = "/rest/v1/rpc/review_group_task"
+                    outBody = JSONObject().apply {
+                        put("p_task_id", tid)
+                        put("p_action", body?.optString("action") ?: "")
+                        if (body?.has("leaderNote") == true) {
+                            put("p_leader_note", body.optString("leaderNote"))
+                        }
+                    }
+                }
                 path.startsWith("/tasks/") && (method == "PUT" || method == "PATCH") -> {
                     val id = path.substringAfter("/tasks/")
                     pendingTaskIdForAttachment = id
@@ -841,6 +1288,18 @@ class StudioRepository(private val context: Context) {
                         }
                         if (mapped.has("progress")) {
                             mapped.put("progress", mapped.optInt("progress").coerceIn(0, 100))
+                        }
+                        if (mapped.has("approvalStatus")) {
+                            mapped.put("approval_status", mapped.remove("approvalStatus"))
+                        }
+                        if (mapped.has("leaderNote")) {
+                            mapped.put("leader_note", mapped.remove("leaderNote"))
+                        }
+                        if (mapped.has("submittedBy")) {
+                            val sb = mapped.remove("submittedBy")
+                            if (sb != null && sb.toString().isNotBlank()) {
+                                mapped.put("submitted_by", sb)
+                            }
                         }
                         mapReminderOffsets(mapped)
                         mapped.remove("attachment")
@@ -903,9 +1362,12 @@ class StudioRepository(private val context: Context) {
                 }
                 path.matches(Regex("^/groups/[^/]+/transfer-ownership$")) && method == "POST" -> {
                     val gid = path.removePrefix("/groups/").substringBefore("/transfer-ownership")
-                    targetMethod = "PATCH"
-                    targetPath = "/rest/v1/groups?id=eq.$gid"
-                    outBody = json("owner_id" to (body?.optString("newOwnerId") ?: ""))
+                    targetMethod = "POST"
+                    targetPath = "/rest/v1/rpc/transfer_group_ownership"
+                    outBody = json(
+                        "p_group_id" to gid,
+                        "p_new_owner_id" to (body?.optString("newOwnerId") ?: "")
+                    )
                 }
                 path.matches(Regex("^/groups/[^/]+/logs$")) && method == "POST" -> {
                     val gid = path.removePrefix("/groups/").substringBefore("/logs")
@@ -941,6 +1403,14 @@ class StudioRepository(private val context: Context) {
             }
         }
 
+        val isAuthLifecyclePath = path in listOf("/auth/login", "/auth/register", "/auth/logout", "/auth/forgot-password") ||
+            targetPath.startsWith("/auth/v1/admin/")
+        if (isSupabase && !isAuthLifecyclePath && token.isNotBlank()) {
+            ensureValidSupabaseToken()
+        }
+
+        var needsRefreshRetry = false
+        var parsedResult = JSONObject()
         val connection = URL(baseUrl + targetPath).openConnection() as HttpURLConnection
         try {
             connection.requestMethod = targetMethod
@@ -974,7 +1444,7 @@ class StudioRepository(private val context: Context) {
             val status = connection.responseCode
             val stream = if (status in 200..299) connection.inputStream else connection.errorStream
             val rawText = stream?.bufferedReader()?.use { it.readText() } ?: ""
-            val parsedResult = when {
+            parsedResult = when {
                 rawText.isBlank() -> JSONObject()
                 rawText.trim().startsWith("[") -> {
                     val array = JSONArray(rawText)
@@ -985,90 +1455,118 @@ class StudioRepository(private val context: Context) {
                 else -> json("message" to rawText)
             }
             if (status !in 200..299) {
-                val errorMsg = parsedResult.optString("msg", parsedResult.optString("message", parsedResult.optString("error", "Permintaan gagal ($status).")))
-                throw ApiException(errorMsg, status)
-            }
-            if (isSupabase && path == "/groups" && method == "POST" && !parsedResult.has("id") && outBody != null) {
-                return@withContext outBody
-            }
-            if (isSupabase && path == "/auth/login") {
-                val accessToken = parsedResult.optString("access_token", "")
-                val userObj = parsedResult.optJSONObject("user")
-                val userMapped = if (userObj != null) {
-                    val meta = userObj.optJSONObject("user_metadata")
-                    json(
-                        "id" to userObj.optString("id"),
-                        "email" to userObj.optString("email"),
-                        "name" to (meta?.optString("name")?.takeIf { it.isNotBlank() } ?: userObj.optString("email").substringBefore('@')),
-                        "role" to (meta?.optString("role")?.takeIf { it.isNotBlank() } ?: "student"),
-                        "identity_number" to (meta?.optString("identity_number") ?: ""),
-                        "class_name" to (meta?.optString("class_name") ?: "")
-                    )
-                } else JSONObject()
-                return@withContext json("token" to accessToken, "user" to userMapped)
-            }
-            if (isSupabase && path == "/auth/register") {
-                val createdId = parsedResult.optString("id")
-                val regName = body?.optString("name") ?: ""
-                val regEmail = body?.optString("email") ?: ""
-                val regRole = body?.optString("role", "student")?.takeIf { it == "teacher" } ?: "student"
-                val regIdentity = body?.optString("identityNumber").orEmpty().filter { it.isDigit() }
-                val regClass = body?.optString("className").orEmpty()
-                if (createdId.isNotBlank()) {
-                    try {
-                        val profileConn = URL("$baseUrl/rest/v1/profiles").openConnection() as HttpURLConnection
-                        profileConn.requestMethod = "POST"
-                        profileConn.setRequestProperty("apikey", BuildConfig.SUPABASE_SECRET_KEY)
-                        profileConn.setRequestProperty("Authorization", "Bearer ${BuildConfig.SUPABASE_SECRET_KEY}")
-                        profileConn.setRequestProperty("Content-Type", "application/json; charset=utf-8")
-                        profileConn.setRequestProperty("Prefer", "resolution=merge-duplicates")
-                        profileConn.doOutput = true
-                        val pJson = json(
-                            "id" to createdId,
-                            "name" to regName,
-                            "email" to regEmail,
-                            "role" to regRole,
-                            "class_name" to regClass
-                        ).apply {
-                            if (regIdentity.isNotBlank()) put("identity_number", regIdentity)
-                        }
-                        val pBytes = pJson.toString().toByteArray()
-                        profileConn.setFixedLengthStreamingMode(pBytes.size)
-                        profileConn.outputStream.use { it.write(pBytes) }
-                        profileConn.responseCode
-                        profileConn.disconnect()
-                    } catch (_: Exception) {}
+                if (isSupabase && allowRefreshRetry && !isAuthLifecyclePath && isExpiredTokenError(status, rawText)) {
+                    if (tryRefreshSession()) {
+                        needsRefreshRetry = true
+                    } else {
+                        throw ApiException("Sesi Anda telah berakhir. Silakan masuk kembali.", 401)
+                    }
+                } else {
+                    val friendlyMsg = when {
+                        isSupabase && path == "/auth/register" &&
+                            (rawText.contains("already been registered", ignoreCase = true) || rawText.contains("email_exists", ignoreCase = true)) ->
+                            "Alamat Gmail ini sudah terdaftar. Silakan langsung Masuk atau gunakan Lupa Password."
+                        isSupabase && path == "/auth/register" &&
+                            (rawText.contains("Database error creating new user", ignoreCase = true) || rawText.contains("profiles_identity_number_unique_idx", ignoreCase = true)) ->
+                            "NIS / NIP ini sudah terdaftar pada akun lain. Silakan langsung Masuk dengan NIS / NIP Anda."
+                        isSupabase && path == "/auth/login" &&
+                            rawText.contains("Invalid login credentials", ignoreCase = true) ->
+                            "Password yang dimasukkan salah. Silakan coba lagi atau pilih Lupa Password."
+                        else -> parsedResult.optString("msg", parsedResult.optString("message", parsedResult.optString("error", "Permintaan gagal ($status).")))
+                    }
+                    throw ApiException(friendlyMsg, status)
                 }
             }
-            if (isSupabase && path == "/state" && !parsedResult.has("logs") && token.isNotEmpty()) {
-                try {
-                    val logsConn = URL("$baseUrl/rest/v1/group_logs?select=*&order=created_at.asc").openConnection() as HttpURLConnection
-                    logsConn.requestMethod = "GET"
-                    logsConn.connectTimeout = 10000
-                    logsConn.readTimeout = 15000
-                    logsConn.setRequestProperty("Accept", "application/json")
-                    logsConn.setRequestProperty("apikey", BuildConfig.SUPABASE_KEY)
-                    logsConn.setRequestProperty("Authorization", "Bearer $token")
-                    if (logsConn.responseCode in 200..299) {
-                        val logsText = logsConn.inputStream.bufferedReader().use { it.readText() }.trim()
-                        if (logsText.startsWith("[")) {
-                            parsedResult.put("logs", JSONArray(logsText))
-                        }
+            if (!needsRefreshRetry) {
+                if (isSupabase && path == "/groups" && method == "POST" && !parsedResult.has("id") && outBody != null) {
+                    return@withContext outBody
+                }
+                if (isSupabase && path == "/auth/login") {
+                    val accessToken = parsedResult.optString("access_token", "")
+                    val loginRefreshToken = parsedResult.optString("refresh_token", "")
+                    val userObj = parsedResult.optJSONObject("user")
+                    val userMapped = if (userObj != null) {
+                        val meta = userObj.optJSONObject("user_metadata")
+                        json(
+                            "id" to userObj.optString("id"),
+                            "email" to userObj.optString("email"),
+                            "name" to (meta?.optString("name")?.takeIf { it.isNotBlank() } ?: userObj.optString("email").substringBefore('@')),
+                            "role" to (meta?.optString("role")?.takeIf { it.isNotBlank() } ?: "student"),
+                            "identity_number" to (meta?.optString("identity_number") ?: ""),
+                            "class_name" to (meta?.optString("class_name") ?: "")
+                        )
+                    } else JSONObject()
+                    return@withContext json("token" to accessToken, "refresh_token" to loginRefreshToken, "user" to userMapped)
+                }
+                if (isSupabase && path == "/auth/register") {
+                    val createdId = parsedResult.optString("id")
+                    val regName = body?.optString("name") ?: ""
+                    val regEmail = body?.optString("email") ?: ""
+                    val regRole = body?.optString("role", "student")?.takeIf { it == "teacher" } ?: "student"
+                    val regIdentity = body?.optString("identityNumber").orEmpty().filter { it.isDigit() }
+                    val regClass = body?.optString("className").orEmpty()
+                    if (createdId.isNotBlank()) {
+                        try {
+                            val profileConn = URL("$baseUrl/rest/v1/profiles").openConnection() as HttpURLConnection
+                            profileConn.requestMethod = "POST"
+                            profileConn.setRequestProperty("apikey", BuildConfig.SUPABASE_SECRET_KEY)
+                            profileConn.setRequestProperty("Authorization", "Bearer ${BuildConfig.SUPABASE_SECRET_KEY}")
+                            profileConn.setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                            profileConn.setRequestProperty("Prefer", "resolution=merge-duplicates")
+                            profileConn.doOutput = true
+                            val pJson = json(
+                                "id" to createdId,
+                                "name" to regName,
+                                "email" to regEmail,
+                                "role" to regRole,
+                                "class_name" to regClass
+                            ).apply {
+                                if (regIdentity.isNotBlank()) put("identity_number", regIdentity)
+                            }
+                            val pBytes = pJson.toString().toByteArray()
+                            profileConn.setFixedLengthStreamingMode(pBytes.size)
+                            profileConn.outputStream.use { it.write(pBytes) }
+                            profileConn.responseCode
+                            profileConn.disconnect()
+                        } catch (_: Exception) {}
                     }
-                    logsConn.disconnect()
-                } catch (_: Exception) {}
+                }
+                if (isSupabase && path == "/state" && !parsedResult.has("logs") && token.isNotEmpty()) {
+                    try {
+                        val logsConn = URL("$baseUrl/rest/v1/group_logs?select=*&order=created_at.asc").openConnection() as HttpURLConnection
+                        logsConn.requestMethod = "GET"
+                        logsConn.connectTimeout = 10000
+                        logsConn.readTimeout = 15000
+                        logsConn.setRequestProperty("Accept", "application/json")
+                        logsConn.setRequestProperty("apikey", BuildConfig.SUPABASE_KEY)
+                        logsConn.setRequestProperty("Authorization", "Bearer $token")
+                        if (logsConn.responseCode in 200..299) {
+                            val logsText = logsConn.inputStream.bufferedReader().use { it.readText() }.trim()
+                            if (logsText.startsWith("[")) {
+                                parsedResult.put("logs", JSONArray(logsText))
+                            }
+                        }
+                        logsConn.disconnect()
+                    } catch (_: Exception) {}
+                }
+                val savedTaskId = parsedResult.optString("id").ifBlank { pendingTaskIdForAttachment }
+                if (isSupabase && pendingAssignees != null && savedTaskId.isNotBlank()) {
+                    syncTaskAssignees(savedTaskId, pendingAssignees)
+                }
+                if (pendingAttachments.isNotEmpty() && savedTaskId.isNotBlank()) {
+                    val persisted = persistTaskAttachments(savedTaskId, pendingAttachments)
+                    if (isSupabase && token.isNotBlank() && persisted.isNotEmpty()) {
+                        uploadTaskAttachmentsToSupabase(savedTaskId, persisted)
+                    }
+                }
             }
-            val savedTaskId = parsedResult.optString("id").ifBlank { pendingTaskIdForAttachment }
-            if (pendingAttachments.isNotEmpty() && savedTaskId.isNotBlank()) {
-                persistTaskAttachments(savedTaskId, pendingAttachments)
-            }
-            if (isSupabase && pendingAssignees != null && savedTaskId.isNotBlank()) {
-                syncTaskAssignees(savedTaskId, pendingAssignees)
-            }
-            parsedResult
         } catch (error: ApiException) { throw error }
         catch (error: Exception) { throw ApiException(error.message ?: "Tidak dapat menghubungi server. Periksa koneksi dan alamat server, lalu coba lagi.") }
         finally { connection.disconnect() }
+        if (needsRefreshRetry) {
+            return@withContext requestInternal(method, path, body, allowRefreshRetry = false)
+        }
+        return@withContext parsedResult
     }
 
     private fun syncTaskAssignees(taskId: String, assigneeIds: List<String>) {
@@ -1113,6 +1611,7 @@ class StudioRepository(private val context: Context) {
         targetUserIds: List<String>,
         message: String
     ) = withContext(Dispatchers.IO) {
+        ensureValidSupabaseToken()
         val uid = currentUid()
         require(uid.isNotBlank() && taskId.isNotBlank() && groupId.isNotBlank()) { "Data peringatan tidak lengkap." }
         val cleanTargets = targetUserIds.distinct().filter { it.isNotBlank() }
@@ -1179,6 +1678,7 @@ class StudioRepository(private val context: Context) {
         folder: String,
         maxBytes: Long = 25L * 1024 * 1024
     ): JSONObject = withContext(Dispatchers.IO) {
+        ensureValidSupabaseToken()
         val (origName, mime, totalBytes) = validateAnySubmissionFile(context, uri, maxBytes)
         val safeName = origName.replace(Regex("[^A-Za-z0-9._-]"), "_").ifBlank { "file" }
         val cleanFolder = folder.trim('/').replace(Regex("[^A-Za-z0-9_/-]"), "_")
@@ -1383,6 +1883,24 @@ class StudioRepository(private val context: Context) {
 
     suspend fun downloadAttachment(id: String, taskId: String = ""): Pair<File, String> {
         localAttachmentFileById(taskId, id)?.let { return it }
+        if (baseUrl.contains("supabase.co")) {
+            val fromState = state.items("tasks").asSequence()
+                .flatMap { it.items("attachments").asSequence() }
+                .firstOrNull { it.optString("id") == id }
+            val attObj = if (fromState != null && (fromState.optString("url").isNotBlank() || fromState.optString("storage_path").isNotBlank())) {
+                fromState
+            } else {
+                request("GET", "/rest/v1/attachments?id=eq.$id&select=*")
+            }
+            val storagePath = attObj.optString("storage_path")
+            val url = attObj.optString("url").ifBlank {
+                if (storagePath.isNotBlank()) "$baseUrl/storage/v1/object/public/attachments/$storagePath" else ""
+            }
+            val name = attObj.optString("name", "lampiran")
+            val mime = attObj.optString("mime", "")
+            require(url.isNotBlank()) { "Lampiran tidak ditemukan di server." }
+            return downloadRemoteFile(url, name, mime)
+        }
         val result = request("GET", "/attachments/$id")
         return withContext(Dispatchers.IO) {
             val directory = File(context.cacheDir, "attachments").apply { mkdirs() }

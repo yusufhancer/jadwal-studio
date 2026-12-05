@@ -328,7 +328,6 @@ fun RegisterScreen(
     onLookupIdentity: suspend (String) -> SchoolIdentityResult? = { null },
     onNavigateToLogin: () -> Unit
 ) {
-    var selectedRole by remember { mutableStateOf("student") }
     var identityInput by remember { mutableStateOf("") }
     var lookupResult by remember { mutableStateOf<SchoolIdentityResult?>(null) }
     var lookingUp by remember { mutableStateOf(false) }
@@ -350,9 +349,6 @@ fun RegisterScreen(
         delay(280)
         val res = runCatching { onLookupIdentity(cleanDigits) }.getOrNull()
         lookupResult = res
-        if (res != null) {
-            selectedRole = res.role
-        }
         lookingUp = false
     }
 
@@ -395,50 +391,14 @@ fun RegisterScreen(
                 textAlign = TextAlign.Center
             )
 
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(4.dp))
 
-            // Role Selector: Pelajar (NIS) vs Pengajar (NIP)
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(14.dp),
-                color = Color(0xFFEDE8DF)
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    listOf("student" to "Pelajar / Pribadi (NIS)", "teacher" to "Pengajar / Guru (NIP)").forEach { (rVal, rLabel) ->
-                        val active = selectedRole == rVal
-                        Surface(
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(10.dp))
-                                .clickable {
-                                    if (selectedRole != rVal) {
-                                        selectedRole = rVal
-                                        if (lookupResult != null && lookupResult?.role != rVal) {
-                                            identityInput = ""
-                                            lookupResult = null
-                                        }
-                                    }
-                                },
-                            shape = RoundedCornerShape(10.dp),
-                            color = if (active) SageGreen else Color.Transparent
-                        ) {
-                            Text(
-                                text = rLabel,
-                                color = if (active) White else TextDark,
-                                fontSize = 11.5.sp,
-                                fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                                textAlign = TextAlign.Center,
-                                modifier = Modifier.padding(vertical = 9.dp, horizontal = 6.dp)
-                            )
-                        }
-                    }
-                }
-            }
+            Text(
+                text = "Role Pelajar / Pengajar akan terdeteksi otomatis dari NIS atau NIP Anda.",
+                fontSize = 12.sp,
+                color = Color(0xFF5C5648),
+                textAlign = TextAlign.Center
+            )
 
             Spacer(modifier = Modifier.height(10.dp))
 
@@ -446,15 +406,13 @@ fun RegisterScreen(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                val idLabel = if (selectedRole == "teacher") "NIP Guru SMKN 8" else "NIS Siswa SMKN 8"
-                val idPlaceholder = if (selectedRole == "teacher") "Masukkan NIP (tanpa/dengan spasi)" else "Contoh: 11834"
                 OutlinedTextField(
                     value = identityInput,
                     onValueChange = { identityInput = it },
-                    label = { Text(idLabel, fontSize = 12.sp) },
-                    placeholder = { Text(idPlaceholder, color = Color.Gray, fontSize = 13.sp) },
+                    label = { Text("NIS (Siswa) atau NIP (Guru)", fontSize = 12.sp) },
+                    placeholder = { Text("Contoh NIS: 11837 atau NIP guru", color = Color.Gray, fontSize = 13.sp) },
                     singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
                     trailingIcon = {
                         if (lookingUp) {
                             CircularProgressIndicator(
@@ -489,7 +447,19 @@ fun RegisterScreen(
                         color = Color(0xFFE8EFEA),
                         border = BorderStroke(1.dp, Color(0xFFC5D8CD))
                     ) {
-                        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = SageGreen
+                            ) {
+                                Text(
+                                    text = if (res.role == "teacher") "Role Otomatis: Pengajar / Pembimbing" else "Role Otomatis: Pelajar / Pribadi",
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = White,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                )
+                            }
                             Text(
                                 text = res.fullName,
                                 fontSize = 13.5.sp,
@@ -497,11 +467,7 @@ fun RegisterScreen(
                                 color = Color(0xFF1F352E)
                             )
                             Text(
-                                text = if (res.role == "teacher") {
-                                    "Pengajar • ${res.classOrSubject}"
-                                } else {
-                                    "Pelajar • Kelas ${res.classOrSubject}"
-                                },
+                                text = if (res.role == "teacher") res.classOrSubject else "Kelas ${res.classOrSubject}",
                                 fontSize = 12.sp,
                                 color = Color(0xFF4F7366),
                                 fontWeight = FontWeight.SemiBold

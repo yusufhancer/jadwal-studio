@@ -53,6 +53,8 @@ import com.jadwalstudio.app.notifications.AlertSeverity
 import com.jadwalstudio.app.notifications.InAppReminderAlert
 import com.jadwalstudio.app.notifications.ReminderCategory
 import com.jadwalstudio.app.notifications.ReminderPreferences
+import com.jadwalstudio.app.notifications.ReminderScheduler
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -75,6 +77,9 @@ import com.jadwalstudio.app.R
 data class HeaderUser(
     val name: String = "",
     val email: String = "",
+    val role: String = "student",
+    val identityNumber: String = "",
+    val className: String = "",
     val onRefresh: () -> Unit = {},
     val photo: String = "",
     val onPhotoSelected: (android.net.Uri) -> Unit = {},
@@ -168,7 +173,23 @@ fun AppHeader(
             }
 
             if (headerUser.notificationsReady) {
-                Spacer(modifier = Modifier.width(8.dp))
+                Spacer(modifier = Modifier.width(6.dp))
+                Box(
+                    modifier = Modifier
+                        .size(38.dp)
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.14f))
+                        .clickable { headerUser.onRefresh() },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Refresh,
+                        contentDescription = "Sinkronkan Data",
+                        tint = Color.White,
+                        modifier = Modifier.size(19.dp)
+                    )
+                }
+                Spacer(modifier = Modifier.width(6.dp))
                 val alertCount = headerUser.alerts.size
                 val hasCritical = headerUser.alerts.any {
                     it.severity == AlertSeverity.OVERDUE || it.severity == AlertSeverity.URGENT
@@ -323,6 +344,30 @@ fun AppHeader(
                         fontSize = 12.5.sp,
                         color = Color(0xFF6B706B)
                     )
+
+                    val roleLabel = if (headerUser.role == "teacher") "Pengajar / Pembimbing" else "Pelajar / Pribadi"
+                    val idBadge = headerUser.identityNumber.takeIf { it.isNotBlank() }?.let {
+                        "${if (headerUser.role == "teacher") "NIP" else "NIS"} $it"
+                    }
+                    val identitySummary = listOfNotNull(
+                        roleLabel,
+                        headerUser.className.takeIf { it.isNotBlank() },
+                        idBadge
+                    ).joinToString(" • ")
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = Color(0xFFE8EFEA),
+                        border = BorderStroke(1.dp, Color(0xFFC5D8CD))
+                    ) {
+                        Text(
+                            text = identitySummary,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color(0xFF2E4841),
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                        )
+                    }
 
                     Spacer(modifier = Modifier.height(12.dp))
 
@@ -615,7 +660,7 @@ private fun NotificationCenterDialog(
                             }
                             val catIcon = when (alert.category) {
                                 ReminderCategory.WARNING -> Icons.Default.Warning
-                                ReminderCategory.TASK -> Icons.AutoMirrored.Filled.Assignment
+                                ReminderCategory.CLASSROOM, ReminderCategory.TASK -> Icons.AutoMirrored.Filled.Assignment
                                 ReminderCategory.SCHEDULE -> Icons.Default.Schedule
                                 ReminderCategory.EVENT -> Icons.Default.Event
                             }
@@ -733,6 +778,68 @@ private fun NotificationCenterDialog(
                 }
 
                 Spacer(modifier = Modifier.height(14.dp))
+                val notifCtx = LocalContext.current
+                val ignoringBatteryOpt = ReminderScheduler.isIgnoringBatteryOptimizations(notifCtx)
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp),
+                    color = if (ignoringBatteryOpt) Color(0xFFE9F3EC) else Color(0xFFFFF5E5),
+                    border = BorderStroke(
+                        1.dp,
+                        if (ignoringBatteryOpt) Color(0xFFB7D6C1) else Color(0xFFE7C58B)
+                    )
+                ) {
+                    Column(
+                        modifier = Modifier.padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = if (ignoringBatteryOpt) {
+                                "Notifikasi Luar Aplikasi Aktif"
+                            } else {
+                                "Aktifkan Notif Saat Aplikasi Ditutup"
+                            },
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (ignoringBatteryOpt) Color(0xFF28563A) else Color(0xFF92550A)
+                        )
+                        Text(
+                            text = if (ignoringBatteryOpt) {
+                                "Pembatasan baterai dimatikan. Pada HP OPPO/Realme/Xiaomi, pastikan juga \"Izinkan aktivitas latar belakang\" aktif di Info Aplikasi jika sering memakai Tutup Semua."
+                            } else {
+                                "HP OPPO/Realme/Xiaomi sering mematikan notifikasi setelah Tutup Semua di Recent Apps. Izinkan Tanpa Batas Baterai & Aktivitas Latar Belakang."
+                            },
+                            fontSize = 11.sp,
+                            color = Color(0xFF4F5550)
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            if (!ignoringBatteryOpt) {
+                                TextButton(
+                                    onClick = { ReminderScheduler.openBatteryOptimizationPrompt(notifCtx) }
+                                ) {
+                                    Text(
+                                        text = "Izinkan Baterai",
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color(0xFF92550A)
+                                    )
+                                }
+                            }
+                            TextButton(
+                                onClick = { ReminderScheduler.openAppInfoSettings(notifCtx) }
+                            ) {
+                                Text(
+                                    text = "Info Aplikasi (Auto-Start)",
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color(0xFF2E4841)
+                                )
+                            }
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
                 Button(
                     onClick = onSendTestNotification,
                     modifier = Modifier

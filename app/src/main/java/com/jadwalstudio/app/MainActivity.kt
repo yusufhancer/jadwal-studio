@@ -53,6 +53,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ViewModelProvider
 import com.jadwalstudio.app.data.*
+import com.jadwalstudio.app.notifications.BackgroundSyncService
 import com.jadwalstudio.app.notifications.ReminderPlanner
 import com.jadwalstudio.app.notifications.ReminderScheduler
 import com.jadwalstudio.app.notifications.TaskWarningAlert
@@ -326,7 +327,10 @@ fun AppNavigation(
                 attachedSizeBytes = firstAtt?.sizeBytes ?: 0L,
                 attachments = attItems,
                 groupName = gid?.let { groupNameById[it] } ?: "",
-                description = row.optString("description"), notes = row.optString("notes"))
+                description = row.optString("description"),
+                notes = row.optString("notes"),
+                approvalStatus = row.optString("approval_status", "none"),
+                leaderNote = row.optString("leader_note"))
         }
     }
     val rawWarnings = remember(state) { state.items("warnings") }
@@ -472,7 +476,8 @@ fun AppNavigation(
     }
     fun createTaskMulti(title: String, subject: String, deadline: String, urgent: Boolean,
                         attachments: List<TaskAttachmentItem>, description: String, notes: String, inGroup: Boolean,
-                        reminderOffsets: List<Int> = listOf(4320, 1440, 60)) {
+                        reminderOffsets: List<Int> = listOf(4320, 1440, 60),
+                        assigneeIds: List<String> = emptyList()) {
         work {
             require(title.isNotBlank()) { "Judul tugas wajib diisi." }
             if (inGroup) {
@@ -480,13 +485,19 @@ fun AppNavigation(
                 require(activeGroup != null && activeGroup.optString("owner_id") == uid) {
                     "Hanya Ketua Kelompok (Owner) yang dapat menambah tugas kelompok."
                 }
+                if (activeGroup.items("members").isNotEmpty()) {
+                    require(assigneeIds.isNotEmpty()) {
+                        "Ketua wajib memilih minimal 1 anggota untuk ditugaskan."
+                    }
+                }
             }
+            val finalAssignees = if (inGroup) assigneeIds.distinct().ifEmpty { listOf(uid) } else listOf(uid)
             val body = json("title" to title.trim(), "subjectId" to subjectId(subject),
                 "deadline" to TaskDateUtils.normalizeDeadline(deadline), "priority" to urgent,
                 "progress" to 0, "status" to "To Do",
                 "reminderOffsets" to TaskProgressUtils.formatReminderOffsets(reminderOffsets),
                 "description" to description, "notes" to notes, "groupId" to if (inGroup) groupId else null,
-                "assigneeIds" to listOf(uid))
+                "assigneeIds" to finalAssignees)
             if (attachments.isNotEmpty()) {
                 val attArray = org.json.JSONArray()
                 for (att in attachments) {
@@ -575,11 +586,30 @@ fun AppNavigation(
     }
     fun openGroups() { returnFromGroups = screen; screen = Screen.GROUPS }
     fun openAddTask() { returnFromAddTask = screen; screen = Screen.ADD_TASK_CHOICE }
-    fun join(code: String, onJoined: () -> Unit = {}) { mutate("POST", "/groups/join", json("token" to code)) {
-        onJoined(); onInviteConsumed()
-        val gid = it.optString("id")
-        if (gid.isNotBlank()) openGroup(gid)
-    } }
+    fun join(code: String, onJoined: () -> Unit = {}) {
+        val clean = code.trim()
+        val upper = clean.uppercase()
+        if (upper.startsWith("CLS") || upper.contains("/CLASS/")) {
+            work {
+                val res = repository.joinClassroom(clean)
+                onJoined()
+                onInviteConsumed()
+                refreshAfterSave()
+                val cid = res.optString("id")
+                if (cid.isNotBlank()) {
+                    selectedClassroomId = cid
+                    returnFromClassroom = screen
+                    navigateTo(Screen.CLASSROOM_DETAIL)
+                }
+            }
+            return
+        }
+        mutate("POST", "/groups/join", json("token" to code)) {
+            onJoined(); onInviteConsumed()
+            val gid = it.optString("id")
+            if (gid.isNotBlank()) openGroup(gid)
+        }
+    }
 
     LaunchedEffect(pendingRecoveryToken) {
         if (pendingRecoveryToken.isNotBlank()) {
@@ -625,46 +655,13 @@ fun AppNavigation(
 
     fun postUpdateNotification(update: AppUpdate) {
         if (lastNotifiedVersionCode >= update.versionCode) return
-        if (Build.VERSION.SDK_INT >= 33 &&
-            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-        ) {
-            return
-        }
-        runCatching {
-            val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
-            val channelId = "jadwalstudio_updates"
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                val channel = NotificationChannel(
-                    channelId,
-                    "Pembaruan Aplikasi",
-                    NotificationManager.IMPORTANCE_HIGH
-                ).apply {
-                    description = "Notifikasi saat versi baru JadwalStudio tersedia"
-                }
-                nm.createNotificationChannel(channel)
-            }
-            val tapIntent = Intent(context, MainActivity::class.java)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-            val pendingIntent = PendingIntent.getActivity(
-                context,
-                update.versionCode,
-                tapIntent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        if (ReminderScheduler.postUpdateNotification(
+                context = context,
+                versionCode = update.versionCode,
+                versionName = update.versionName,
+                changelog = update.changelog
             )
-            val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                android.app.Notification.Builder(context, channelId)
-            } else {
-                @Suppress("DEPRECATION")
-                android.app.Notification.Builder(context)
-            }
-            val notif = builder
-                .setSmallIcon(R.drawable.logo_header)
-                .setContentTitle("Update JadwalStudio v${update.versionName} tersedia")
-                .setContentText(update.changelog.ifBlank { "Ketuk untuk mengunduh versi terbaru." })
-                .setAutoCancel(true)
-                .setContentIntent(pendingIntent)
-                .build()
-            nm.notify(9100 + update.versionCode, notif)
+        ) {
             lastNotifiedVersionCode = update.versionCode
         }
     }
@@ -681,10 +678,20 @@ fun AppNavigation(
     }
 
     LaunchedEffect(screen) {
-        if ((screen == Screen.HOME || screen == Screen.TEACHER_HOME) && !askedNotificationPermission && Build.VERSION.SDK_INT >= 33) {
-            askedNotificationPermission = true
-            if (ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        if (screen == Screen.HOME || screen == Screen.TEACHER_HOME) {
+            if (!askedNotificationPermission && Build.VERSION.SDK_INT >= 33) {
+                askedNotificationPermission = true
+                if (ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                    notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    return@LaunchedEffect
+                }
+            }
+            if (!ReminderScheduler.isIgnoringBatteryOptimizations(context)) {
+                val prefs = context.getSharedPreferences("studio_session", Context.MODE_PRIVATE)
+                if (!prefs.getBoolean("asked_battery_opt_v127", false)) {
+                    prefs.edit().putBoolean("asked_battery_opt_v127", true).apply()
+                    ReminderScheduler.openBatteryOptimizationPrompt(context)
+                }
             }
         }
     }
@@ -776,19 +783,39 @@ fun AppNavigation(
         }
     }
 
+    var isAppForeground by remember { mutableStateOf(true) }
     val activityLifecycle = (context as? LifecycleOwner)?.lifecycle
     DisposableEffect(activityLifecycle) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) {
-                reminderClockTick++
-                if (pendingInstallApkPath.isNotBlank() &&
-                    (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || context.packageManager.canRequestPackageInstalls())
-                ) {
-                    val file = java.io.File(pendingInstallApkPath)
-                    pendingInstallApkPath = ""
-                    launchApkInstaller(file)
+            when (event) {
+                Lifecycle.Event.ON_START -> {
+                    isAppForeground = true
+                    BackgroundSyncService.appInForeground = true
                 }
-                scope.launch { runUpdateCheck(force = false) }
+                Lifecycle.Event.ON_STOP -> {
+                    isAppForeground = false
+                    BackgroundSyncService.appInForeground = false
+                }
+                Lifecycle.Event.ON_RESUME -> {
+                    isAppForeground = true
+                    BackgroundSyncService.appInForeground = true
+                    reminderClockTick++
+                    if (repository.signedIn) {
+                        BackgroundSyncService.start(context)
+                    }
+                    if (pendingInstallApkPath.isNotBlank() &&
+                        (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || context.packageManager.canRequestPackageInstalls())
+                    ) {
+                        val file = java.io.File(pendingInstallApkPath)
+                        pendingInstallApkPath = ""
+                        launchApkInstaller(file)
+                    }
+                    scope.launch {
+                        runUpdateCheck(force = false)
+                        if (repository.signedIn) repository.refreshQuietly()
+                    }
+                }
+                else -> Unit
             }
         }
         activityLifecycle?.addObserver(observer)
@@ -815,11 +842,25 @@ fun AppNavigation(
                 }
             } catch (error: Exception) {
                 if (error is kotlinx.coroutines.CancellationException) throw error
-                message = error.message
-                if (!repository.signedIn) screen = Screen.LOGIN
+                if (error is ApiException && error.code == 401) {
+                    message = "Sesi Anda telah berakhir. Silakan masuk kembali."
+                    screen = Screen.LOGIN
+                } else {
+                    message = error.message
+                    if (!repository.signedIn) screen = Screen.LOGIN
+                }
             }
         } else {
             autoSyncedScheduleOnce = false
+        }
+    }
+    LaunchedEffect(repository.signedIn, isAppForeground) {
+        if (!repository.signedIn || !isAppForeground) return@LaunchedEffect
+        while (repository.signedIn && isAppForeground) {
+            kotlinx.coroutines.delay(3500L)
+            if (!busy && repository.signedIn && isAppForeground) {
+                repository.refreshQuietly()
+            }
         }
     }
     LaunchedEffect(isTeacher, screen) {
@@ -829,21 +870,23 @@ fun AppNavigation(
             screen = Screen.HOME
         }
     }
-    LaunchedEffect(repository.signedIn, warningAlerts, uid) {
-        if (!repository.signedIn || uid.isBlank()) return@LaunchedEffect
-        warningAlerts
-            .filter { it.targetUserId == uid && it.readAt.isBlank() && !repository.hasNotifiedWarning(it.id) }
-            .forEach { w ->
-                ReminderScheduler.postWarningNotification(
-                    context = context,
-                    warningId = w.id,
-                    taskTitle = w.taskTitle,
-                    senderName = w.senderName,
-                    message = w.message,
-                    taskId = w.taskId
-                )
-                repository.markWarningNotified(w.id)
+    LaunchedEffect(repository.signedIn, state, uid) {
+        if (repository.signedIn && uid.isNotBlank()) {
+            repository.notifyIncomingAlerts()
+        }
+    }
+    LaunchedEffect(repository.signedIn, isTeacher) {
+        if (repository.signedIn) {
+            BackgroundSyncService.start(context)
+            if (!isTeacher) {
+                ReminderScheduler.scheduleBackgroundSync(context)
+            } else {
+                ReminderScheduler.cancelBackgroundSync(context)
             }
+        } else {
+            BackgroundSyncService.stop(context)
+            ReminderScheduler.cancelBackgroundSync(context)
+        }
     }
     LaunchedEffect(repository.signedIn, tasks, classroomNotificationTasks, schedules, calendarEvents.toList(), reminderPrefs) {
         if (repository.signedIn) {
@@ -891,6 +934,9 @@ fun AppNavigation(
     CompositionLocalProvider(LocalHeaderUser provides HeaderUser(
         name = user.optString("name", ""),
         email = user.optString("email", ""),
+        role = userRole,
+        identityNumber = user.optString("identity_number", ""),
+        className = user.optString("class_name", ""),
         onRefresh = { work { repository.refresh() } },
         photo = user.optString("photo"),
         onPhotoSelected = { uri -> work { repository.updatePhoto(uri); refreshAfterSave() } },
@@ -953,6 +999,17 @@ fun AppNavigation(
                     activeTabScreen = screen
                     if (screen !in mountedTabs) mountedTabs = mountedTabs + screen
                 }
+                LaunchedEffect(repository.signedIn, screen, activeTabScreen) {
+                    if (repository.signedIn && screen in setOf(
+                            Screen.HOME, Screen.TASKS, Screen.GROUPS, Screen.GROUP_DETAIL,
+                            Screen.TEACHER_HOME, Screen.TEACHER_CLASSES,
+                            Screen.CLASSROOM_DETAIL, Screen.CLASSROOM_TASK_DETAIL,
+                            Screen.SCHEDULE, Screen.TEACHER_SCHEDULE
+                        )
+                    ) {
+                        repository.refreshQuietly()
+                    }
+                }
                 LaunchedEffect(repository.signedIn) {
                     if (repository.signedIn && mountedTabs.size < 3) {
                         kotlinx.coroutines.delay(180L)
@@ -966,8 +1023,50 @@ fun AppNavigation(
                 SideEffect { navigatingBack = false }
                 if (subjects.isEmpty() && activeStage in listOf(Screen.ADD_TASK_INDIVIDUAL, Screen.ADD_TASK_GROUP, Screen.ADD_SCHEDULE)) {
                     StudioPage("Tambahkan Mata Pelajaran", { back() }) {
-                        Text("Buat mata pelajaran terlebih dahulu agar tugas dan jadwal terhubung dengan pelajaran yang benar.")
-                        Button(onClick = { navigateTo(Screen.TASKS) }, modifier = Modifier.fillMaxWidth()) { Text("Tambahkan Mata Pelajaran") }
+                        if (isTeacher) {
+                            var newTeacherSubject by rememberSaveable { mutableStateOf("") }
+                            Text("Tambahkan mata pelajaran atau sinkronkan jadwal mengajar SMKN 8 terlebih dahulu agar jadwal terhubung dengan mata pelajaran yang benar.")
+                            Button(
+                                onClick = {
+                                    work {
+                                        val count = repository.syncSchoolSchedule()
+                                        refreshAfterSave()
+                                        message = if (count > 0) {
+                                            "Berhasil sinkron $count jadwal mengajar SMKN 8!"
+                                        } else {
+                                            "Data jadwal otomatis belum tersedia untuk NIP Anda. Tambahkan mata pelajaran secara manual di bawah."
+                                        }
+                                    }
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text("Sinkron Jadwal SMKN 8")
+                            }
+                            OutlinedTextField(
+                                value = newTeacherSubject,
+                                onValueChange = { newTeacherSubject = it },
+                                label = { Text("Nama Mata Pelajaran") },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            OutlinedButton(
+                                onClick = {
+                                    val trimmed = newTeacherSubject.trim()
+                                    work {
+                                        repository.request("POST", "/subjects", json("name" to trimmed))
+                                        newTeacherSubject = ""
+                                        refreshAfterSave()
+                                    }
+                                },
+                                enabled = newTeacherSubject.isNotBlank(),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text("Simpan Mata Pelajaran")
+                            }
+                        } else {
+                            Text("Buat mata pelajaran terlebih dahulu agar tugas dan jadwal terhubung dengan pelajaran yang benar.")
+                            Button(onClick = { navigateTo(Screen.TASKS) }, modifier = Modifier.fillMaxWidth()) { Text("Tambahkan Mata Pelajaran") }
+                        }
                     }
                 } else when (activeStage) {
                     Screen.SPLASH -> SplashScreen {
@@ -1090,14 +1189,29 @@ fun AppNavigation(
                                     ) {
                                         when (tabScreen) {
                                             Screen.HOME -> DashboardScreen(
-                                                tasks = tasks,
+                                                tasks = tasks + classroomNotificationTasks,
                                                 schedules = schedules,
                                                 groups = groupPairs,
                                                 onNavigateToTasks = { navigateTo(Screen.TASKS) },
                                                 onNavigateToSchedule = { navigateTo(Screen.SCHEDULE) },
                                                 onAddNewTask = { openAddTask() },
                                                 onNavigateToGroupDetail = { id -> if (id.isNotBlank()) openGroup(id) else openGroups() },
-                                                onOpenTask = { taskId = it; returnFromTask = Screen.HOME; navigateTo(Screen.TASK_EDIT) },
+                                                onOpenTask = { id ->
+                                                    if (id.startsWith("cls_")) {
+                                                        val ctId = id.removePrefix("cls_")
+                                                        val ownerClass = classrooms.firstOrNull { c -> c.tasks.any { it.id == ctId } }
+                                                        if (ownerClass != null) {
+                                                            selectedClassroomId = ownerClass.id
+                                                            selectedClassroomTaskId = ctId
+                                                            returnFromClassroom = Screen.HOME
+                                                            navigateTo(Screen.CLASSROOM_TASK_DETAIL)
+                                                        }
+                                                    } else {
+                                                        taskId = id
+                                                        returnFromTask = Screen.HOME
+                                                        navigateTo(Screen.TASK_EDIT)
+                                                    }
+                                                },
                                                 onLogout = { logout() },
                                                 showBottomBar = false
                                             )
@@ -1126,6 +1240,12 @@ fun AppNavigation(
                                                     selectedClassroomId = cid
                                                     returnFromClassroom = Screen.TASKS
                                                     navigateTo(Screen.CLASSROOM_DETAIL)
+                                                },
+                                                onOpenClassroomTask = { cid, ctId ->
+                                                    selectedClassroomId = cid
+                                                    selectedClassroomTaskId = ctId
+                                                    returnFromClassroom = Screen.TASKS
+                                                    navigateTo(Screen.CLASSROOM_TASK_DETAIL)
                                                 },
                                                 onJoinClassroomWithCode = { code, onJoined ->
                                                     work {
@@ -1178,7 +1298,17 @@ fun AppNavigation(
                         onNavigateToAddTask = { openAddTask() },
                         onNavigateToDashboard = { navigateTo(Screen.HOME) },
                         onNavigateToSchedule = { navigateTo(Screen.SCHEDULE) },
-                        onToggleTaskComplete = { id -> mutate("PUT", "/tasks/$id", json("status" to if (tasks.first { it.id == id }.completed) "To Do" else "Done")) },
+                        onToggleTaskComplete = { id ->
+                            val wasDone = tasks.firstOrNull { it.id == id }?.completed == true
+                            mutate(
+                                "PUT",
+                                "/tasks/$id",
+                                json(
+                                    "status" to if (wasDone) "To Do" else "Done",
+                                    "progress" to if (wasDone) 0 else 100
+                                )
+                            )
+                        },
                         onDeleteTask = { mutate("DELETE", "/tasks/$it") },
                         onOpenTask = { taskId = it; returnFromTask = Screen.TASK_DETAIL; navigateTo(Screen.TASK_EDIT) },
                         onDownloadAttachment = { t -> openSubjectTaskAttachment(t) },
@@ -1233,6 +1363,21 @@ fun AppNavigation(
                                         message = "Peringatan berhasil dikirim ke anggota."
                                     }
                                 } else null,
+                                onReviewGroupTask = if (taskGroup != null) { action, note ->
+                                    work {
+                                        val body = json("action" to action).apply {
+                                            if (note != null) put("leaderNote", note)
+                                        }
+                                        repository.request("POST", "/tasks/$taskId/review", body)
+                                        refreshAfterSave()
+                                        message = when (action.lowercase()) {
+                                            "accept" -> "Tugas berhasil di-Approve (Diterima)."
+                                            "deny" -> "Tugas ditolak (Deny) dan progres turun ke 0%."
+                                            "cancel" -> "Status diterima dibatalkan dan kembali ke Pending."
+                                            else -> "Note Ketua berhasil disimpan."
+                                        }
+                                    }
+                                } else null,
                                 onSave = { body, uri, name -> work {
                                     if (uri != null) body.put("attachment", repository.attachment(uri, name))
                                     repository.request("PUT", "/tasks/$taskId", body)
@@ -1259,6 +1404,14 @@ fun AppNavigation(
                                 onDeleteLocalAttachment = { attId ->
                                     repository.removeLocalAttachment(taskId, attId)
                                     attRevision++
+                                },
+                                onDeleteServerAttachment = { attId, storagePath ->
+                                    work {
+                                        repository.deleteServerAttachment(attId, storagePath)
+                                        repository.removeLocalAttachment(taskId, attId)
+                                        attRevision++
+                                        refreshAfterSave()
+                                    }
                                 },
                                 historyEntries = historyEntries,
                                 onAddHistory = { histTitle, histDate ->
@@ -1331,10 +1484,20 @@ fun AppNavigation(
                         onSaveWithOptions = { a, b, c, d, atts, g, h, offs -> createTaskMulti(a, b, c, d, atts, g, h, false, offs) }
                     )
                     Screen.ADD_TASK_GROUP -> if (group?.optString("owner_id") == uid) {
+                        val ownerId = group.optString("owner_id")
+                        val groupMemberPairs = group.items("members").map { m ->
+                            val mid = m.optString("id")
+                            val rawName = m.optString("name", "Anggota")
+                            val label = if (mid == ownerId) "$rawName (Ketua)" else rawName
+                            mid to label
+                        }
                         AddGroupTaskScreen(
                             onNavigateBack = { back() },
                             availableSubjects = subjectNames,
-                            onNavigateToNextWithOptions = { a, b, c, d, atts, g, h, offs -> createTaskMulti(a, b, c, d, atts, g, h, true, offs) }
+                            groupMembers = groupMemberPairs,
+                            onNavigateToNextWithAssignees = { a, b, c, d, atts, g, h, offs, selectedAssignees ->
+                                createTaskMulti(a, b, c, d, atts, g, h, true, offs, selectedAssignees)
+                            }
                         )
                     } else {
                         StudioPage("Tambah Tugas Kelompok", { back() }) {
@@ -1384,7 +1547,9 @@ fun AppNavigation(
                                 status = statusText,
                                 progress = row.optInt("progress", if (row.optString("status") == "Done") 100 else 0).coerceIn(0, 100),
                                 members = memberInitials.take(3),
-                                extraMembersCount = (memberInitials.size - 3).coerceAtLeast(0)
+                                extraMembersCount = (memberInitials.size - 3).coerceAtLeast(0),
+                                approvalStatus = row.optString("approval_status", "none"),
+                                leaderNote = row.optString("leader_note")
                             )
                         }
                         AllGroupTasksScreen(
@@ -1398,8 +1563,8 @@ fun AppNavigation(
                     }
                     Screen.GROUP_MEMBERS -> if (group != null) ConnectedMembersScreen(
                         group = group, userId = uid, onBack = { back() },
-                        onInvite = { screen = Screen.GROUP_INVITE },
-                        onTransferOwnership = { screen = Screen.TRANSFER_OWNERSHIP },
+                        onInvite = { navigateTo(Screen.GROUP_INVITE) },
+                        onTransferOwnership = { navigateTo(Screen.TRANSFER_OWNERSHIP) },
                         onRemove = { mutate("DELETE", "/groups/$groupId/members/$it") }
                     ) else StudioPage("Anggota Kelompok", { back() }) { Text("Kelompok tidak tersedia atau akses telah dicabut.") }
                     Screen.GROUP_INVITE -> if (group?.optString("owner_id") == uid) {
@@ -1621,7 +1786,8 @@ fun AppNavigation(
                                         back()
                                     }
                                 },
-                                onShowMessage = { msg -> message = msg }
+                                onShowMessage = { msg -> message = msg },
+                                onRefresh = { work { repository.refresh() } }
                             )
                         }
                     }
@@ -1677,7 +1843,17 @@ fun AppNavigation(
                                 },
                                 onOpenRemoteFile = { url, fname, mime -> openClassroomRemoteFile(url, fname, mime) },
                                 onSubmitStudentWork = { sName, sNotes, fileUri, isEdit ->
-                                    val uploaded = repository.uploadClassroomFile(fileUri, "submissions/${activeTask.id}/$uid")
+                                    val uploaded = if (fileUri != null) {
+                                        repository.uploadClassroomFile(fileUri, "submissions/${activeTask.id}/$uid")
+                                    } else {
+                                        val existing = requireNotNull(activeTask.mySubmission) { "Pilih file tugas untuk diunggah." }
+                                        json(
+                                            "name" to existing.fileName,
+                                            "url" to existing.fileUrl,
+                                            "mime" to existing.fileMime,
+                                            "size" to existing.fileSizeBytes
+                                        )
+                                    }
                                     repository.submitClassroomTask(
                                         classroomTaskId = activeTask.id,
                                         submissionName = sName,

@@ -37,6 +37,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -46,6 +47,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -78,6 +80,12 @@ fun TransferOwnershipScreen(
     var selectedMemberId by remember { mutableStateOf(eligibleMembers.firstOrNull()?.userId.orEmpty()) }
     var showConfirmTransferDialog by remember { mutableStateOf(false) }
     var showConfirmDeleteGroupDialog by remember { mutableStateOf(false) }
+
+    LaunchedEffect(eligibleMembers) {
+        if (eligibleMembers.none { it.userId == selectedMemberId }) {
+            selectedMemberId = eligibleMembers.firstOrNull()?.userId.orEmpty()
+        }
+    }
 
     val selectedMember = eligibleMembers.firstOrNull { it.userId == selectedMemberId }
 
@@ -320,7 +328,9 @@ fun TransferOwnershipScreen(
                         color = Color.White,
                         fontSize = 14.5.sp,
                         fontWeight = FontWeight.Bold,
-                        letterSpacing = 0.5.sp
+                        letterSpacing = 0.5.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }

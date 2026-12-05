@@ -51,6 +51,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -1344,9 +1345,11 @@ fun AddIndividualTaskScreen(
 fun AddGroupTaskScreen(
     onNavigateBack: () -> Unit = {},
     availableSubjects: List<String> = defaultSubjectsList,
+    groupMembers: List<Pair<String, String>> = emptyList(),
     onNavigateToNext: (title: String, subject: String, deadline: String, isUrgent: Boolean, imageUri: String?, imageName: String?, description: String, notes: String) -> Unit = { _, _, _, _, _, _, _, _ -> },
     onNavigateToNextWithAttachments: ((title: String, subject: String, deadline: String, isUrgent: Boolean, attachments: List<TaskAttachmentItem>, description: String, notes: String) -> Unit)? = null,
-    onNavigateToNextWithOptions: ((title: String, subject: String, deadline: String, isUrgent: Boolean, attachments: List<TaskAttachmentItem>, description: String, notes: String, reminderOffsets: List<Int>) -> Unit)? = null
+    onNavigateToNextWithOptions: ((title: String, subject: String, deadline: String, isUrgent: Boolean, attachments: List<TaskAttachmentItem>, description: String, notes: String, reminderOffsets: List<Int>) -> Unit)? = null,
+    onNavigateToNextWithAssignees: ((title: String, subject: String, deadline: String, isUrgent: Boolean, attachments: List<TaskAttachmentItem>, description: String, notes: String, reminderOffsets: List<Int>, assigneeIds: List<String>) -> Unit)? = null
 ) {
     var title by rememberSaveable { mutableStateOf("") }
     var description by rememberSaveable { mutableStateOf("") }
@@ -1356,6 +1359,9 @@ fun AddGroupTaskScreen(
         mutableStateOf(com.jadwalstudio.app.utils.TaskDateUtils.combineDateAndTime("3 hari", "23:59"))
     }
     var reminderOffsets by rememberSaveable { mutableStateOf(listOf(4320, 1440, 60)) }
+    var selectedAssigneeIds by rememberSaveable {
+        mutableStateOf(if (groupMembers.size == 1) listOf(groupMembers.first().first) else emptyList())
+    }
     var isUrgent by rememberSaveable { mutableStateOf(false) }
     var difficulty by rememberSaveable { mutableStateOf("Sedang") }
     var showInCalendar by rememberSaveable { mutableStateOf(false) }
@@ -1634,18 +1640,92 @@ fun AddGroupTaskScreen(
                     )
                 }
 
+                // Wajib pilih minimal 1 anggota yang ditugaskan
+                if (groupMembers.isNotEmpty()) {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(14.dp),
+                        color = Color.White,
+                        border = BorderStroke(
+                            1.dp,
+                            if (selectedAssigneeIds.isEmpty()) Color(0xFFD9534F) else Color(0xFFE5E0D3)
+                        )
+                    ) {
+                        Column(modifier = Modifier.padding(14.dp)) {
+                            Text(
+                                text = "Ditugaskan Kepada (Wajib pilih minimal 1)",
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFF2D312E)
+                            )
+                            Text(
+                                text = "Hanya anggota yang dipilih yang bisa mengubah progres bar & mengunggah dokumentasi.",
+                                fontSize = 11.sp,
+                                color = Color(0xFF7A8680)
+                            )
+                            Spacer(modifier = Modifier.height(6.dp))
+                            groupMembers.forEach { (mid, mName) ->
+                                val checked = mid in selectedAssigneeIds
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .clickable {
+                                            selectedAssigneeIds = if (checked) {
+                                                selectedAssigneeIds - mid
+                                            } else {
+                                                selectedAssigneeIds + mid
+                                            }
+                                        }
+                                        .padding(vertical = 2.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Checkbox(
+                                        checked = checked,
+                                        onCheckedChange = { isChecked ->
+                                            selectedAssigneeIds = if (isChecked) {
+                                                selectedAssigneeIds + mid
+                                            } else {
+                                                selectedAssigneeIds - mid
+                                            }
+                                        }
+                                    )
+                                    Text(
+                                        text = mName,
+                                        fontSize = 13.sp,
+                                        color = Color(0xFF2D312E),
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                }
+                            }
+                            if (selectedAssigneeIds.isEmpty()) {
+                                Text(
+                                    text = "Pilih minimal 1 anggota sebelum menyimpan tugas.",
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = Color(0xFFD9534F)
+                                )
+                            }
+                        }
+                    }
+                }
+
                 Spacer(modifier = Modifier.height(10.dp))
 
                 // Button: Selanjutnya (mengarah ke Buat Kelompok)
+                val assigneesReady = groupMembers.isEmpty() || selectedAssigneeIds.isNotEmpty()
                 Button(
                     onClick = {
                         when {
+                            onNavigateToNextWithAssignees != null -> onNavigateToNextWithAssignees(
+                                title, subject, deadline, isUrgent, attachedFiles, description, notes, reminderOffsets, selectedAssigneeIds
+                            )
                             onNavigateToNextWithOptions != null -> onNavigateToNextWithOptions(title, subject, deadline, isUrgent, attachedFiles, description, notes, reminderOffsets)
                             onNavigateToNextWithAttachments != null -> onNavigateToNextWithAttachments(title, subject, deadline, isUrgent, attachedFiles, description, notes)
                             else -> onNavigateToNext(title, subject, deadline, isUrgent, attachedFiles.firstOrNull()?.uri, attachedFiles.firstOrNull()?.name, description, notes)
                         }
                     },
-                    enabled = !checkingAttachment,
+                    enabled = !checkingAttachment && assigneesReady,
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = 52.dp),
@@ -1653,7 +1733,7 @@ fun AddGroupTaskScreen(
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF4F7366))
                 ) {
                     Text(
-                        text = "Selanjutnya",
+                        text = "Simpan Tugas Kelompok",
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color.White

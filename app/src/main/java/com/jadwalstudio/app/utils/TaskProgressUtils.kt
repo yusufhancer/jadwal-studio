@@ -17,6 +17,20 @@ object TaskProgressUtils {
         else -> "In Progress"
     }
 
+    fun approvalLabel(approvalStatus: String): String = when (approvalStatus.lowercase()) {
+        "pending" -> "Pending"
+        "approved" -> "Diterima"
+        "rejected" -> "Ditolak"
+        else -> ""
+    }
+
+    fun groupTaskBadgeLabel(progress: Int, approvalStatus: String): String = when (approvalStatus.lowercase()) {
+        "approved" -> "Diterima"
+        "pending" -> "Pending"
+        "rejected" -> if (clampProgress(progress) == 0) "Belum dikerjakan • Ditolak" else statusLabelForProgress(progress)
+        else -> statusLabelForProgress(progress)
+    }
+
     fun parseReminderOffsets(raw: String?): List<Int> {
         if (raw.isNullOrBlank()) return listOf(4320, 1440, 60)
         val parsed = raw.split(",")

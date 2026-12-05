@@ -35,6 +35,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.jadwalstudio.app.utils.TaskProgressUtils
@@ -49,7 +50,7 @@ fun ReminderPickerField(
 ) {
     var showCustomDialog by remember { mutableStateOf(false) }
     var customAmount by remember { mutableStateOf("2") }
-    var customUnitDays by remember { mutableStateOf(false) } // false = Jam, true = Hari
+    var customUnit by remember { mutableStateOf("Jam") } // "Hari", "Jam", "Menit"
 
     val allChips = remember(selectedOffsetsMinutes) {
         (TaskProgressUtils.PRESET_REMINDER_MINUTES + selectedOffsetsMinutes)
@@ -170,22 +171,23 @@ fun ReminderPickerField(
                         modifier = Modifier.fillMaxWidth()
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf(false to "Jam", true to "Hari").forEach { (isDay, label) ->
-                            val selected = customUnitDays == isDay
+                        listOf("Hari", "Jam", "Menit").forEach { unit ->
+                            val selected = customUnit == unit
                             Surface(
                                 shape = RoundedCornerShape(10.dp),
                                 color = if (selected) Color(0xFF4F7366) else Color(0xFFEFECE5),
                                 modifier = Modifier
                                     .weight(1f)
                                     .clip(RoundedCornerShape(10.dp))
-                                    .clickable { customUnitDays = isDay }
+                                    .clickable { customUnit = unit }
                             ) {
                                 Text(
-                                    text = "$label Sebelum",
+                                    text = unit,
                                     color = if (selected) Color.White else Color(0xFF4C4637),
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 12.5.sp,
-                                    modifier = Modifier.padding(vertical = 10.dp, horizontal = 12.dp)
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp, horizontal = 8.dp)
                                 )
                             }
                         }
@@ -195,8 +197,16 @@ fun ReminderPickerField(
             confirmButton = {
                 TextButton(
                     onClick = {
-                        val qty = customAmount.toIntOrNull()?.coerceIn(1, 365) ?: 1
-                        val mins = qty * if (customUnitDays) 24 * 60 else 60
+                        val qty = when (customUnit) {
+                            "Hari" -> customAmount.toIntOrNull()?.coerceIn(1, 365) ?: 1
+                            "Jam" -> customAmount.toIntOrNull()?.coerceIn(1, 720) ?: 1
+                            else -> customAmount.toIntOrNull()?.coerceIn(1, 999) ?: 5
+                        }
+                        val mins = when (customUnit) {
+                            "Hari" -> qty * 24 * 60
+                            "Jam" -> qty * 60
+                            else -> qty
+                        }
                         onOffsetsChange((selectedOffsetsMinutes + mins).distinct().sortedDescending())
                         showCustomDialog = false
                     }
