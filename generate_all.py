@@ -318,187 +318,245 @@ def build_flowchart_manual():
 
 
 # ==============================================================================
-# 2. FLOWCHART SISTEM — GAYA KLASIK HITAM PUTIH (ZERO OVERLAP & ZERO PIERCING)
+# 2. FLOWCHART SISTEM — DIPISAH PER ROLE: KIRI MURID, KANAN GURU (ZERO OVERLAP)
 # ==============================================================================
 def build_flowchart_sistem():
-    W, H = 1600, 2000
+    W, H = 1940, 2350
     t = DiagramTracker("Flowchart_Sistem")
     parts = [
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}">',
         fc_defs(),
         f'<rect width="{W}" height="{H}" fill="#FFFFFF"/>',
-        # Container Kiri & Kanan (klasik outline abu-abu tipis)
-        '<rect x="35" y="30" width="800" height="1935" rx="6" class="fc-group"/>',
-        '<text x="315" y="58" class="fc-group-title">auth, guru (kelas) &amp; individu</text>',
-        '<rect x="865" y="30" width="700" height="1935" rx="6" class="fc-group"/>',
-        '<text x="1080" y="58" class="fc-group-title">kelompok, progres &amp; review ketua</text>',
+        # Container Kiri: MURID (Jadwal, Tugas & Kelas, Kelompok)
+        '<rect x="35" y="30" width="1260" height="2290" rx="6" class="fc-group"/>',
+        '<text x="485" y="58" class="fc-group-title">murid (jadwal, tugas kelas &amp; kelompok)</text>',
+        # Container Kanan: GURU (Jadwal Mengajar, Ruang Kelas & Tugas Murid)
+        '<rect x="1325" y="30" width="585" height="2290" rx="6" class="fc-group"/>',
+        '<text x="1495" y="58" class="fc-group-title">guru (mengajar, kelas &amp; tugas)</text>',
     ]
 
-    # ---- PANEL KIRI: AUTH, GURU (KELAS) & SISWA (INDIVIDU) ----
-    ax = 290
+    # ==========================================================================
+    # PANEL KIRI: MURID (SISWA)
+    # ==========================================================================
+    ax = 490
     t.term(ax, 105, 130, 46, "mulai")
     t.path(f"M {ax} 128 L {ax} 158")
-    t.rect(ax, 186, 220, 56, ["buka aplikasi jadwalstudio", "+ cek auto update OTA"])
+    t.rect(ax, 186, 230, 56, ["buka aplikasi jadwalstudio", "+ cek auto update OTA"])
     t.path(f"M {ax} 214 L {ax} 246")
-    t.diamond(ax, 298, 160, 104, ["sesi token", "valid / login", "atau register?"])
+    t.diamond(ax, 298, 164, 104, ["sesi token", "valid / login", "atau register?"])
 
-    # Register (kiri) & Login (tengah) — beri jarak horizontal bersih
-    t.path(f"M {ax - 80} 298 L 125 298 L 125 424", "register", 125, 355)
-    t.io(125, 460, 114, 72, ["input nama,", "NIS/NIP,", "email & pass"], skew=10)
+    # Register & Login Murid
+    t.path(f"M {ax - 82} 298 L 320 298 L 320 424", "register", 320, 355)
+    t.io(320, 460, 118, 72, ["input nama,", "NIS, email", "& password"], skew=10)
 
     t.path(f"M {ax} 350 L {ax} 424", "login", ax, 382)
-    t.io(ax, 460, 124, 72, ["input NIS/NIP", "atau email", "& password"], skew=10)
+    t.io(ax, 460, 126, 72, ["input NIS", "atau email", "& password"], skew=10)
 
-    # Gabung ke validasi auth
-    t.path(f"M 125 496 L 125 535 L {ax} 535 L {ax} 565")
+    t.path(f"M 320 496 L 320 535 L {ax} 535 L {ax} 565")
     t.path(f"M {ax} 496 L {ax} 565", arrow=False)
 
-    t.rect(ax, 598, 230, 66, ["validasi auth + deteksi role", "otomatis (school_directory)", "& sinkron jadwal SMKN 8"])
+    t.rect(ax, 598, 240, 66, ["validasi akun & deteksi NIS", "murid (school_directory)", "+ sinkron jadwal SMKN 8"])
 
-    # Validasi berhasil? di kanan (485, 460)
-    t.diamond(485, 460, 134, 96, ["validasi", "berhasil?"])
-    t.path(f"M {ax + 115} 598 L 485 598 L 485 508")
+    # Validasi berhasil?
+    t.diamond(690, 460, 134, 96, ["validasi", "berhasil?"])
+    t.path(f"M {ax + 120} 598 L 690 598 L 690 508")
 
-    # TIDAK -> tampil pesan error di atas (510, 305) -> loop balik via celah kanan x=395 ke input!
-    t.path("M 485 412 L 485 336", "tidak", 485, 372)
-    t.rect(510, 305, 150, 62, ["tampil pesan error", "(NIS/NIP/sandi salah)"])
-    t.path(f"M 435 305 L 395 305 L 395 395 L {ax + 62} 424", arrow=False)
-    # Orthogonal clean retry into top-right of input NIS/NIP (avoiding slant corner):
-    t.paths.pop()
-    t.svg.pop()
-    t.path("M 435 305 L 395 305 L 395 395 L 315 395 L 315 424")
+    # TIDAK -> error -> loop balik ke input login tanpa menembus kotak
+    t.path("M 690 412 L 690 336", "tidak", 690, 372)
+    t.rect(710, 305, 150, 62, ["tampil pesan error", "(NIS / sandi salah)"])
+    t.path("M 635 305 L 600 305 L 600 395 L 515 395 L 515 424")
 
-    # YA -> keluar kanan (552, 460) -> turun di lane x=620 ke BackgroundSyncService
-    t.path("M 552 460 L 620 460 L 620 710", "ya", 586, 460)
-    t.rect(620, 745, 225, 70, ["panggil get_app_state() &", "aktifkan BackgroundSyncService", "(getar brutal + alarm eksak)"])
-    t.path("M 620 780 L 620 824")
-    t.diamond(620, 875, 150, 102, ["cek role:", "guru atau", "siswa?"])
+    # YA -> Dashboard Murid + BackgroundSyncService
+    t.path("M 757 460 L 860 460 L 860 676", "ya", 808, 460)
+    t.rect(860, 712, 250, 72, ["buka dashboard murid (progres %,", "status, overdue) & aktifkan", "BackgroundSyncService (getar brutal)"])
 
-    # ---- SUB-CABANG GURU (gx = 145) ----
-    gx = 145
-    t.path(f"M 545 875 L {gx} 875 L {gx} 966", "guru (teacher)", 340, 875)
-    t.rect(gx, 998, 200, 64, ["dashboard guru: kelola mapel,", "jadwal & buat kelas (kode CLS)"])
-    t.path(f"M {gx} 1030 L {gx} 1072")
-    t.io(gx, 1110, 188, 74, ["input tugas kelas:", "judul, deadline, reminder", "& lampiran materi"], skew=10)
-    t.path(f"M {gx} 1147 L {gx} 1188")
-    t.rect(gx, 1222, 200, 66, ["simpan classroom_tasks &", "kirim notif tugas baru ke", "perangkat semua murid kelas"])
-    t.path(f"M {gx} 1255 L {gx} 1300")
-    t.rect(gx, 1334, 200, 66, ["pantau pengumpulan murid", "& buka file submission via", "FileProvider (classroom_downloads)"])
+    # Arahkan ke Pilihan Menu Murid (cx = 495)
+    mx = 495
+    t.path(f"M 860 748 L 860 792 L {mx} 792 L {mx} 825")
+    t.diamond(mx, 880, 190, 110, ["pilih menu murid:", "jadwal, tugas/kelas", "atau kelompok?"])
 
-    # ---- SUB-CABANG SISWA (sx = 620) ----
-    sx = 620
-    t.path(f"M {sx} 926 L {sx} 969", "siswa (student)", sx, 946)
-    t.rect(sx, 1002, 240, 66, ["dashboard siswa: progres %,", "nama tugas, status, tugas kelas", "& indikator overdue"])
-    t.path(f"M {sx} 1035 L {sx} 1075")
-    t.diamond(sx, 1126, 154, 102, ["pilih fitur:", "jadwal atau", "tugas / kelas?"])
+    # ---- CABANG MURID 1 (KIRI, jx = 215): JADWAL PELAJARAN ----
+    jx = 215
+    t.path(f"M {mx - 95} 880 L {jx} 880 L {jx} 975", "jadwal", 305, 880)
+    t.io(jx, 1008, 164, 66, ["input mapel,", "hari, jam mulai", "& jam selesai"], skew=10)
+    t.path(f"M {jx} 1041 L {jx} 1084")
+    t.diamond(jx, 1132, 136, 96, ["validasi", "bentrok jam?"])
 
-    # Kiri Siswa: Jadwal + Validasi Bentrok (jx = 445)
-    jx = 445
-    t.path(f"M {sx - 77} 1126 L {jx} 1126 L {jx} 1213", "jadwal", 495, 1126)
-    t.io(jx, 1246, 164, 66, ["input mapel,", "hari, jam mulai", "& jam selesai"], skew=10)
-    t.path(f"M {jx} 1279 L {jx} 1322")
-    t.diamond(jx, 1370, 136, 96, ["validasi", "bentrok jam?"])
+    # Bentrok -> error di (125, 1244) -> loop koridor luar x=50 ke tepi kiri input mapel
+    t.path(f"M {jx - 68} 1132 L 125 1132 L 125 1215", "bentrok", 125, 1172)
+    t.rect(125, 1244, 122, 58, ["tampil pesan error", "& tolak simpan"])
+    t.path("M 64 1244 L 50 1244 L 50 1008 L 133 1008")
 
-    # Bentrok -> kotak error di (345, 1480) -> loop balik lewat koridor x=266 ke sisi kiri input mapel!
-    t.path(f"M {jx - 68} 1370 L 345 1370 L 345 1451", "bentrok", 345, 1408)
-    t.rect(345, 1480, 126, 58, ["tampil pesan error", "& tolak simpan"])
-    t.path("M 282 1480 L 266 1480 L 266 1246 L 363 1246")
+    # Aman -> jadwal tersimpan
+    t.path(f"M {jx} 1180 L {jx} 1330", "aman", jx, 1265)
+    t.rect(jx, 1362, 195, 64, ["jadwal tersimpan + pengingat", "15 menit sebelum mulai"])
 
-    # Aman -> straight down (tidak menyentuh garis bentrok!)
-    t.path(f"M {jx} 1418 L {jx} 1568", "aman", jx, 1502)
-    t.rect(jx, 1600, 185, 64, ["jadwal tersimpan + pengingat", "15 menit sebelum mulai"])
+    # ---- CABANG MURID 2 (TENGAH, tx = 495): TUGAS INDIVIDU & KELAS GURU ----
+    tx = 495
+    t.path(f"M {mx} 935 L {tx} 975", "tugas / kelas", tx, 954)
+    t.rect(tx, 1008, 206, 66, ["gabung kode CLS / tambah tugas", "& pilih pengingat kustom", "(minggu / hari / jam / menit)"])
+    t.path(f"M {tx} 1041 L {tx} 1085")
+    t.rect(tx, 1118, 206, 66, ["kumpulkan / edit tugas kelas", "(bisa edit catatan tanpa wajib", "upload ulang file)"])
+    t.path(f"M {tx} 1151 L {tx} 1196")
+    t.rect(tx, 1228, 206, 64, ["terima notif luar aplikasi +", "getar brutal saat deadline /", "guru merilis tugas kelas baru"])
 
-    # Kanan Siswa: Tugas Individu / Kelas (tx = 735)
-    tx = 735
-    t.path(f"M {sx + 77} 1126 L {tx} 1126 L {tx} 1213", "tugas / kelas", 735, 1165)
-    t.rect(tx, 1246, 186, 66, ["join kode CLS / tambah tugas", "& pilih pengingat kustom", "(minggu / hari / jam / menit)"])
-    t.path(f"M {tx} 1279 L {tx} 1321")
-    t.rect(tx, 1354, 186, 66, ["kumpulkan / edit tugas kelas", "(bisa edit catatan tanpa wajib", "upload ulang file)"])
-    t.path(f"M {tx} 1387 L {tx} 1435")
-    t.rect(tx, 1468, 186, 64, ["terima notif luar aplikasi +", "getar brutal saat deadline /", "guru merilis tugas kelas baru"])
-
-    # Gabung Kiri ke Selesai
-    t.path(f"M {gx} 1367 L {gx} 1815 L {jx} 1815", arrow=False)
-    t.path(f"M {jx} 1632 L {jx} 1815", arrow=False)
-    t.path(f"M {tx} 1500 L {tx} 1815 L {jx} 1815", arrow=False)
-    t.path(f"M {jx} 1815 L {jx} 1854")
-    t.term(jx, 1882, 135, 46, "selesai")
-
-    # ---- PANEL KANAN: KELOMPOK, PROGRES SLIDER & REVIEW KETUA ----
-    kx = 1160
-    t.term(kx, 105, 130, 46, "mulai")
-    t.path(f"M {kx} 128 L {kx} 158")
-    t.rect(kx, 186, 210, 56, ["buka menu kelompok belajar"])
-    t.path(f"M {kx} 214 L {kx} 248")
-    t.diamond(kx, 296, 156, 96, ["buat grup atau", "gabung link?"])
+    # ---- CABANG MURID 3 (KANAN, kx = 890): KELOMPOK BELAJAR ----
+    kx = 890
+    t.path(f"M {mx + 95} 880 L {kx} 880 L {kx} 935", "kelompok", 740, 880)
+    t.diamond(kx, 980, 152, 90, ["buat grup atau", "gabung link?"])
 
     # Gabung (Member) vs Buat (Owner)
-    t.path(f"M {kx - 78} 296 L 1010 296 L 1010 375", "gabung (member)", 1010, 330)
-    t.rect(1010, 408, 185, 62, ["klik link / kode undangan", "dan masuk sebagai member"])
+    t.path(f"M {kx - 76} 980 L 755 980 L 755 1046", "gabung (member)", 755, 1012)
+    t.rect(755, 1076, 175, 58, ["klik link / kode undangan", "dan masuk sebagai member"])
 
-    t.path(f"M {kx + 78} 296 L 1340 296 L 1340 375", "buat (owner)", 1340, 330)
-    t.io(1340, 408, 196, 64, ["input nama kelompok,", "deskripsi & generate", "jadwalstudio://join/..."], skew=12)
+    t.path(f"M {kx + 76} 980 L 1065 980 L 1065 1046", "buat (owner)", 1065, 1012)
+    t.io(1065, 1076, 192, 60, ["input nama kelompok,", "deskripsi & generate", "jadwalstudio://join/..."], skew=10)
 
-    # Merge ke kelola anggota
-    t.path(f"M 1010 439 L 1010 478 L {kx} 478", arrow=False)
-    t.path(f"M 1340 440 L 1340 478 L {kx} 478", arrow=False)
-    t.path(f"M {kx} 478 L {kx} 508")
+    t.path(f"M 755 1105 L 755 1134 L {kx} 1134", arrow=False)
+    t.path(f"M 1065 1106 L 1065 1134 L {kx} 1134", arrow=False)
+    t.path(f"M {kx} 1134 L {kx} 1152")
 
-    t.rect(kx, 540, 290, 62, ["kelola anggota (opsi transfer owner", "ke anggota lain via RPC atomik)"])
-    t.path(f"M {kx} 571 L {kx} 605")
+    t.rect(kx, 1180, 276, 56, ["kelola anggota (opsi transfer owner", "ke anggota lain via RPC atomik)"])
+    t.path(f"M {kx} 1208 L {kx} 1234")
 
-    t.io(kx, 642, 275, 72, ["ketua buat tugas kelompok &", "WAJIB pilih minimal 1 assignee", "(ketua bisa pilih diri sendiri)"], skew=12)
-    t.path(f"M {kx} 678 L {kx} 714")
+    t.io(kx, 1268, 266, 68, ["ketua buat tugas kelompok &", "WAJIB pilih minimal 1 assignee", "(ketua bisa pilih diri sendiri)"], skew=10)
+    t.path(f"M {kx} 1302 L {kx} 1321")
 
-    t.diamond(kx, 766, 175, 102, ["pengguna termasuk", "daftar yang", "ditugaskan?"])
+    t.diamond(kx, 1372, 200, 102, ["pengguna termasuk", "daftar yang", "ditugaskan?"])
 
-    # Bukan assignee -> view only / warn / Note Ketua
-    t.path(f"M {kx + 87.5} 766 L 1415 766 L 1415 841", "tidak", 1335, 766)
-    t.rect(1415, 880, 206, 78, ["mode lihat saja (view-only);", "khusus ketua bisa kirim Warn", "& edit/simpan Note Ketua"])
+    # Bukan assignee -> View-only / Warn / Note Ketua
+    t.path(f"M {kx + 100} 1372 L 1122 1372 L 1122 1424", "tidak", 1055, 1372)
+    t.rect(1122, 1462, 198, 74, ["mode lihat saja (view-only);", "khusus ketua bisa kirim Warn", "& edit/simpan Note Ketua"])
 
-    # Ya assignee -> geser slider & upload doc
-    t.path(f"M {kx} 817 L {kx} 857", "ya", kx, 835)
-    t.rect(kx, 896, 250, 78, ["geser slider progres 0–100%", "(0%: Belum dikerjakan, 1–99%:", "In Progress, 100%: Selesai)", "+ upload dokumentasi bukti"])
-    t.path(f"M {kx} 935 L {kx} 976")
+    # Ya assignee -> Slider 0-100% + upload bukti (berikan celah cukup untuk label "ya")
+    t.path(f"M {kx} 1423 L {kx} 1458", "ya", kx, 1438)
+    t.rect(kx, 1492, 224, 68, ["geser slider progres 0–100%", "(0% Belum, 1–99% In Progress,", "100% Selesai) + upload bukti"])
+    t.path(f"M {kx} 1526 L {kx} 1560")
 
-    t.diamond(kx, 1024, 170, 96, ["tekan simpan", "di progres", "100%?"])
+    t.diamond(kx, 1604, 162, 88, ["tekan simpan", "di progres", "100%?"])
 
-    # Belum (0–99%) -> koridor KIRI TERLUAR x=880 turun langsung ke sisi kiri catat notulensi!
-    t.path(f"M {kx - 85} 1024 L 975 1024 L 975 1108", "belum (0–99%)", 975, 1062)
-    t.rect(975, 1142, 156, 68, ["progres % tersimpan,", "terlihat di tugas", "& dashboard"])
-    t.path("M 897 1142 L 882 1142 L 882 1756 L 1010 1756")
+    # Belum (0–99%) -> koridor KIRI TERLUAR x=635 ke log rapat
+    t.path(f"M {kx - 81} 1604 L 725 1604 L 725 1656", "belum (0–99%)", 725, 1628)
+    t.rect(725, 1688, 150, 62, ["progres % tersimpan,", "terlihat di tugas", "& dashboard"])
 
     # 100% -> Pending + Notif Ketua
-    t.path(f"M {kx + 85} 1024 L 1360 1024 L 1360 1107", "ya (100%)", 1300, 1024)
-    t.rect(1360, 1142, 235, 70, ["status tugas menjadi Pending", "+ kirim notifikasi getar brutal", "ke HP ketua kelompok"])
-    t.path("M 1360 1177 L 1360 1231")
+    t.path(f"M {kx + 81} 1604 L 1088 1604 L 1088 1656", "ya (100%)", 1028, 1604)
+    t.rect(1088, 1690, 224, 68, ["status tugas menjadi Pending", "+ kirim notifikasi getar brutal", "ke HP ketua kelompok"])
+    t.path("M 1088 1724 L 1088 1762")
 
-    # Ketua review
-    t.rect(1360, 1268, 240, 74, ["ketua buka review tugas, cek", "dokumentasi, & isi Note Ketua", "(anggota hanya bisa melihat)"])
-    t.path("M 1360 1305 L 1360 1349")
+    # Ketua Review
+    t.rect(1088, 1796, 228, 68, ["ketua buka review tugas, cek", "dokumentasi, & isi Note Ketua", "(anggota hanya bisa melihat)"])
+    t.path("M 1088 1830 L 1088 1864")
 
-    t.diamond(1360, 1400, 160, 102, ["keputusan", "review ketua:", "accept / deny?"])
+    t.diamond(1088, 1910, 152, 92, ["keputusan", "review ketua:", "accept / deny?"])
 
     # ACCEPT -> Diterima + tombol Batal
-    ax2 = 1140
-    t.path(f"M 1280 1400 L {ax2} 1400 L {ax2} 1481", "accept", 1210, 1400)
-    t.rect(ax2, 1518, 220, 74, ["status Diterima + notif ke", "anggota penyelesai tugas", "(ketua punya tombol Batal)"])
-    t.path(f"M {ax2} 1555 L {ax2} 1596")
-    t.diamond(ax2, 1640, 140, 88, ["ketua tekan", "tombol batal?"])
+    ax2 = 880
+    t.path(f"M 1012 1910 L {ax2} 1910 L {ax2} 1966", "accept", 948, 1910)
+    t.rect(ax2, 2000, 212, 68, ["status Diterima + notif ke", "anggota penyelesai tugas", "(ketua punya tombol Batal)"])
+    t.path(f"M {ax2} 2034 L {ax2} 2064")
+    t.diamond(ax2, 2106, 136, 84, ["ketua tekan", "tombol batal?"])
 
-    # BATAL -> koridor DALAM x=965 (bebas dari x=882 milik 0–99%!) naik kembali ke Review Ketua
-    t.path(f"M {ax2 - 70} 1640 L 965 1640 L 965 1268 L 1240 1268", "ya -> pending", 965, 1455)
+    # BATAL -> koridor DALAM x=718 (aman terpisah dari x=635) naik kembali ke Review Ketua
+    t.path(f"M {ax2 - 68} 2106 L 718 2106 L 718 1796 L 974 1796", "ya -> pending", 718, 1950)
 
-    # DENY -> Progres 0% + loop balik lewat koridor KANAN TERLUAR x=1538 & celah y=955 ke bawah Slider!
-    t.path("M 1360 1451 L 1360 1519", "deny", 1360, 1482)
-    t.rect(1360, 1555, 240, 72, ["status Ditolak, progres turun", "ke 0% + simpan Note Ketua", "+ notif perbaikan ke anggota"])
-    t.path("M 1480 1555 L 1538 1555 L 1538 955 L 1230 955 L 1230 935", "revisi 0%", 1538, 1260)
+    # DENY -> Progres 0% -> loop lewat koridor KANAN TERLUAR x=1252 & celah y=1542 ke bawah Slider!
+    t.path("M 1088 1956 L 1088 2004", "deny", 1088, 1978)
+    t.rect(1088, 2038, 228, 68, ["status Ditolak, progres turun", "ke 0% + simpan Note Ketua", "+ notif perbaikan ke anggota"])
+    t.path("M 1202 2038 L 1252 2038 L 1252 1542 L 945 1542 L 945 1526", "revisi 0%", 1252, 1785)
 
-    # Catat Log Rapat -> Selesai
-    t.path(f"M {ax2} 1684 L {ax2} 1721", "tidak", ax2, 1702)
-    t.rect(ax2, 1756, 260, 70, ["catat notulensi rapat (group_logs)", "& auto-generate event kalender", "jika next_meeting_date terisi"])
-    t.path(f"M {ax2} 1791 L {ax2} 1854")
-    t.term(ax2, 1882, 135, 46, "selesai")
+    # Catat Log Rapat (gunakan "tidak" dari tombol batal)
+    t.path("M 650 1688 L 635 1688 L 635 2208 L 765 2208")
+    t.path(f"M {ax2} 2148 L {ax2} 2176", "tidak", ax2, 2161)
+    t.rect(ax2, 2208, 230, 64, ["catat notulensi rapat (group_logs)", "& auto-generate event kalender"])
+
+    # Gabung 3 Cabang Murid -> Selesai Murid
+    t.path(f"M {jx} 1394 L {jx} 2258 L 540 2258", arrow=False)
+    t.path(f"M {tx} 1260 L {tx} 2258 L 540 2258", arrow=False)
+    t.path(f"M {ax2} 2240 L {ax2} 2258 L 540 2258", arrow=False)
+    t.path("M 540 2258 L 540 2274")
+    t.term(540, 2296, 130, 42, "selesai")
+
+    # ==========================================================================
+    # PANEL KANAN: GURU (PENGAJAR)
+    # ==========================================================================
+    gx = 1525
+    t.term(gx, 105, 130, 46, "mulai")
+    t.path(f"M {gx} 128 L {gx} 158")
+    t.rect(gx, 186, 230, 56, ["buka aplikasi jadwalstudio", "+ cek auto update OTA"])
+    t.path(f"M {gx} 214 L {gx} 246")
+    t.diamond(gx, 298, 164, 104, ["sesi token", "valid / login", "atau register?"])
+
+    # Register & Login Guru
+    t.path(f"M {gx - 82} 298 L 1385 298 L 1385 424", "register", 1385, 355)
+    t.io(1385, 460, 114, 72, ["input nama,", "NIP, email", "& password"], skew=10)
+
+    t.path(f"M {gx} 350 L {gx} 424", "login", gx, 382)
+    t.io(gx, 460, 124, 72, ["input NIP", "atau email", "& password"], skew=10)
+
+    t.path(f"M 1385 496 L 1385 535 L {gx} 535 L {gx} 565")
+    t.path(f"M {gx} 496 L {gx} 565", arrow=False)
+
+    t.rect(gx, 598, 240, 66, ["validasi akun & deteksi NIP", "guru (school_directory)", "+ sinkron jadwal ajar SMKN 8"])
+
+    # Validasi berhasil?
+    t.diamond(1715, 460, 130, 96, ["validasi", "berhasil?"])
+    t.path(f"M {gx + 120} 598 L 1715 598 L 1715 508")
+
+    # TIDAK -> error -> loop balik ke input login tanpa menembus kotak
+    t.path("M 1715 412 L 1715 336", "tidak", 1715, 372)
+    t.rect(1725, 305, 146, 62, ["tampil pesan error", "(NIP / sandi salah)"])
+    t.path("M 1652 305 L 1630 305 L 1630 395 L 1550 395 L 1550 424")
+
+    # YA -> Dashboard Guru + BackgroundSyncService
+    dgx = 1605
+    t.path("M 1780 460 L 1840 460 L 1840 712 L 1730 712", "ya", 1810, 460)
+    t.rect(dgx, 712, 250, 72, ["buka dashboard guru (daftar kelas,", "ringkasan pengumpulan) & aktifkan", "BackgroundSyncService"])
+    t.path(f"M {dgx} 748 L {dgx} 825")
+    t.diamond(dgx, 880, 170, 110, ["pilih fitur guru:", "jadwal ajar atau", "ruang kelas?"])
+
+    # ---- CABANG GURU 1 (KIRI, gjx = 1470): JADWAL MENGAJAR ----
+    gjx = 1470
+    t.path(f"M {dgx - 85} 880 L {gjx} 880 L {gjx} 975", "jadwal ajar", gjx, 926)
+    t.io(gjx, 1008, 174, 66, ["kelola mapel &", "input jam mulai /", "jam selesai ajar"], skew=10)
+    t.path(f"M {gjx} 1041 L {gjx} 1084")
+    t.diamond(gjx, 1132, 138, 96, ["validasi", "bentrok jam?"])
+
+    # Bentrok -> kotak error di 1382, loop luar x=1320 ke tepi kiri input (1383)
+    t.path(f"M {gjx - 69} 1132 L 1382 1132 L 1382 1215", "bentrok", 1382, 1172)
+    t.rect(1382, 1244, 104, 58, ["pesan error", "& tolak"])
+    t.path("M 1330 1244 L 1320 1244 L 1320 1008 L 1383 1008")
+
+    # Aman
+    t.path(f"M {gjx} 1180 L {gjx} 1330", "aman", gjx, 1265)
+    t.rect(gjx, 1362, 185, 64, ["jadwal mengajar tersimpan", "+ pengingat sebelum kelas"])
+
+    # ---- CABANG GURU 2 (KANAN, gcx = 1750): RUANG KELAS & TUGAS MURID ----
+    gcx = 1750
+    t.path(f"M {dgx + 85} 880 L {gcx} 880 L {gcx} 975", "ruang kelas", gcx, 926)
+    t.rect(gcx, 1008, 220, 64, ["buat ruang kelas baru &", "bagikan kode undangan CLS"])
+    t.path(f"M {gcx} 1040 L {gcx} 1084")
+    t.rect(gcx, 1118, 220, 64, ["lihat daftar murid bergabung", "& pilih menu tambah tugas kelas"])
+    t.path(f"M {gcx} 1150 L {gcx} 1192")
+    t.io(gcx, 1230, 206, 74, ["input judul tugas kelas,", "deadline, reminder &", "lampiran materi guru"], skew=10)
+    t.path(f"M {gcx} 1267 L {gcx} 1310")
+    t.rect(gcx, 1346, 226, 70, ["simpan classroom_tasks &", "kirim notif getar brutal ke", "perangkat semua murid kelas"])
+    t.path(f"M {gcx} 1381 L {gcx} 1424")
+    t.rect(gcx, 1458, 220, 64, ["pantau status pengumpulan", "murid pada detail kelas"])
+    t.path(f"M {gcx} 1490 L {gcx} 1525")
+    t.diamond(gcx, 1574, 156, 98, ["ada murid yang", "sudah kumpul", "tugas?"])
+
+    # Belum ada -> langsung turun ke merge
+    t.path(f"M {gcx - 78} 1574 L 1605 1574 L 1605 2258", "belum", 1605, 1650, arrow=False)
+    # Ada -> unduh & buka file submission via FileProvider
+    t.path(f"M {gcx} 1623 L {gcx} 1672", "ya", gcx, 1646)
+    t.rect(gcx, 1708, 224, 70, ["unduh & buka file submission", "murid via FileProvider", "(classroom_downloads)"])
+
+    # Gabung Cabang Guru -> Selesai Guru
+    t.path(f"M {gjx} 1394 L {gjx} 2258 L {dgx} 2258", arrow=False)
+    t.path(f"M {gcx} 1743 L {gcx} 2258 L {dgx} 2258", arrow=False)
+    t.path(f"M {dgx} 2258 L {dgx} 2274")
+    t.term(dgx, 2296, 130, 42, "selesai")
 
     t.verify()
     parts.extend(t.svg)
