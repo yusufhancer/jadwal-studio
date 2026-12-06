@@ -312,7 +312,7 @@ def build_flowchart_manual():
     dl_png = os.path.join(DOWNLOADS_DIR, "Flowchart_Manual_HD.png")
     with open(svg_path, "w", encoding="utf-8") as f:
         f.write("\n".join(parts))
-    render_svg(svg_path, png_path, density=180)
+    render_svg(svg_path, png_path, density=360)
     with open(png_path, "rb") as rf, open(dl_png, "wb") as wf:
         wf.write(rf.read())
 
@@ -567,7 +567,7 @@ def build_flowchart_sistem():
     dl_png = os.path.join(DOWNLOADS_DIR, "Flowchart_Sistem_HD.png")
     with open(svg_path, "w", encoding="utf-8") as f:
         f.write("\n".join(parts))
-    render_svg(svg_path, png_path, density=160)
+    render_svg(svg_path, png_path, density=260)
     with open(png_path, "rb") as rf, open(dl_png, "wb") as wf:
         wf.write(rf.read())
 
@@ -919,7 +919,7 @@ def build_cdm_v128():
     dl_png = os.path.join(DOWNLOADS_DIR, "CDM_JadwalStudio_v1.2.8.png")
     dl_pdf = os.path.join(DOWNLOADS_DIR, "CDM_JadwalStudio_v1.2.8.pdf")
     dl_hd = os.path.join(DOWNLOADS_DIR, "CDM_JadwalStudio_HD.png")
-    render_svg(repo_svg, repo_png, dl_pdf, density=140)
+    render_svg(repo_svg, repo_png, dl_pdf, density=240)
 
     for src, dst in [(repo_svg, dl_svg), (repo_png, dl_png), (repo_png, dl_hd)]:
         if os.path.exists(src):
