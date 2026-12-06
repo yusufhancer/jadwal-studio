@@ -1,5 +1,6 @@
 import html
 import os
+import re
 import subprocess
 
 os.makedirs("docs_bab3", exist_ok=True)
@@ -31,6 +32,131 @@ def render_svg(svg_path, png_path, pdf_path=None, density=180):
         print(f"PDF {pdf_path}: exit={res_pdf.returncode}")
 
 
+def parse_ortho_segments(d):
+    tokens = re.findall(r"[ML]|-?\d+(?:\.\d+)?", d)
+    pts = []
+    i = 0
+    while i < len(tokens):
+        if tokens[i] in ("M", "L"):
+            i += 1
+        x = float(tokens[i])
+        y = float(tokens[i + 1])
+        pts.append((x, y))
+        i += 2
+    segs = []
+    for a, b in zip(pts, pts[1:]):
+        segs.append((a[0], a[1], b[0], b[1]))
+    return pts, segs
+
+
+def point_in_poly(x, y, poly):
+    inside = False
+    n = len(poly)
+    for i in range(n):
+        x1, y1 = poly[i]
+        x2, y2 = poly[(i + 1) % n]
+        if (y1 > y) != (y2 > y):
+            x_int = (x2 - x1) * (y - y1) / (y2 - y1) + x1
+            if x < x_int:
+                inside = not inside
+    return inside
+
+
+def poly_bbox(poly):
+    xs = [p[0] for p in poly]
+    ys = [p[1] for p in poly]
+    return (min(xs), min(ys), max(xs), max(ys))
+
+
+def seg_pierces_poly(seg, poly):
+    x1, y1, x2, y2 = seg
+    # Sample interior points (strictly excluding start/end endpoints that touch outer border)
+    steps = 60
+    for k in range(1, steps):
+        t = k / steps
+        px = x1 + (x2 - x1) * t
+        py = y1 + (y2 - y1) * t
+        if point_in_poly(px, py, poly):
+            return True
+    return False
+
+
+def segs_cross(s1, s2):
+    x1, y1, x2, y2 = s1
+    x3, y3, x4, y4 = s2
+    h1 = abs(y1 - y2) < 1e-6
+    v1 = abs(x1 - x2) < 1e-6
+    h2 = abs(y3 - y4) < 1e-6
+    v2 = abs(x3 - x4) < 1e-6
+    if h1 and v2:
+        hx0, hx1 = min(x1, x2), max(x1, x2)
+        vy0, vy1 = min(y3, y4), max(y3, y4)
+        return (hx0 + 1 < x3 < hx1 - 1) and (vy0 + 1 < y1 < vy1 - 1)
+    if v1 and h2:
+        vx0, vy0, vy1 = x1, min(y1, y2), max(y1, y2)
+        hx0, hx1 = min(x3, x4), max(x3, x4)
+        return (hx0 + 1 < vx0 < hx1 - 1) and (vy0 + 1 < y3 < vy1 - 1)
+    return False
+
+
+def rect_overlaps_poly(rect, poly):
+    rx0, ry0, rx1, ry1 = rect
+    rpoly = [(rx0, ry0), (rx1, ry0), (rx1, ry1), (rx0, ry1)]
+    for x, y in rpoly:
+        if point_in_poly(x, y, poly):
+            return True
+    for x, y in poly:
+        if rx0 < x < rx1 and ry0 < y < ry1:
+            return True
+    # Check center & edge midpoints of rect against poly
+    for x, y in [((rx0 + rx1) / 2, ry0), ((rx0 + rx1) / 2, ry1), (rx0, (ry0 + ry1) / 2), (rx1, (ry0 + ry1) / 2)]:
+        if point_in_poly(x, y, poly):
+            return True
+    return False
+
+
+def verify_diagram_geometry(name, shape_polys, paths, label_boxes=None):
+    all_segs = []
+    for p_idx, d in enumerate(paths):
+        _, segs = parse_ortho_segments(d)
+        for s_idx, seg in enumerate(segs):
+            all_segs.append((p_idx, s_idx, seg))
+            for s_name, poly in shape_polys:
+                if seg_pierces_poly(seg, poly):
+                    raise AssertionError(
+                        f"[{name}] Path #{p_idx} seg {seg} pierces inside shape '{s_name}'"
+                    )
+
+    for i in range(len(all_segs)):
+        p1, _, s1 = all_segs[i]
+        for j in range(i + 1, len(all_segs)):
+            p2, _, s2 = all_segs[j]
+            if p1 == p2:
+                continue
+            if segs_cross(s1, s2):
+                raise AssertionError(
+                    f"[{name}] Crossing between path #{p1} {s1} and path #{p2} {s2}"
+                )
+
+    if label_boxes:
+        for idx, (lbl, lrect) in enumerate(label_boxes):
+            for s_name, poly in shape_polys:
+                if rect_overlaps_poly(lrect, poly):
+                    raise AssertionError(
+                        f"[{name}] Label '{lbl}' {lrect} overlaps shape '{s_name}'"
+                    )
+            for j in range(idx + 1, len(label_boxes)):
+                lbl2, lrect2 = label_boxes[j]
+                if (
+                    max(lrect[0], lrect2[0]) < min(lrect[2], lrect2[2]) - 1
+                    and max(lrect[1], lrect2[1]) < min(lrect[3], lrect2[3]) - 1
+                ):
+                    raise AssertionError(
+                        f"[{name}] Label '{lbl}' overlaps label '{lbl2}'"
+                    )
+    print(f"Geometry OK [{name}]: {len(shape_polys)} shapes, {len(paths)} paths, 0 collisions!")
+
+
 # ==============================================================================
 # HELPER SHAPES UNTUK FLOWCHART KLASIK HITAM-PUTIH (FIGJAM / CLASSIC STYLE)
 # ==============================================================================
@@ -59,42 +185,65 @@ def fc_text_lines(cx, cy, lines, cls="fc-txt", line_h=15):
     return "\n  ".join(out)
 
 
-def fc_rect(cx, cy, w, h, lines):
-    x, y = cx - w / 2, cy - h / 2
-    return f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="4" class="fc-box"/>\n  {fc_text_lines(cx, cy, lines)}'
+class DiagramTracker:
+    def __init__(self, name):
+        self.name = name
+        self.shapes = []
+        self.paths = []
+        self.labels = []
+        self.svg = []
 
+    def rect(self, cx, cy, w, h, lines):
+        x, y = cx - w / 2, cy - h / 2
+        self.shapes.append((lines[0], [(x, y), (x + w, y), (x + w, y + h), (x, y + h)]))
+        self.svg.append(
+            f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="4" class="fc-box"/>\n  {fc_text_lines(cx, cy, lines)}'
+        )
 
-def fc_term(cx, cy, w, h, label):
-    x, y = cx - w / 2, cy - h / 2
-    return f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="{h/2}" class="fc-term"/>\n  <text x="{cx}" y="{cy + 4}" class="fc-txt">{html.escape(label)}</text>'
+    def term(self, cx, cy, w, h, label):
+        x, y = cx - w / 2, cy - h / 2
+        self.shapes.append((label, [(x, y), (x + w, y), (x + w, y + h), (x, y + h)]))
+        self.svg.append(
+            f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="{h/2}" class="fc-term"/>\n  <text x="{cx}" y="{cy + 4}" class="fc-txt">{html.escape(label)}</text>'
+        )
 
+    def io(self, cx, cy, w, h, lines, skew=14):
+        x0, y0 = cx - w / 2, cy - h / 2
+        x1, y1 = cx + w / 2, cy + h / 2
+        poly = [(x0 + skew, y0), (x1 + skew, y0), (x1 - skew, y1), (x0 - skew, y1)]
+        pts = " ".join(f"{px},{py}" for px, py in poly)
+        self.shapes.append((lines[0], poly))
+        self.svg.append(f'<polygon points="{pts}" class="fc-box"/>\n  {fc_text_lines(cx, cy, lines)}')
 
-def fc_io(cx, cy, w, h, lines, skew=18):
-    x0, y0 = cx - w / 2, cy - h / 2
-    x1, y1 = cx + w / 2, cy + h / 2
-    pts = f"{x0 + skew},{y0} {x1 + skew},{y0} {x1 - skew},{y1} {x0 - skew},{y1}"
-    return f'<polygon points="{pts}" class="fc-box"/>\n  {fc_text_lines(cx, cy, lines)}'
+    def diamond(self, cx, cy, w, h, lines):
+        poly = [(cx, cy - h / 2), (cx + w / 2, cy), (cx, cy + h / 2), (cx - w / 2, cy)]
+        pts = " ".join(f"{px},{py}" for px, py in poly)
+        self.shapes.append((lines[0], poly))
+        self.svg.append(
+            f'<polygon points="{pts}" class="fc-box"/>\n  {fc_text_lines(cx, cy, lines, line_h=14)}'
+        )
 
+    def path(self, d, label=None, lx=0, ly=0, arrow=True):
+        self.paths.append(d)
+        mk = ' marker-end="url(#fc-arrow)"' if arrow else ""
+        s = f'<path d="{d}" class="fc-line"{mk}/>'
+        if label:
+            tw = len(label) * 6.3 + 10
+            self.labels.append((label, (lx - tw / 2, ly - 9, lx + tw / 2, ly + 7)))
+            s += f'\n  <rect x="{lx - tw/2}" y="{ly - 9}" width="{tw}" height="16" fill="#FFFFFF"/>'
+            s += f'\n  <text x="{lx}" y="{ly + 3}" class="fc-lbl">{html.escape(label)}</text>'
+        self.svg.append(s)
 
-def fc_diamond(cx, cy, w, h, lines):
-    pts = f"{cx},{cy - h/2} {cx + w/2},{cy} {cx},{cy + h/2} {cx - w/2},{cy}"
-    return f'<polygon points="{pts}" class="fc-box"/>\n  {fc_text_lines(cx, cy, lines, line_h=14)}'
-
-
-def fc_path(d, label=None, lx=0, ly=0):
-    s = f'<path d="{d}" class="fc-line" marker-end="url(#fc-arrow)"/>'
-    if label:
-        tw = len(label) * 6.5 + 10
-        s += f'\n  <rect x="{lx - tw/2}" y="{ly - 9}" width="{tw}" height="16" fill="#FFFFFF"/>'
-        s += f'\n  <text x="{lx}" y="{ly + 3}" class="fc-lbl">{html.escape(label)}</text>'
-    return s
+    def verify(self):
+        verify_diagram_geometry(self.name, self.shapes, self.paths, self.labels)
 
 
 # ==============================================================================
 # 1. FLOWCHART MANUAL — GAYA KLASIK HITAM PUTIH (TANPA MULAI & SELESAI)
 # ==============================================================================
 def build_flowchart_manual():
-    W, H = 700, 1340
+    W, H = 700, 1350
+    t = DiagramTracker("Flowchart_Manual")
     parts = [
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}">',
         fc_defs(),
@@ -102,260 +251,274 @@ def build_flowchart_manual():
     ]
 
     cx = 350
-    # Tanpa MULAI! Langsung masuk ke aktivitas awal manual
-    parts.append(fc_rect(cx, 65, 280, 62, ["guru menyampaikan jadwal,", "materi & tugas baru di kelas / chat"]))
-    parts.append(fc_path(f"M {cx} 96 L {cx} 138"))
+    # Tanpa MULAI! Langsung aktivitas guru menyampaikan jadwal & tugas
+    t.rect(cx, 65, 280, 62, ["guru menyampaikan jadwal,", "materi & tugas baru di kelas / chat"])
+    t.path(f"M {cx} 96 L {cx} 138")
 
-    parts.append(fc_io(cx, 178, 250, 78, ["siswa mencatat jadwal", "& tugas secara manual", "di buku / catatan hp"]))
-    parts.append(fc_path(f"M {cx} 217 L {cx} 262"))
+    t.io(cx, 178, 250, 78, ["siswa mencatat jadwal", "& tugas secara manual", "di buku / catatan hp"], skew=18)
+    t.path(f"M {cx} 217 L {cx} 262")
 
-    parts.append(fc_diamond(cx, 322, 180, 118, ["jenis tugas:", "individu / kelas", "atau kelompok?"]))
+    t.diamond(cx, 322, 180, 118, ["jenis tugas:", "individu / kelas", "atau kelompok?"])
 
     # Cabang Kiri: Individu / Kelas
-    lx = 170
-    parts.append(fc_path(f"M {cx - 90} 322 L {lx} 322 L {lx} 422", "individu / kelas", 215, 322))
-    parts.append(fc_rect(lx, 456, 220, 66, ["mengerjakan mandiri tanpa", "pengingat deadline otomatis"]))
-    parts.append(fc_path(f"M {lx} 489 L {lx} 540"))
-    parts.append(fc_rect(lx, 574, 220, 66, ["mengirim file tugas ke guru", "via chat WA (rawan tenggelam)"]))
+    lx = 150
+    t.path(f"M {cx - 90} 322 L {lx} 322 L {lx} 422", "individu / kelas", 198, 322)
+    t.rect(lx, 456, 220, 66, ["mengerjakan mandiri tanpa", "pengingat deadline otomatis"])
+    t.path(f"M {lx} 489 L {lx} 540")
+    t.rect(lx, 574, 220, 66, ["mengirim file tugas ke guru", "via chat WA (rawan tenggelam)"])
 
     # Cabang Kanan: Kelompok
-    rx = 525
-    parts.append(fc_path(f"M {cx + 90} 322 L {rx} 322 L {rx} 422", "kelompok", 482, 322))
-    parts.append(fc_rect(rx, 456, 225, 66, ["ketua bagi tugas via chat WA", "(semua bisa ubah & tanpa log)"]))
-    parts.append(fc_path(f"M {rx} 489 L {rx} 540"))
-    parts.append(fc_rect(rx, 574, 225, 66, ["anggota kerja tanpa bar", "progres 0–100% & saling tanya"]))
-    parts.append(fc_path(f"M {rx} 607 L {rx} 656"))
-    parts.append(fc_rect(rx, 690, 225, 66, ["kirim dokumentasi ke chat,", "ketua review & catatan di WA"]))
-    parts.append(fc_path(f"M {rx} 723 L {rx} 768"))
-    parts.append(fc_diamond(rx, 818, 155, 98, ["disetujui", "ketua?"]))
+    rx = 545
+    t.path(f"M {cx + 90} 322 L {rx} 322 L {rx} 422", "kelompok", 495, 322)
+    t.rect(rx, 456, 225, 66, ["ketua bagi tugas via chat WA", "(semua bisa ubah & tanpa log)"])
+    t.path(f"M {rx} 489 L {rx} 540")
+    t.rect(rx, 574, 225, 66, ["anggota kerja tanpa bar", "progres 0–100% & saling tanya"])
+    t.path(f"M {rx} 607 L {rx} 656")
+    t.rect(rx, 690, 225, 66, ["kirim dokumentasi ke chat,", "ketua review & catatan di WA"])
+    t.path(f"M {rx} 723 L {rx} 768")
+    t.diamond(rx, 818, 155, 98, ["disetujui", "ketua?"])
 
-    # Revisi loop kelompok
-    parts.append(fc_path(f"M {rx + 77.5} 818 L 665 818 L 665 690 L {rx + 112.5} 690", "tolak / revisi", 640, 756))
+    # Revisi loop kelompok (sisi kanan luar kotak)
+    t.path(f"M {rx + 77.5} 818 L 665 818 L 665 690 L {rx + 112.5} 690", "tolak / revisi", 640, 756)
 
     # Gabung sebelum cek tepat waktu
-    parts.append(f'<path d="M {lx} 607 L {lx} 908 L {cx} 908" class="fc-line"/>')
-    parts.append(f'<path d="M {rx} 867 L {rx} 908 L {cx} 908" class="fc-line"/>')
-    parts.append(f'<rect x="{rx - 30}" y="878" width="56" height="16" fill="#FFFFFF"/>')
-    parts.append(f'<text x="{rx}" y="890" class="fc-lbl">diterima</text>')
-    parts.append(fc_path(f"M {cx} 908 L {cx} 944"))
+    t.path(f"M {lx} 607 L {lx} 908 L {cx} 908", arrow=False)
+    t.path(f"M {rx} 867 L {rx} 908 L {cx} 908", "diterima", rx, 886, arrow=False)
+    t.path(f"M {cx} 908 L {cx} 944")
 
-    parts.append(fc_diamond(cx, 1002, 165, 114, ["selesai", "tepat waktu?"]))
+    t.diamond(cx, 1002, 165, 114, ["selesai", "tepat waktu?"])
 
     # Tidak tepat waktu
-    parts.append(fc_path(f"M {cx - 82.5} 1002 L 195 1002 L 195 1068", "tidak", 220, 1002))
-    parts.append(fc_rect(195, 1102, 200, 62, ["tugas terlambat /", "overdue"]))
+    t.path(f"M {cx - 82.5} 1002 L 195 1002 L 195 1068", "tidak", 220, 1002)
+    t.rect(195, 1102, 200, 62, ["tugas terlambat /", "overdue"])
 
-    # Ya tepat waktu -> langsung gabung ke menyerahkan tugas
-    parts.append(f'<path d="M {cx + 82.5} 1002 L 455 1002 L 455 1152 L {cx} 1152" class="fc-line"/>')
-    parts.append(f'<rect x="442" y="1062" width="26" height="16" fill="#FFFFFF"/>')
-    parts.append(f'<text x="455" y="1074" class="fc-lbl">ya</text>')
-    parts.append(f'<path d="M 195 1133 L 195 1152 L {cx} 1152" class="fc-line"/>')
-    parts.append(fc_path(f"M {cx} 1152 L {cx} 1184"))
+    # Ya tepat waktu -> gabung ke menyerahkan tugas
+    t.path(f"M {cx + 82.5} 1002 L 455 1002 L 455 1152 L {cx} 1152", "ya", 455, 1068, arrow=False)
+    t.path(f"M 195 1133 L 195 1152 L {cx} 1152", arrow=False)
+    t.path(f"M {cx} 1152 L {cx} 1184")
 
-    parts.append(fc_rect(cx, 1216, 255, 62, ["menyerahkan kompilasi berkas", "tugas ke guru"]))
-    parts.append(fc_path(f"M {cx} 1247 L {cx} 1278"))
+    t.rect(cx, 1216, 255, 62, ["menyerahkan kompilasi berkas", "tugas ke guru"])
+    t.path(f"M {cx} 1247 L {cx} 1278")
 
     # Aktivitas akhir tanpa SELESAI
-    parts.append(fc_rect(cx, 1306, 255, 56, ["guru memeriksa kelengkapan", "& mencatat nilai secara manual"]))
+    t.rect(cx, 1306, 255, 56, ["guru memeriksa kelengkapan", "& mencatat nilai secara manual"])
 
+    t.verify()
+    parts.extend(t.svg)
     parts.append("</svg>")
+
     svg_path = "docs_bab3/3.2_diagram_flowchart_manual.svg"
     png_path = "docs_bab3/3.2_diagram_flowchart_manual.png"
+    dl_png = os.path.join(DOWNLOADS_DIR, "Flowchart_Manual_HD.png")
     with open(svg_path, "w", encoding="utf-8") as f:
         f.write("\n".join(parts))
     render_svg(svg_path, png_path, density=180)
+    with open(png_path, "rb") as rf, open(dl_png, "wb") as wf:
+        wf.write(rf.read())
 
 
 # ==============================================================================
-# 2. FLOWCHART SISTEM — GAYA KLASIK HITAM PUTIH (MULTI-ROLE + v1.2.8)
+# 2. FLOWCHART SISTEM — GAYA KLASIK HITAM PUTIH (ZERO OVERLAP & ZERO PIERCING)
 # ==============================================================================
 def build_flowchart_sistem():
-    W, H = 1480, 1980
+    W, H = 1600, 2000
+    t = DiagramTracker("Flowchart_Sistem")
     parts = [
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}">',
         fc_defs(),
         f'<rect width="{W}" height="{H}" fill="#FFFFFF"/>',
+        # Container Kiri & Kanan (klasik outline abu-abu tipis)
+        '<rect x="35" y="30" width="800" height="1935" rx="6" class="fc-group"/>',
+        '<text x="315" y="58" class="fc-group-title">auth, guru (kelas) &amp; individu</text>',
+        '<rect x="865" y="30" width="700" height="1935" rx="6" class="fc-group"/>',
+        '<text x="1080" y="58" class="fc-group-title">kelompok, progres &amp; review ketua</text>',
     ]
 
-    # Left container: Auth, Role Guru (Kelas), & Role Siswa (Jadwal / Individu)
-    parts.append('<rect x="35" y="30" width="760" height="1915" rx="6" class="fc-group"/>')
-    parts.append('<text x="275" y="58" class="fc-group-title">auth, guru (kelas) &amp; individu</text>')
+    # ---- PANEL KIRI: AUTH, GURU (KELAS) & SISWA (INDIVIDU) ----
+    ax = 290
+    t.term(ax, 105, 130, 46, "mulai")
+    t.path(f"M {ax} 128 L {ax} 158")
+    t.rect(ax, 186, 220, 56, ["buka aplikasi jadwalstudio", "+ cek auto update OTA"])
+    t.path(f"M {ax} 214 L {ax} 246")
+    t.diamond(ax, 298, 160, 104, ["sesi token", "valid / login", "atau register?"])
 
-    # Right container: Kolaborasi Kelompok, Progres Slider, Review Ketua & Notifikasi
-    parts.append('<rect x="825" y="30" width="620" height="1915" rx="6" class="fc-group"/>')
-    parts.append('<text x="850" y="58" class="fc-group-title">kelompok, progres &amp; review ketua</text>')
+    # Register (kiri) & Login (tengah) — beri jarak horizontal bersih
+    t.path(f"M {ax - 80} 298 L 125 298 L 125 424", "register", 125, 355)
+    t.io(125, 460, 114, 72, ["input nama,", "NIS/NIP,", "email & pass"], skew=10)
 
-    # ---- KOLOM KIRI: AUTH & ROLE ----
-    ax = 215
-    parts.append(fc_term(ax, 105, 130, 46, "mulai"))
-    parts.append(fc_path(f"M {ax} 128 L {ax} 156"))
-    parts.append(fc_rect(ax, 186, 200, 56, ["buka aplikasi jadwalstudio", "+ cek auto update OTA"]))
-    parts.append(fc_path(f"M {ax} 214 L {ax} 245"))
-    parts.append(fc_diamond(ax, 298, 150, 104, ["sesi token", "valid / login", "atau register?"]))
+    t.path(f"M {ax} 350 L {ax} 424", "login", ax, 382)
+    t.io(ax, 460, 124, 72, ["input NIS/NIP", "atau email", "& password"], skew=10)
 
-    # Cabang register / login -> input NIS/NIP
-    parts.append(fc_path(f"M {ax - 75} 298 L 95 298 L 95 430", "register", 95, 355))
-    parts.append(fc_io(95, 466, 110, 72, ["input nama,", "NIS/NIP,", "email & pass"]))
-    parts.append(fc_path(f"M 95 502 L 95 552 L {ax} 552 L {ax} 574"))
+    # Gabung ke validasi auth
+    t.path(f"M 125 496 L 125 535 L {ax} 535 L {ax} 565")
+    t.path(f"M {ax} 496 L {ax} 565", arrow=False)
 
-    parts.append(fc_path(f"M {ax} 350 L {ax} 430", "login", ax, 390))
-    parts.append(fc_io(ax, 466, 120, 72, ["input NIS/NIP", "atau email", "& password"]))
-    parts.append(fc_path(f"M {ax} 502 L {ax} 574"))
+    t.rect(ax, 598, 230, 66, ["validasi auth + deteksi role", "otomatis (school_directory)", "& sinkron jadwal SMKN 8"])
 
-    parts.append(fc_rect(ax, 608, 220, 66, ["validasi auth + deteksi role", "otomatis (school_directory)", "& sinkron jadwal SMKN 8"]))
-    parts.append(fc_path(f"M {ax} 641 L {ax} 675"))
-    parts.append(fc_diamond(ax + 170, 466, 130, 92, ["validasi", "berhasil?"]))
-    parts.append(f'<path d="M {ax + 110} 608 L {ax + 170} 608 L {ax + 170} 512" class="fc-line" marker-end="url(#fc-arrow)"/>')
+    # Validasi berhasil? di kanan (485, 460)
+    t.diamond(485, 460, 134, 96, ["validasi", "berhasil?"])
+    t.path(f"M {ax + 115} 598 L 485 598 L 485 508")
 
-    # Tidak -> error -> kembali ke input login/register
-    parts.append(fc_path(f"M {ax + 235} 466 L 560 466 L 560 545", "tidak", 520, 466))
-    parts.append(fc_rect(560, 578, 145, 64, ["tampil pesan error", "(NIS/NIP/sandi salah)"]))
-    parts.append(f'<path d="M 560 610 L 560 662 L 215 662 L 215 502" class="fc-line" marker-end="url(#fc-arrow)"/>')
+    # TIDAK -> tampil pesan error di atas (510, 305) -> loop balik via celah kanan x=395 ke input!
+    t.path("M 485 412 L 485 336", "tidak", 485, 372)
+    t.rect(510, 305, 150, 62, ["tampil pesan error", "(NIS/NIP/sandi salah)"])
+    t.path(f"M 435 305 L 395 305 L 395 395 L {ax + 62} 424", arrow=False)
+    # Orthogonal clean retry into top-right of input NIS/NIP (avoiding slant corner):
+    t.paths.pop()
+    t.svg.pop()
+    t.path("M 435 305 L 395 305 L 395 395 L 315 395 L 315 424")
 
-    # Ya -> masuk dashboard + BackgroundSyncService
-    parts.append(fc_path(f"M {ax + 170} 420 L {ax + 170} 360 L 560 360 L 560 715", "ya", 520, 360))
-    parts.append(fc_rect(560, 750, 210, 68, ["panggil get_app_state() &", "aktifkan BackgroundSyncService", "(getar brutal + alarm eksak)"]))
-    parts.append(fc_path(f"M 560 784 L 560 822"))
-    parts.append(fc_diamond(560, 875, 145, 102, ["cek role:", "guru atau", "siswa?"]))
+    # YA -> keluar kanan (552, 460) -> turun di lane x=620 ke BackgroundSyncService
+    t.path("M 552 460 L 620 460 L 620 710", "ya", 586, 460)
+    t.rect(620, 745, 225, 70, ["panggil get_app_state() &", "aktifkan BackgroundSyncService", "(getar brutal + alarm eksak)"])
+    t.path("M 620 780 L 620 824")
+    t.diamond(620, 875, 150, 102, ["cek role:", "guru atau", "siswa?"])
 
-    # ---- SUB-CABANG GURU ----
-    gx = 175
-    parts.append(fc_path(f"M 487.5 875 L {gx} 875 L {gx} 965", "guru (teacher)", 320, 875))
-    parts.append(fc_rect(gx, 998, 220, 64, ["dashboard guru: kelola mapel,", "jadwal & buat kelas (kode CLS)"]))
-    parts.append(fc_path(f"M {gx} 1030 L {gx} 1072"))
-    parts.append(fc_io(gx, 1110, 200, 74, ["input tugas kelas:", "judul, deadline, reminder", "& lampiran materi"]))
-    parts.append(fc_path(f"M {gx} 1147 L {gx} 1188"))
-    parts.append(fc_rect(gx, 1222, 220, 66, ["simpan classroom_tasks &", "kirim notif tugas baru ke", "perangkat semua murid kelas"]))
-    parts.append(fc_path(f"M {gx} 1255 L {gx} 1300"))
-    parts.append(fc_rect(gx, 1334, 220, 66, ["pantau pengumpulan murid", "& buka file submission via", "FileProvider (classroom_downloads)"]))
+    # ---- SUB-CABANG GURU (gx = 145) ----
+    gx = 145
+    t.path(f"M 545 875 L {gx} 875 L {gx} 966", "guru (teacher)", 340, 875)
+    t.rect(gx, 998, 200, 64, ["dashboard guru: kelola mapel,", "jadwal & buat kelas (kode CLS)"])
+    t.path(f"M {gx} 1030 L {gx} 1072")
+    t.io(gx, 1110, 188, 74, ["input tugas kelas:", "judul, deadline, reminder", "& lampiran materi"], skew=10)
+    t.path(f"M {gx} 1147 L {gx} 1188")
+    t.rect(gx, 1222, 200, 66, ["simpan classroom_tasks &", "kirim notif tugas baru ke", "perangkat semua murid kelas"])
+    t.path(f"M {gx} 1255 L {gx} 1300")
+    t.rect(gx, 1334, 200, 66, ["pantau pengumpulan murid", "& buka file submission via", "FileProvider (classroom_downloads)"])
 
-    # ---- SUB-CABANG SISWA ----
-    sx = 560
-    parts.append(fc_path(f"M {sx} 926 L {sx} 968", "siswa (student)", sx, 945))
-    parts.append(fc_rect(sx, 1002, 235, 66, ["dashboard siswa: progres %,", "nama tugas, status, tugas kelas", "& indikator overdue"]))
-    parts.append(fc_path(f"M {sx} 1035 L {sx} 1074"))
-    parts.append(fc_diamond(sx, 1126, 150, 102, ["pilih fitur:", "jadwal atau", "tugas / kelas?"]))
+    # ---- SUB-CABANG SISWA (sx = 620) ----
+    sx = 620
+    t.path(f"M {sx} 926 L {sx} 969", "siswa (student)", sx, 946)
+    t.rect(sx, 1002, 240, 66, ["dashboard siswa: progres %,", "nama tugas, status, tugas kelas", "& indikator overdue"])
+    t.path(f"M {sx} 1035 L {sx} 1075")
+    t.diamond(sx, 1126, 154, 102, ["pilih fitur:", "jadwal atau", "tugas / kelas?"])
 
-    # Kiri siswa: Jadwal + Validasi Bentrok
-    jx = 375
-    parts.append(fc_path(f"M {sx - 75} 1126 L {jx} 1126 L {jx} 1212", "jadwal", 430, 1126))
-    parts.append(fc_io(jx, 1246, 165, 66, ["input mapel,", "hari, jam mulai", "& jam selesai"]))
-    parts.append(fc_path(f"M {jx} 1279 L {jx} 1320"))
-    parts.append(fc_diamond(jx, 1370, 135, 96, ["validasi", "bentrok jam?"]))
-    parts.append(fc_path(f"M {jx - 67.5} 1370 L 295 1370 L 295 1442", "bentrok", 295, 1405))
-    parts.append(fc_rect(295, 1474, 135, 58, ["tampil pesan error", "& tolak simpan"]))
-    parts.append(f'<path d="M 295 1503 L 295 1532 L {jx} 1532 L {jx} 1279" class="fc-line"/>')
+    # Kiri Siswa: Jadwal + Validasi Bentrok (jx = 445)
+    jx = 445
+    t.path(f"M {sx - 77} 1126 L {jx} 1126 L {jx} 1213", "jadwal", 495, 1126)
+    t.io(jx, 1246, 164, 66, ["input mapel,", "hari, jam mulai", "& jam selesai"], skew=10)
+    t.path(f"M {jx} 1279 L {jx} 1322")
+    t.diamond(jx, 1370, 136, 96, ["validasi", "bentrok jam?"])
 
-    parts.append(fc_path(f"M {jx} 1418 L {jx} 1555", "aman", jx, 1485))
-    parts.append(fc_rect(jx, 1588, 175, 64, ["jadwal tersimpan + pengingat", "15 menit sebelum mulai"]))
+    # Bentrok -> kotak error di (345, 1480) -> loop balik lewat koridor x=266 ke sisi kiri input mapel!
+    t.path(f"M {jx - 68} 1370 L 345 1370 L 345 1451", "bentrok", 345, 1408)
+    t.rect(345, 1480, 126, 58, ["tampil pesan error", "& tolak simpan"])
+    t.path("M 282 1480 L 266 1480 L 266 1246 L 363 1246")
 
-    # Kanan siswa: Tugas Individu / Kelas + Custom Reminder
-    tx = 640
-    parts.append(fc_path(f"M {sx + 75} 1126 L {tx} 1126 L {tx} 1212", "tugas / kelas", 640, 1152))
-    parts.append(fc_rect(tx, 1246, 205, 66, ["join kode CLS / tambah tugas", "& pilih pengingat kustom", "(minggu / hari / jam / menit)"]))
-    parts.append(fc_path(f"M {tx} 1279 L {tx} 1320"))
-    parts.append(fc_rect(tx, 1354, 205, 66, ["kumpulkan / edit tugas kelas", "(bisa edit catatan tanpa wajib", "upload ulang file)"]))
-    parts.append(fc_path(f"M {tx} 1387 L {tx} 1435"))
-    parts.append(fc_rect(tx, 1468, 205, 64, ["terima notif luar aplikasi +", "getar brutal saat deadline /", "guru merilis tugas kelas baru"]))
+    # Aman -> straight down (tidak menyentuh garis bentrok!)
+    t.path(f"M {jx} 1418 L {jx} 1568", "aman", jx, 1502)
+    t.rect(jx, 1600, 185, 64, ["jadwal tersimpan + pengingat", "15 menit sebelum mulai"])
 
-    # Merge kiri ke selesai (bawah kiri)
-    parts.append(f'<path d="M {gx} 1367 L {gx} 1815 L 430 1815" class="fc-line"/>')
-    parts.append(f'<path d="M {jx} 1620 L {jx} 1815 L 430 1815" class="fc-line"/>')
-    parts.append(f'<path d="M {tx} 1500 L {tx} 1815 L 430 1815" class="fc-line"/>')
-    parts.append(fc_path("M 430 1815 L 430 1852"))
-    parts.append(fc_term(430, 1880, 135, 46, "selesai"))
+    # Kanan Siswa: Tugas Individu / Kelas (tx = 735)
+    tx = 735
+    t.path(f"M {sx + 77} 1126 L {tx} 1126 L {tx} 1213", "tugas / kelas", 735, 1165)
+    t.rect(tx, 1246, 186, 66, ["join kode CLS / tambah tugas", "& pilih pengingat kustom", "(minggu / hari / jam / menit)"])
+    t.path(f"M {tx} 1279 L {tx} 1321")
+    t.rect(tx, 1354, 186, 66, ["kumpulkan / edit tugas kelas", "(bisa edit catatan tanpa wajib", "upload ulang file)"])
+    t.path(f"M {tx} 1387 L {tx} 1435")
+    t.rect(tx, 1468, 186, 64, ["terima notif luar aplikasi +", "getar brutal saat deadline /", "guru merilis tugas kelas baru"])
 
-    # ---- KOLOM KANAN: KELOMPOK, PROGRES SLIDER, REVIEW KETUA ----
-    kx = 1075
-    parts.append(fc_term(kx, 105, 130, 46, "mulai"))
-    parts.append(fc_path(f"M {kx} 128 L {kx} 158"))
-    parts.append(fc_rect(kx, 188, 210, 56, ["buka menu kelompok belajar"]))
-    parts.append(fc_path(f"M {kx} 216 L {kx} 248"))
-    parts.append(fc_diamond(kx, 296, 155, 96, ["buat grup atau", "gabung link?"]))
+    # Gabung Kiri ke Selesai
+    t.path(f"M {gx} 1367 L {gx} 1815 L {jx} 1815", arrow=False)
+    t.path(f"M {jx} 1632 L {jx} 1815", arrow=False)
+    t.path(f"M {tx} 1500 L {tx} 1815 L {jx} 1815", arrow=False)
+    t.path(f"M {jx} 1815 L {jx} 1854")
+    t.term(jx, 1882, 135, 46, "selesai")
+
+    # ---- PANEL KANAN: KELOMPOK, PROGRES SLIDER & REVIEW KETUA ----
+    kx = 1160
+    t.term(kx, 105, 130, 46, "mulai")
+    t.path(f"M {kx} 128 L {kx} 158")
+    t.rect(kx, 186, 210, 56, ["buka menu kelompok belajar"])
+    t.path(f"M {kx} 214 L {kx} 248")
+    t.diamond(kx, 296, 156, 96, ["buat grup atau", "gabung link?"])
 
     # Gabung (Member) vs Buat (Owner)
-    parts.append(fc_path(f"M {kx - 77.5} 296 L 940 296 L 940 375", "gabung (member)", 950, 326))
-    parts.append(fc_rect(940, 408, 175, 62, ["klik link / kode undangan", "dan masuk sebagai member"]))
+    t.path(f"M {kx - 78} 296 L 1010 296 L 1010 375", "gabung (member)", 1010, 330)
+    t.rect(1010, 408, 185, 62, ["klik link / kode undangan", "dan masuk sebagai member"])
 
-    parts.append(fc_path(f"M {kx + 77.5} 296 L 1255 296 L 1255 375", "buat (owner)", 1220, 326))
-    parts.append(fc_io(1255, 408, 195, 64, ["input nama kelompok,", "deskripsi & generate", "jadwalstudio://join/..."]))
+    t.path(f"M {kx + 78} 296 L 1340 296 L 1340 375", "buat (owner)", 1340, 330)
+    t.io(1340, 408, 196, 64, ["input nama kelompok,", "deskripsi & generate", "jadwalstudio://join/..."], skew=12)
 
-    # Gabung ke masuk detail kelompok
-    parts.append(f'<path d="M 940 439 L 940 478 L {kx} 478" class="fc-line"/>')
-    parts.append(f'<path d="M 1255 440 L 1255 478 L {kx} 478" class="fc-line"/>')
-    parts.append(fc_path(f"M {kx} 478 L {kx} 508"))
+    # Merge ke kelola anggota
+    t.path(f"M 1010 439 L 1010 478 L {kx} 478", arrow=False)
+    t.path(f"M 1340 440 L 1340 478 L {kx} 478", arrow=False)
+    t.path(f"M {kx} 478 L {kx} 508")
 
-    parts.append(fc_rect(kx, 540, 290, 62, ["kelola anggota (opsi transfer owner", "ke anggota lain via RPC atomik)"]))
-    parts.append(fc_path(f"M {kx} 571 L {kx} 605"))
+    t.rect(kx, 540, 290, 62, ["kelola anggota (opsi transfer owner", "ke anggota lain via RPC atomik)"])
+    t.path(f"M {kx} 571 L {kx} 605")
 
-    parts.append(fc_io(kx, 642, 275, 72, ["ketua buat tugas kelompok &", "WAJIB pilih minimal 1 assignee", "(ketua bisa pilih diri sendiri)"]))
-    parts.append(fc_path(f"M {kx} 678 L {kx} 714"))
+    t.io(kx, 642, 275, 72, ["ketua buat tugas kelompok &", "WAJIB pilih minimal 1 assignee", "(ketua bisa pilih diri sendiri)"], skew=12)
+    t.path(f"M {kx} 678 L {kx} 714")
 
-    parts.append(fc_diamond(kx, 766, 175, 102, ["pengguna termasuk", "daftar yang", "ditugaskan?"]))
+    t.diamond(kx, 766, 175, 102, ["pengguna termasuk", "daftar yang", "ditugaskan?"])
 
-    # Bukan assignee -> view only / warn
-    parts.append(fc_path(f"M {kx + 87.5} 766 L 1315 766 L 1315 840", "tidak", 1255, 766))
-    parts.append(fc_rect(1315, 880, 210, 78, ["mode lihat saja (view-only);", "khusus ketua bisa kirim Warn", "& edit/simpan Note Ketua"]))
+    # Bukan assignee -> view only / warn / Note Ketua
+    t.path(f"M {kx + 87.5} 766 L 1415 766 L 1415 841", "tidak", 1335, 766)
+    t.rect(1415, 880, 206, 78, ["mode lihat saja (view-only);", "khusus ketua bisa kirim Warn", "& edit/simpan Note Ketua"])
 
     # Ya assignee -> geser slider & upload doc
-    parts.append(fc_path(f"M {kx} 817 L {kx} 856", "ya", kx, 834))
-    parts.append(fc_rect(kx, 896, 265, 78, ["geser slider progres 0–100%", "(0%: Belum dikerjakan, 1–99%:", "In Progress, 100%: Selesai)", "+ upload dokumentasi bukti"]))
-    parts.append(fc_path(f"M {kx} 935 L {kx} 975"))
+    t.path(f"M {kx} 817 L {kx} 857", "ya", kx, 835)
+    t.rect(kx, 896, 250, 78, ["geser slider progres 0–100%", "(0%: Belum dikerjakan, 1–99%:", "In Progress, 100%: Selesai)", "+ upload dokumentasi bukti"])
+    t.path(f"M {kx} 935 L {kx} 976")
 
-    parts.append(fc_diamond(kx, 1024, 170, 96, ["tekan simpan", "di progres", "100%?"]))
+    t.diamond(kx, 1024, 170, 96, ["tekan simpan", "di progres", "100%?"])
 
-    # <100%
-    parts.append(fc_path(f"M {kx - 85} 1024 L 915 1024 L 915 1106", "belum (0–99%)", 920, 1060))
-    parts.append(fc_rect(915, 1140, 155, 66, ["progres % tersimpan,", "terlihat di tugas", "& dashboard"]))
-    parts.append(f'<path d="M 837.5 1140 L 845 1140 L 845 1756 L 910 1756" class="fc-line" marker-end="url(#fc-arrow)"/>')
-    parts.pop()
-    parts.append(f'<path d="M 915 1173 L 915 1756 L 910 1756" class="fc-line"/>')
-    parts.pop()
-    parts.append(f'<path d="M 915 1173 L 915 1756 L 910 1756" class="fc-line" marker-end="url(#fc-arrow)"/>')
+    # Belum (0–99%) -> koridor KIRI TERLUAR x=880 turun langsung ke sisi kiri catat notulensi!
+    t.path(f"M {kx - 85} 1024 L 975 1024 L 975 1108", "belum (0–99%)", 975, 1062)
+    t.rect(975, 1142, 156, 68, ["progres % tersimpan,", "terlihat di tugas", "& dashboard"])
+    t.path("M 897 1142 L 882 1142 L 882 1756 L 1010 1756")
 
     # 100% -> Pending + Notif Ketua
-    parts.append(fc_path(f"M {kx + 85} 1024 L 1275 1024 L 1275 1106", "ya (100%)", 1230, 1024))
-    parts.append(fc_rect(1275, 1142, 235, 70, ["status tugas menjadi Pending", "+ kirim notifikasi getar brutal", "ke HP ketua kelompok"]))
-    parts.append(fc_path(f"M 1275 1177 L 1275 1230"))
+    t.path(f"M {kx + 85} 1024 L 1360 1024 L 1360 1107", "ya (100%)", 1300, 1024)
+    t.rect(1360, 1142, 235, 70, ["status tugas menjadi Pending", "+ kirim notifikasi getar brutal", "ke HP ketua kelompok"])
+    t.path("M 1360 1177 L 1360 1231")
 
     # Ketua review
-    parts.append(fc_rect(1275, 1268, 240, 74, ["ketua buka review tugas, cek", "dokumentasi, & isi Note Ketua", "(anggota hanya bisa melihat)"]))
-    parts.append(fc_path(f"M 1275 1305 L 1275 1348"))
+    t.rect(1360, 1268, 240, 74, ["ketua buka review tugas, cek", "dokumentasi, & isi Note Ketua", "(anggota hanya bisa melihat)"])
+    t.path("M 1360 1305 L 1360 1349")
 
-    parts.append(fc_diamond(1275, 1400, 160, 102, ["keputusan", "review ketua:", "accept / deny?"]))
+    t.diamond(1360, 1400, 160, 102, ["keputusan", "review ketua:", "accept / deny?"])
 
     # ACCEPT -> Diterima + tombol Batal
-    ax2 = 1045
-    parts.append(fc_path(f"M 1195 1400 L {ax2} 1400 L {ax2} 1480", "accept", 1120, 1400))
-    parts.append(fc_rect(ax2, 1518, 225, 74, ["status Diterima + notif ke", "anggota penyelesai tugas", "(ketua punya tombol Batal)"]))
-    parts.append(fc_path(f"M {ax2} 1555 L {ax2} 1595"))
-    parts.append(fc_diamond(ax2, 1640, 140, 88, ["ketua tekan", "tombol batal?"]))
-    parts.append(fc_path(f"M {ax2 - 70} 1640 L 890 1640 L 890 1268 L 1155 1268", "ya -> pending", 890, 1455))
+    ax2 = 1140
+    t.path(f"M 1280 1400 L {ax2} 1400 L {ax2} 1481", "accept", 1210, 1400)
+    t.rect(ax2, 1518, 220, 74, ["status Diterima + notif ke", "anggota penyelesai tugas", "(ketua punya tombol Batal)"])
+    t.path(f"M {ax2} 1555 L {ax2} 1596")
+    t.diamond(ax2, 1640, 140, 88, ["ketua tekan", "tombol batal?"])
 
-    # DENY -> Progres 0% + Notif + Note Ketua (route cleanly around right side BELOW view-only box)
-    parts.append(fc_path(f"M 1275 1451 L 1275 1518", "deny", 1275, 1482))
-    parts.append(fc_rect(1275, 1555, 240, 72, ["status Ditolak, progres turun", "ke 0% + simpan Note Ketua", "+ notif perbaikan ke anggota"]))
-    parts.append(f'<path d="M 1395 1555 L 1435 1555 L 1435 948 L 1185 948 L 1185 935" class="fc-line" marker-end="url(#fc-arrow)"/>')
+    # BATAL -> koridor DALAM x=965 (bebas dari x=882 milik 0–99%!) naik kembali ke Review Ketua
+    t.path(f"M {ax2 - 70} 1640 L 965 1640 L 965 1268 L 1240 1268", "ya -> pending", 965, 1455)
+
+    # DENY -> Progres 0% + loop balik lewat koridor KANAN TERLUAR x=1538 & celah y=955 ke bawah Slider!
+    t.path("M 1360 1451 L 1360 1519", "deny", 1360, 1482)
+    t.rect(1360, 1555, 240, 72, ["status Ditolak, progres turun", "ke 0% + simpan Note Ketua", "+ notif perbaikan ke anggota"])
+    t.path("M 1480 1555 L 1538 1555 L 1538 955 L 1230 955 L 1230 935", "revisi 0%", 1538, 1260)
 
     # Catat Log Rapat -> Selesai
-    parts.append(fc_path(f"M {ax2} 1684 L {ax2} 1720", "tidak", ax2, 1700))
-    parts.append(fc_rect(ax2, 1756, 260, 70, ["catat notulensi rapat (group_logs)", "& auto-generate event kalender", "jika next_meeting_date terisi"]))
-    parts.append(fc_path(f"M {ax2} 1791 L {ax2} 1848"))
-    parts.append(fc_term(ax2, 1876, 135, 46, "selesai"))
+    t.path(f"M {ax2} 1684 L {ax2} 1721", "tidak", ax2, 1702)
+    t.rect(ax2, 1756, 260, 70, ["catat notulensi rapat (group_logs)", "& auto-generate event kalender", "jika next_meeting_date terisi"])
+    t.path(f"M {ax2} 1791 L {ax2} 1854")
+    t.term(ax2, 1882, 135, 46, "selesai")
 
+    t.verify()
+    parts.extend(t.svg)
     parts.append("</svg>")
+
     svg_path = "docs_bab3/3.3_diagram_flowchart_sistem.svg"
     png_path = "docs_bab3/3.3_diagram_flowchart_sistem.png"
+    dl_png = os.path.join(DOWNLOADS_DIR, "Flowchart_Sistem_HD.png")
     with open(svg_path, "w", encoding="utf-8") as f:
         f.write("\n".join(parts))
     render_svg(svg_path, png_path, density=160)
+    with open(png_path, "rb") as rf, open(dl_png, "wb") as wf:
+        wf.write(rf.read())
 
 
 # ==============================================================================
-# 3. CDM v1.2.8 — GAYA ERASER.IO KLASIK (BG KREM, HEADER BIRU MUDA, CROW'S FOOT)
+# 3. CDM v1.2.8 — GAYA ERASER.IO KLASIK (ZERO PIERCING & ZERO LINE CROSSING)
 # ==============================================================================
 def build_cdm_v128():
-    W, H = 3100, 2120
+    W, H = 3200, 2020
     BG = "#FFFDF7"
     HDR_BLUE = "#B3E0FF"
     BORDER = "#CBD5E1"
@@ -364,7 +527,7 @@ def build_cdm_v128():
 
     entities = {
         "USERS": {
-            "x": 145, "y": 140, "w": 465,
+            "x": 150, "y": 140, "w": 465,
             "title": "USERS / PROFILES",
             "fields": [
                 ("uuid", "id", "PK", "ID akun pengguna"),
@@ -377,7 +540,7 @@ def build_cdm_v128():
             ],
         },
         "SCHOOL_DIRECTORY": {
-            "x": 145, "y": 540, "w": 465,
+            "x": 150, "y": 540, "w": 465,
             "title": "SCHOOL_DIRECTORY",
             "fields": [
                 ("uuid", "id", "PK", "ID data sekolah"),
@@ -389,7 +552,7 @@ def build_cdm_v128():
             ],
         },
         "SUBJECTS": {
-            "x": 145, "y": 900, "w": 465,
+            "x": 150, "y": 900, "w": 465,
             "title": "SUBJECTS",
             "fields": [
                 ("uuid", "id", "PK", "ID mata pelajaran"),
@@ -398,7 +561,7 @@ def build_cdm_v128():
             ],
         },
         "SCHEDULES": {
-            "x": 145, "y": 1150, "w": 465,
+            "x": 150, "y": 1160, "w": 465,
             "title": "SCHEDULES",
             "fields": [
                 ("uuid", "id", "PK", "ID jadwal"),
@@ -412,7 +575,7 @@ def build_cdm_v128():
             ],
         },
         "CLASSROOMS": {
-            "x": 830, "y": 140, "w": 480,
+            "x": 850, "y": 140, "w": 480,
             "title": "CLASSROOMS",
             "fields": [
                 ("uuid", "id", "PK", "ID ruang kelas guru"),
@@ -423,7 +586,7 @@ def build_cdm_v128():
             ],
         },
         "CLASSROOM_MEMBERS": {
-            "x": 1490, "y": 140, "w": 460,
+            "x": 1520, "y": 140, "w": 460,
             "title": "CLASSROOM_MEMBERS",
             "fields": [
                 ("uuid", "classroom_id", "FK", "Kelas guru"),
@@ -432,7 +595,7 @@ def build_cdm_v128():
             ],
         },
         "CLASSROOM_TASKS": {
-            "x": 830, "y": 460, "w": 480,
+            "x": 850, "y": 470, "w": 480,
             "title": "CLASSROOM_TASKS",
             "fields": [
                 ("uuid", "id", "PK", "ID tugas kelas"),
@@ -445,7 +608,7 @@ def build_cdm_v128():
             ],
         },
         "CLASSROOM_SUBMISSIONS": {
-            "x": 1490, "y": 460, "w": 490,
+            "x": 1520, "y": 470, "w": 490,
             "title": "CLASSROOM_SUBMISSIONS",
             "fields": [
                 ("uuid", "id", "PK", "ID pengumpulan"),
@@ -458,7 +621,7 @@ def build_cdm_v128():
             ],
         },
         "GROUP_MEMBERS": {
-            "x": 2095, "y": 140, "w": 410,
+            "x": 2150, "y": 140, "w": 415,
             "title": "GROUP_MEMBERS",
             "fields": [
                 ("uuid", "group_id", "FK", "ID kelompok"),
@@ -468,7 +631,7 @@ def build_cdm_v128():
             ],
         },
         "GROUPS": {
-            "x": 2620, "y": 140, "w": 410,
+            "x": 2700, "y": 140, "w": 415,
             "title": "GROUPS",
             "fields": [
                 ("uuid", "id", "PK", "ID kelompok"),
@@ -479,7 +642,7 @@ def build_cdm_v128():
             ],
         },
         "LOGS": {
-            "x": 2590, "y": 540, "w": 440,
+            "x": 2675, "y": 550, "w": 440,
             "title": "GROUP_LOGS",
             "fields": [
                 ("uuid", "id", "PK", "ID notulensi"),
@@ -493,7 +656,7 @@ def build_cdm_v128():
             ],
         },
         "TASKS": {
-            "x": 830, "y": 980, "w": 570,
+            "x": 850, "y": 960, "w": 570,
             "title": "TASKS",
             "fields": [
                 ("uuid", "id", "PK", "ID tugas"),
@@ -512,7 +675,7 @@ def build_cdm_v128():
             ],
         },
         "TASK_MEMBERS": {
-            "x": 1610, "y": 980, "w": 440,
+            "x": 1650, "y": 960, "w": 445,
             "title": "TASK_MEMBERS",
             "fields": [
                 ("uuid", "task_id", "FK", "Tugas kelompok"),
@@ -520,7 +683,7 @@ def build_cdm_v128():
             ],
         },
         "TASK_WARNINGS": {
-            "x": 1610, "y": 1190, "w": 460,
+            "x": 1650, "y": 1210, "w": 465,
             "title": "TASK_WARNINGS",
             "fields": [
                 ("uuid", "id", "PK", "ID peringatan"),
@@ -533,7 +696,7 @@ def build_cdm_v128():
             ],
         },
         "ATTACHMENTS": {
-            "x": 830, "y": 1620, "w": 520,
+            "x": 850, "y": 1600, "w": 520,
             "title": "ATTACHMENTS",
             "fields": [
                 ("uuid", "id", "PK", "ID lampiran"),
@@ -546,7 +709,7 @@ def build_cdm_v128():
             ],
         },
         "TEMPLATES_APP": {
-            "x": 2540, "y": 1060, "w": 490,
+            "x": 2645, "y": 1040, "w": 470,
             "title": "TEMPLATES & APP_VERSIONS",
             "fields": [
                 ("entity", "school_schedule_templates", "", "Master jadwal kelas/guru SMKN 8"),
@@ -561,7 +724,56 @@ def build_cdm_v128():
     def box_h(ent):
         return hdr_h + len(ent["fields"]) * row_h
 
-    # Crow's foot helper markers (pure monochrome line art like Eraser.io)
+    connectors = [
+        # USERS -> SCHOOL_DIRECTORY
+        {"d": "M 382 420 L 382 540", "end": "many-zero", "lbl": "verifikasi NIS/NIP", "lx": 382, "ly": 480},
+        # USERS -> SUBJECTS
+        {"d": "M 150 320 L 88 320 L 88 972 L 150 972", "end": "many-zero", "lbl": "memiliki mapel", "lx": 88, "ly": 730},
+        # USERS -> SCHEDULES
+        {"d": "M 150 270 L 45 270 L 45 1300 L 150 1300", "end": "many-zero", "lbl": "membuat jadwal", "lx": 45, "ly": 1085},
+        # SUBJECTS -> SCHEDULES
+        {"d": "M 382 1044 L 382 1160", "end": "many-zero", "lbl": "dijadwalkan", "lx": 382, "ly": 1102},
+        # USERS -> CLASSROOMS
+        {"d": "M 615 230 L 850 230", "end": "many-zero", "lbl": "guru buat kelas", "lx": 732, "ly": 230},
+        # CLASSROOMS -> CLASSROOM_MEMBERS
+        {"d": "M 1330 212 L 1520 212", "end": "many-zero", "lbl": "beranggotakan", "lx": 1425, "ly": 212},
+        # CLASSROOMS -> CLASSROOM_TASKS
+        {"d": "M 1090 352 L 1090 470", "end": "many-zero", "lbl": "memuat tugas kelas", "lx": 1090, "ly": 411},
+        # CLASSROOM_TASKS -> CLASSROOM_SUBMISSIONS
+        {"d": "M 1330 610 L 1520 610", "end": "many-zero", "lbl": "dikumpulkan siswa", "lx": 1425, "ly": 610},
+        # USERS -> GROUP_MEMBERS (corridor y=86)
+        {"d": "M 615 180 L 690 180 L 690 86 L 2357 86 L 2357 140", "end": "many-zero", "lbl": "bergabung kelompok", "lx": 1520, "ly": 86},
+        # USERS -> GROUPS (corridor y=46)
+        {"d": "M 615 160 L 655 160 L 655 46 L 2907 46 L 2907 140", "end": "many-zero", "lbl": "membentuk (owner)", "lx": 1780, "ly": 46},
+        # GROUPS -> GROUP_MEMBERS
+        {"d": "M 2700 215 L 2565 215", "end": "many-one", "lbl": "memiliki", "lx": 2632, "ly": 215},
+        # GROUPS -> LOGS
+        {"d": "M 2907 352 L 2907 550", "end": "many-zero", "lbl": "mencatat rapat", "lx": 2907, "ly": 451},
+        # GROUPS -> TASKS (lewat BAWAH GROUP_MEMBERS y=420 lalu turun x=2330 ke celah y=1140 antara TASK_MEMBERS & TASK_WARNINGS!)
+        {"d": "M 2755 352 L 2755 420 L 2330 420 L 2330 1140 L 1420 1140", "end": "many-zero", "lbl": "memuat tugas kelompok", "lx": 2330, "ly": 780},
+        # USERS -> TASKS (kanal kanan x=765, masuk y=1020)
+        {"d": "M 615 340 L 765 340 L 765 1020 L 850 1020", "end": "many-zero", "lbl": "membuat tugas", "lx": 765, "ly": 680},
+        # SUBJECTS -> TASKS (kanal kiri x=695, masuk y=1110) — zero crossing dengan x=765!
+        {"d": "M 615 972 L 695 972 L 695 1110 L 850 1110", "end": "many-zero", "lbl": "mapel tugas", "lx": 772, "ly": 1110},
+        # TASKS -> TASK_MEMBERS
+        {"d": "M 1420 1015 L 1650 1015", "end": "many-one", "lbl": "wajib ditugaskan", "lx": 1535, "ly": 1015},
+        # TASKS -> TASK_WARNINGS
+        {"d": "M 1420 1320 L 1650 1320", "end": "many-zero", "lbl": "peringatan (warn)", "lx": 1535, "ly": 1320},
+        # TASKS -> ATTACHMENTS
+        {"d": "M 1110 1444 L 1110 1600", "end": "many-zero", "lbl": "dokumentasi bukti", "lx": 1110, "ly": 1522},
+    ]
+
+    shape_polys = [
+        (key, [(e["x"], e["y"]), (e["x"] + e["w"], e["y"]), (e["x"] + e["w"], e["y"] + box_h(e)), (e["x"], e["y"] + box_h(e))])
+        for key, e in entities.items()
+    ]
+    label_boxes = []
+    for c in connectors:
+        pw = len(c["lbl"]) * 6.4 + 12
+        label_boxes.append((c["lbl"], (c["lx"] - pw / 2, c["ly"] - 9, c["lx"] + pw / 2, c["ly"] + 8)))
+    verify_diagram_geometry("CDM_v1.2.8", shape_polys, [c["d"] for c in connectors], label_boxes)
+
+    # Marker Crow's Foot murni di LUAR garis tepi tabel (refX=0 di start -> semua garis simbol keluar; refX=20 di end -> ujung kaki pas di tepi!)
     svg = [
         f'<svg width="{W}" height="{H}" viewBox="0 0 {W} {H}" xmlns="http://www.w3.org/2000/svg">',
         f'''  <defs>
@@ -574,17 +786,17 @@ def build_cdm_v128():
       .rel-line {{ stroke: {LINE_COL}; stroke-width: 1.5; fill: none; stroke-linejoin: round; }}
       .rel-lbl {{ font-family: 'Inter', 'Segoe UI', Arial, sans-serif; font-size: 10.5px; fill: #1E293B; text-anchor: middle; }}
     </style>
-    <marker id="one-bar" viewBox="0 0 12 14" refX="6" refY="7" markerWidth="10" markerHeight="12" orient="auto">
-      <line x1="6" y1="1" x2="6" y2="13" stroke="{LINE_COL}" stroke-width="1.6"/>
-      <line x1="2" y1="1" x2="2" y2="13" stroke="{LINE_COL}" stroke-width="1.6"/>
+    <marker id="one-bar" viewBox="0 0 14 14" refX="0" refY="7" markerWidth="12" markerHeight="12" orient="auto">
+      <line x1="6" y1="1.5" x2="6" y2="12.5" stroke="{LINE_COL}" stroke-width="1.6"/>
+      <line x1="10" y1="1.5" x2="10" y2="12.5" stroke="{LINE_COL}" stroke-width="1.6"/>
     </marker>
-    <marker id="many-zero" viewBox="0 0 22 14" refX="18" refY="7" markerWidth="18" markerHeight="12" orient="auto">
-      <circle cx="5" cy="7" r="3.5" fill="{BG}" stroke="{LINE_COL}" stroke-width="1.4"/>
-      <path d="M 10 7 L 20 1.5 M 10 7 L 20 7 M 10 7 L 20 12.5" stroke="{LINE_COL}" stroke-width="1.5" fill="none"/>
+    <marker id="many-zero" viewBox="0 0 22 14" refX="20" refY="7" markerWidth="18" markerHeight="12" orient="auto">
+      <circle cx="5" cy="7" r="3.4" fill="{BG}" stroke="{LINE_COL}" stroke-width="1.4"/>
+      <path d="M 9.5 7 L 20 1.5 M 9.5 7 L 20 7 M 9.5 7 L 20 12.5" stroke="{LINE_COL}" stroke-width="1.5" fill="none"/>
     </marker>
-    <marker id="many-one" viewBox="0 0 18 14" refX="16" refY="7" markerWidth="15" markerHeight="12" orient="auto">
-      <line x1="5" y1="1" x2="5" y2="13" stroke="{LINE_COL}" stroke-width="1.5"/>
-      <path d="M 7 7 L 17 1.5 M 7 7 L 17 7 M 7 7 L 17 12.5" stroke="{LINE_COL}" stroke-width="1.5" fill="none"/>
+    <marker id="many-one" viewBox="0 0 22 14" refX="20" refY="7" markerWidth="18" markerHeight="12" orient="auto">
+      <line x1="6" y1="1.5" x2="6" y2="12.5" stroke="{LINE_COL}" stroke-width="1.5"/>
+      <path d="M 8.5 7 L 20 1.5 M 8.5 7 L 20 7 M 8.5 7 L 20 12.5" stroke="{LINE_COL}" stroke-width="1.5" fill="none"/>
     </marker>
     <filter id="card-shadow" x="-3%" y="-3%" width="106%" height="106%">
       <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#0F172A" flood-opacity="0.06"/>
@@ -593,63 +805,11 @@ def build_cdm_v128():
         f'<rect width="{W}" height="{H}" fill="{BG}"/>',
     ]
 
-    connectors = [
-        # USERS -> SCHOOL_DIRECTORY (1 : 0..N)
-        {"d": "M 375 420 L 375 540", "end": "many-zero", "lbl": "verifikasi NIS/NIP", "lx": 375, "ly": 480},
-        # USERS -> SUBJECTS (1 : 0..N)
-        {"d": "M 145 320 L 82 320 L 82 970 L 145 970", "end": "many-zero", "lbl": "memiliki mapel", "lx": 82, "ly": 740},
-        # USERS -> SCHEDULES (1 : 0..N)
-        {"d": "M 145 280 L 58 280 L 58 1260 L 145 1260", "end": "many-zero", "lbl": "membuat jadwal", "lx": 58, "ly": 1070},
-        # SUBJECTS -> SCHEDULES (1 : 0..N)
-        {"d": "M 375 1044 L 375 1150", "end": "many-zero", "lbl": "dijadwalkan", "lx": 375, "ly": 1097},
-        # USERS -> CLASSROOMS (1 : 0..N)
-        {"d": "M 610 220 L 830 220", "end": "many-zero", "lbl": "guru buat kelas", "lx": 720, "ly": 220},
-        # CLASSROOMS -> CLASSROOM_MEMBERS (1 : 0..N)
-        {"d": "M 1310 215 L 1490 215", "end": "many-zero", "lbl": "beranggotakan", "lx": 1400, "ly": 215},
-        # CLASSROOMS -> CLASSROOM_TASKS (1 : 0..N)
-        {"d": "M 1070 352 L 1070 460", "end": "many-zero", "lbl": "memuat tugas kelas", "lx": 1070, "ly": 406},
-        # CLASSROOM_TASKS -> CLASSROOM_SUBMISSIONS (1 : 0..N)
-        {"d": "M 1310 600 L 1490 600", "end": "many-zero", "lbl": "dikumpulkan siswa", "lx": 1400, "ly": 600},
-        # USERS -> GROUPS (owner) & GROUP_MEMBERS
-        {"d": "M 610 165 L 675 165 L 675 82 L 2300 82 L 2300 140", "end": "many-zero", "lbl": "bergabung kelompok", "lx": 1450, "ly": 82},
-        {"d": "M 610 150 L 655 150 L 655 46 L 2825 46 L 2825 140", "end": "many-zero", "lbl": "membentuk (owner)", "lx": 1740, "ly": 46},
-        # GROUPS -> GROUP_MEMBERS (1 : 1..N)
-        {"d": "M 2620 215 L 2505 215", "end": "many-one", "lbl": "memiliki", "lx": 2562, "ly": 215},
-        # GROUPS -> LOGS (1 : 0..N)
-        {"d": "M 2825 352 L 2825 540", "end": "many-zero", "lbl": "mencatat rapat", "lx": 2825, "ly": 446},
-        # GROUPS -> TASKS (0..1 : 0..N)
-        {"d": "M 2620 310 L 2260 310 L 2260 1120 L 1400 1120", "end": "many-zero", "lbl": "memuat tugas kelompok", "lx": 2260, "ly": 760},
-        # SUBJECTS -> TASKS (1 : 0..N)
-        {"d": "M 610 970 L 720 970 L 720 1045 L 830 1045", "end": "many-zero", "lbl": "mapel tugas", "lx": 720, "ly": 1005},
-        # USERS -> TASKS (created_by)
-        {"d": "M 610 340 L 690 340 L 690 1130 L 830 1130", "end": "many-zero", "lbl": "membuat tugas", "lx": 690, "ly": 740},
-        # TASKS -> TASK_MEMBERS (1 : 1..N)
-        {"d": "M 1400 1035 L 1610 1035", "end": "many-one", "lbl": "wajib ditugaskan", "lx": 1505, "ly": 1035},
-        # TASKS -> TASK_WARNINGS (1 : 0..N)
-        {"d": "M 1400 1300 L 1610 1300", "end": "many-zero", "lbl": "peringatan (warn)", "lx": 1505, "ly": 1300},
-        # TASKS -> ATTACHMENTS (1 : 0..N)
-        {"d": "M 1090 1464 L 1090 1620", "end": "many-zero", "lbl": "dokumentasi bukti", "lx": 1090, "ly": 1542},
-    ]
-
-    for c in connectors:
-        svg.append(
-            f'<path d="{c["d"]}" class="rel-line" marker-start="url(#one-bar)" marker-end="url(#{c["end"]})"/>'
-        )
-    for c in connectors:
-        lbl = html.escape(c["lbl"])
-        pw = len(c["lbl"]) * 6.4 + 12
-        svg.append(
-            f'<rect x="{c["lx"] - pw/2}" y="{c["ly"] - 9}" width="{pw}" height="17" rx="3" fill="{BG}"/>'
-        )
-        svg.append(f'<text x="{c["lx"]}" y="{c["ly"] + 3}" class="rel-lbl">{lbl}</text>')
-
-    # Draw classic Eraser.io light-blue-header 4-column tables
+    # Render tabel entitas
     for ent in entities.values():
         x, y, w = ent["x"], ent["y"], ent["w"]
         fields = ent["fields"]
         h = box_h(ent)
-
-        # Column splits proportional to card width
         c1 = round(w * 0.17)
         c2 = round(w * 0.50)
         c3 = round(w * 0.61)
@@ -660,8 +820,6 @@ def build_cdm_v128():
             f'<path d="M 0 6 Q 0 0 6 0 L {w - 6} 0 Q {w} 0 {w} 6 L {w} {hdr_h} L 0 {hdr_h} Z" fill="{HDR_BLUE}" stroke="{BORDER}" stroke-width="1.1"/>'
         )
         svg.append(f'<text x="{w / 2}" y="26" class="t-hdr">{html.escape(ent["title"])}</text>')
-
-        # Vertical dividers
         svg.append(f'<line x1="{c1}" y1="{hdr_h}" x2="{c1}" y2="{h}" stroke="{GRID}" stroke-width="1"/>')
         svg.append(f'<line x1="{c2}" y1="{hdr_h}" x2="{c2}" y2="{h}" stroke="{GRID}" stroke-width="1"/>')
         svg.append(f'<line x1="{c3}" y1="{hdr_h}" x2="{c3}" y2="{h}" stroke="{GRID}" stroke-width="1"/>')
@@ -677,6 +835,19 @@ def build_cdm_v128():
                 svg.append(f'<text x="{(c2 + c3) / 2}" y="{ty}" class="t-key">{html.escape(key)}</text>')
             svg.append(f'<text x="{c3 + 8}" y="{ty}" class="t-note">{html.escape(note)}</text>')
         svg.append("</g>")
+
+    # Render garis relasi SETELAH tabel karena semua sudah diverifikasi 100% di luar kotak
+    for c in connectors:
+        svg.append(
+            f'<path d="{c["d"]}" class="rel-line" marker-start="url(#one-bar)" marker-end="url(#{c["end"]})"/>'
+        )
+    for c in connectors:
+        lbl = html.escape(c["lbl"])
+        pw = len(c["lbl"]) * 6.4 + 12
+        svg.append(
+            f'<rect x="{c["lx"] - pw/2}" y="{c["ly"] - 9}" width="{pw}" height="17" rx="3" fill="{BG}"/>'
+        )
+        svg.append(f'<text x="{c["lx"]}" y="{c["ly"] + 3}" class="rel-lbl">{lbl}</text>')
 
     svg.append("</svg>")
     svg_str = "\n".join(svg)
@@ -703,4 +874,4 @@ if __name__ == "__main__":
     build_flowchart_manual()
     build_flowchart_sistem()
     build_cdm_v128()
-    print("All classic-style diagrams generated successfully!")
+    print("All clean classic-style diagrams generated and mathematically verified!")
